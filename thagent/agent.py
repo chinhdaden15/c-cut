@@ -594,6 +594,9 @@ TIẾT KIỆM GIỚI HẠN CLAUDE (mỗi lượt gọi công cụ đều tính l
 - Check báo NHIỀU lỗi → đọc hết rồi sửa TẤT CẢ trong MỘT lần (một Edit lớn hoặc một script python), rồi verify lại. Cấm sửa từng lỗi một lượt.
 - Tải / tìm b-roll: gom nhiều clip trong MỘT lệnh (vòng lặp), xem ảnh ghép MỘT lần cho cả nhóm. Mỗi ảnh Read là tốn — chỉ xem ảnh ghép.
 - Không đọc lại file đã đọc; không đọc tài liệu skill / references thứ hai nếu chưa cần cho việc đang làm.
+- Lời đọc DUY NHẤT để dựng là script.json + voice.wav hiện có (app đã đọc xong). script.txt / lời dặn có khác cũng KHÔNG chờ giọng mới: chỉ app mới đọc lại, người dùng / CN.AI không đọc, bạn cũng không đợi. Cứ dựng theo script.json hiện có.
+- Nếu có ai nhắc "đọc lại giọng": trả lời ĐÚNG MỘT câu ngắn rồi KẾT THÚC lượt. Không chạy lệnh kiểm tra xem voice.wav đã đổi chưa,
+  không lặp lại "giọng chưa đổi". Còn việc dựng thì dựng tiếp với giọng hiện có (app tự báo khi giọng mới có); không còn gì làm thì kết thúc lượt.
 - Video dài (> 2 phút) → gộp các ý gần nhau thành một cảnh dài thay vì nhiều cảnh ngắn; mỗi cảnh thêm là thêm chỉnh sửa."""
 
 

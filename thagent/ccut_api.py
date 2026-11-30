@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.33"
+APP_VERSION = "2.5.34"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -909,6 +909,8 @@ def queue_script(idx: int, body: ScriptIn):
     item["script"] = text or None
     if item.get("project"):
         _write_script(item["project"], text)
+        if item.get("status") in ("claude", "failed", "cancelled", "limit") and text:
+            item["status"] = "wait"          # đã đổi kịch bản → bấm Bắt đầu dựng tiếp: app tự đọc lại giọng rồi dựng
     save_queue()
     return {"chars": len(text)}
 
@@ -1493,6 +1495,17 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
             time.sleep(2)
         item["status"] = "running"
     job["done"].append("script"); job["stage"] = "voice"
+    try:                  # kịch bản đã đổi sau khi giọng được đọc → bỏ giọng cũ, app TỰ đọc lại (không để Claude chờ)
+        sj = pdir / "script.json"
+        if sj.exists() and script.exists():
+            old = [x["text"] for x in json.loads(sj.read_text(encoding="utf-8")).get("sentences", [])]
+            new = [x["text"] for x in TV.sentences(TV.spoken(TV.read_text(str(script))), gt)]
+            if old != new:
+                log("Kịch bản đã đổi — đọc lại giọng từ đầu")
+                for n in ("script.json", "transcript.json", "voice.wav", "plan_ready.json", "script_ready.json"):
+                    (pdir / n).unlink(missing_ok=True)
+    except Exception as e:
+        log(f"Không so được kịch bản với giọng cũ: {e}")
     if not (pdir / "transcript.json").exists() or not (pdir / "script.json").exists():
         if gt:        # Giá Trị: đọc chậm, nghỉ ~0,75s sau câu / ~1,25s giữa đoạn, đuôi lặng 2s cho nhạc nhỏ dần
             TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or 0.93), progress=log,
