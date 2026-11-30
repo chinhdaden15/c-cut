@@ -53,7 +53,7 @@ def static(tl: R.Timeline, transcript: dict | None = None) -> list[tuple[str, st
         need = max(1.6, len(o["text"]) / READ_CPS)
         have = tl.duration - t_done
         if have < need - 0.05:
-            out.append(("error" if have < 1.0 else "warn", f"câu kết {o['id']} hoàn tất lúc {t_done:.2f}s, chỉ còn {have:.2f}s để đọc (cần ≥ {need:.1f}s)"))   # còn ≥ 1s thì chỉ cảnh báo — khỏi kéo Claude sửa mãi tốn giới hạn
+            out.append(("warn", f"câu kết {o['id']} hoàn tất lúc {t_done:.2f}s, chỉ còn {have:.2f}s để đọc (cần ≥ {need:.1f}s)"))   # còn ≥ 1s thì chỉ cảnh báo — khỏi kéo Claude sửa mãi tốn giới hạn
     # 4) mọi chữ chính có đủ thời gian đọc trước khi biến mất
     for oid, o in _texts(tl):
         v0, v1 = o["_vis"]

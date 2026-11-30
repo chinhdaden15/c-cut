@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.35"
+APP_VERSION = "2.5.36"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1511,7 +1511,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
             TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or 0.93), progress=log,
                        gap_sent=0.55, gap_para=1.0, by_blank=True, tail_s=2.0)
         else:
-            TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or TV.SPEED), progress=log)
+            TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or TV.SPEED), progress=log, tail_s=1.5)   # đuôi lặng 1,5 s: câu kết có thời gian đọc (hết lỗi QA "câu kết chỉ còn … s")
     meta = json.loads((pdir / "script.json").read_text(encoding="utf-8"))
     job["done"].append("voice"); job["stage"] = "plan"
     if gt and not (pdir / "assets_web" / "m_giatri.mp3").exists():
