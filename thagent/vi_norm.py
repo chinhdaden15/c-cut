@@ -139,7 +139,8 @@ def _num_token(tok: str, prev: str) -> str | None:
     m = _RE_DATE2.match(tok)
     if m:
         d, mo = int(m.group(1)), int(m.group(2))
-        if prev in ("ngày", "từ", "đến", "hôm", "tới", "trước", "sau") and 1 <= d <= 31 and 1 <= mo <= 12:
+        if (prev in ("ngày", "từ", "đến", "hôm", "tới", "trước", "sau", "vào", "hạn", "lúc", "hết", "ngày:", "sinh", "tính", "kể", "cuối", "đầu", "khoảng")
+                or d >= mo) and 1 <= d <= 31 and 1 <= mo <= 12:      # "12/10", "25/11" → ngày tháng (d ≥ m); phân số chỉ khi tử < mẫu: "1/2", "3/4"
             return f"{say_int(d)} tháng {say_int(mo)}" if prev in ("ngày", "hôm") else f"ngày {say_int(d)} tháng {say_int(mo)}"
         return f"{say_int(d)} phần {say_int(mo)}"
     m = _RE_TIME.match(tok)
@@ -207,6 +208,7 @@ def tts_text(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
     _SPORT[0] = bool(_RE_SPORT.search(text))
     text = re.sub(r"(?i)\b(số|thắng|thua|hòa|hoà|dẫn|bại|vs)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\b", r"\1 \2-\3", text)   # "tỷ số 2 - 1" → "2-1"
+    text = re.sub(r"(\d[\d.,]*)\s*([^\d\s–—\-.,;:!?]{1,6}(?:/[^\d\s–—\-.,;:!?]{1,6})?)\s*[–—\-]\s*(\d[\d.,]*)\s*\2(?![\w/])", r"\1–\3\2", text)   # "50km/h–70km/h" → "50–70km/h"
     text = re.sub(r"(\d)\s*([–—])\s*(\d)", r"\1\2\3", text)          # "30 – 40%" → một token
     text = re.sub(r"(\d)\s+(%)", r"\1\2", text)
     out, prev = [], ""
