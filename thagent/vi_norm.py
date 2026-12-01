@@ -104,6 +104,10 @@ _RE_DATE3 = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 _RE_DATE2 = re.compile(r"^(\d{1,2})/(\d{1,2})$")
 _RE_MY = re.compile(r"^(\d{1,2})/(\d{4})$")
 _RE_TIME = re.compile(r"^(\d{1,2}):(\d{2})$")
+_SPORT = [False]       # câu đang đọc nói về trận đấu (có từ thắng / thua / hòa / trận / tỷ số…) → "a-b" là tỷ số
+_RE_SPORT = re.compile(r"(?i)\b(trận|thắng|thua|hòa|hoà|tỷ số|tỉ số|bàn thắng|hiệp|bóng đá|vs)\b")
+_RE_SCORE = re.compile(r"^(\d{1,2})\s*[–\-—]\s*(\d{1,2})$")
+SCORE_PREV = {"số", "thắng", "thua", "hòa", "hoà", "dẫn", "bại", "vs", "dẫn", "trận", "tỉ", "tỷ", "đấu", "vượt", "ngược", "bằng", "đánh", "bại", "thắng:", "hiệp", "chung", "kết", "quả", "với", "là"}
 _RE_RANGE = re.compile(rf"^({_NUM})(?:,(\d+))?\s*[–\-—]\s*({_NUM})(?:,(\d+))?(.*)$")
 _RE_NUMU = re.compile(rf"^([$]?)({_NUM})(?:,(\d+))?(.*)$")
 
@@ -141,6 +145,9 @@ def _num_token(tok: str, prev: str) -> str | None:
     m = _RE_TIME.match(tok)
     if m and int(m.group(1)) < 24 and int(m.group(2)) < 60:
         return f"{say_int(int(m.group(1)))} giờ" + (f" {say_int(int(m.group(2)))}" if int(m.group(2)) else "")
+    m = _RE_SCORE.match(tok)
+    if m and (prev in SCORE_PREV or _SPORT[0]):
+        return f"{say_int(int(m.group(1)))} {say_int(int(m.group(2)))}"       # tỷ số trận đấu "0-2", "10-0" → "không hai", "mười không" (không đọc "đến")
     m = _RE_RANGE.match(tok)
     if m:
         u = _unit(m.group(5))
@@ -198,6 +205,8 @@ _SPLIT = re.compile(r"(\s+)")
 def tts_text(text: str) -> str:
     """câu kịch bản → lời đọc thuần chữ tiếng Việt cho TTS (giữ dấu câu để ngắt nghỉ)."""
     text = unicodedata.normalize("NFC", text)
+    _SPORT[0] = bool(_RE_SPORT.search(text))
+    text = re.sub(r"(?i)\b(số|thắng|thua|hòa|hoà|dẫn|bại|vs)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\b", r"\1 \2-\3", text)   # "tỷ số 2 - 1" → "2-1"
     text = re.sub(r"(\d)\s*([–—])\s*(\d)", r"\1\2\3", text)          # "30 – 40%" → một token
     text = re.sub(r"(\d)\s+(%)", r"\1\2", text)
     out, prev = [], ""
