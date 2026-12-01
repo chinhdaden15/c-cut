@@ -127,7 +127,21 @@ def _unit(u: str) -> str | None:
     return None
 
 
+_DATE_PREV = {"ngày", "hạn", "vào", "từ", "đến", "tới", "lúc", "hết", "sinh", "trước", "sau", "hôm", "tính", "kể", "cuối", "đầu", "khoảng",
+              "sáng", "tối", "chiều", "đêm", "đúng", "bán", "chốt", "mở", "diễn", "ra", "nay", "hẹn", "ngày:", "tháng", "sớm", "muộn"}
+_RE_DOT3 = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")
+_RE_DOT2 = re.compile(r"^(\d{1,2})\.(\d{1,2})$")
+
+
 def _num_token(tok: str, prev: str) -> str | None:
+    m = _RE_DOT3.match(tok)                                  # "30.11.2026" → ngày tháng năm
+    if m and 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12:
+        s = f"{say_int(int(m.group(1)))} tháng {say_int(int(m.group(2)))} năm {say_int(int(m.group(3)))}"
+        return s if prev in ("ngày", "hôm") else "ngày " + s
+    m = _RE_DOT2.match(tok)                                  # "1.12", "30.11" (có từ báo ngày trước) → ngày tháng; không thì giữ như số (phiên bản, giá…)
+    if m and prev in _DATE_PREV and 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12:
+        d, mo = int(m.group(1)), int(m.group(2))
+        return f"{say_int(d)} tháng {say_int(mo)}" if prev in ("ngày", "hôm") else f"ngày {say_int(d)} tháng {say_int(mo)}"
     m = _RE_DATE3.match(tok)
     if m and 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12:
         s = f"{say_int(int(m.group(1)))} tháng {say_int(int(m.group(2)))} năm {say_int(int(m.group(3)))}"
