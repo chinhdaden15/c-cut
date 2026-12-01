@@ -26,6 +26,7 @@ import numpy as np
 
 SPEED = 1.1                   # mặc định cho mọi video: dễ nghe, không bị chán
 GAP_SENT, GAP_PARA = 0.22, 0.45
+LONG_NO_ASR_S = 600.0         # voice dài hơn 10 phút → bỏ bước chép lời lại cả bài (quá chậm)
 WPS = 3.2                     # từ/giây ở tốc độ 1.1 — để Claude viết kịch bản đúng độ dài yêu cầu
 
 
@@ -451,7 +452,20 @@ def prepare(pdir, src: str, voice_id: str, speed: float = SPEED, progress=print,
                         "-ar", str(sr), str(out)], check=True)
         marks = [(a / k, b / k) for a, b in marks]
         wav16 = work / "asr16.wav"
-        if len(redo) == len(sents):
+        if len(redo) == len(sents) and marks[-1][1] > LONG_NO_ASR_S:
+            # bài rất dài (hàng chục phút): KHÔNG chép lời lại cả bài (Whisper trên máy yếu mất hàng giờ). Mốc đầu / cuối từng câu đã biết chính xác
+            # (ghép từ file từng câu) → chia mốc từng chữ theo số ký tự trong câu (lệch nhỏ hơn ~0,2 s), không cần kiểm tra lại.
+            progress("Bài dài — chia mốc từng chữ theo câu (bỏ chép lời lại cho nhanh)")
+            for i in redo:
+                a0, b0 = marks[i]
+                ws = sents[i]["text"].split()
+                tot = sum(len(w) + 1 for w in ws) or 1
+                c, tm = 0, []
+                for w in ws:
+                    tm.append((c / tot * (b0 - a0), (c + len(w)) / tot * (b0 - a0)))
+                    c += len(w) + 1
+                rel[i] = (ws, tm, 1.0)
+        elif len(redo) == len(sents):
             progress("Kiểm tra giọng đọc (chép lời lại)")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-ac", "1", "-ar", "16000", str(wav16)], check=True)
             words, _ = transcribe(str(wav16), vocab=vocab)

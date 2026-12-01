@@ -589,7 +589,7 @@ function renderJob(){
   if(!running){$('#cancelBtn').textContent='Dừng';$('#cancelBtn').disabled=false}
   if(!j){$('#pct').textContent='Chưa chạy';$('#barfill').style.width='0';$('#logline').textContent='';return}
   $('#barfill').style.width=(j.percent||0)+'%';
-  $('#pct').textContent=running?`${Math.round(j.percent||0)}%${j.stage==='plan'&&j.stage_s!=null?' · Claude đã làm '+Math.max(1,Math.round(j.stage_s/60))+' phút':j.eta_s?' · còn ~'+fmt(j.eta_s):''} · ${esc(j.video||'')}`:(S.queue.some(q=>q.status==='waiting_claude')?'Chờ Claude lập kế hoạch':j.state==='done'?'Xong':'Đã dừng');
+  $('#pct').textContent=running?`${Math.round(j.percent||0)}%${j.stage==='plan'&&j.stage_s!=null?' · Claude đã làm '+Math.max(1,Math.round(j.stage_s/60))+' phút':j.eta_s?' · còn ~'+fmt(j.eta_s):''}${j.stage==='voice'&&j.detail?' · '+esc(j.detail):''} · ${esc(j.video||'')}`:(S.queue.some(q=>q.status==='waiting_claude')?'Chờ Claude lập kế hoạch':j.state==='done'?'Xong':'Đã dừng');
   const ll=$('#logline'),lt=(j.log_tail||[]).filter(Boolean).slice(-1)[0]||'';ll.textContent=lt;ll.title=lt?lt+'\n\n(bấm để chép toàn bộ lỗi)':'';
   ll.onclick=()=>{if(!lt)return;const ta=document.createElement('textarea');ta.value=lt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();toast('Đã chép lỗi — dán gửi cho người hỗ trợ')};
   if(j.stage==='plan'&&running&&j.activity)$('#logline').textContent='Claude: '+j.activity;

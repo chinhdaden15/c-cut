@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.36"
+APP_VERSION = "2.5.37"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1040,6 +1040,16 @@ def _progress(job: dict) -> None:
             if m:
                 frac = float(m.group(1)) / float(m.group(2))
                 break
+            if job["stage"] == "voice":                    # giọng đọc: "Đọc câu i/n" chiếm ~85% bước, phần còn lại là kiểm tra / chia mốc chữ
+                m = re.search(r"Đọc câu (\d+)/(\d+)", line)
+                if m:
+                    frac = 0.85 * int(m.group(1)) / max(int(m.group(2)), 1)
+                    job["detail"] = f"Đọc câu {m.group(1)}/{m.group(2)}"
+                    break
+                if "Kiểm tra giọng" in line or "chia mốc" in line:
+                    frac = 0.9
+                    job["detail"] = line.strip()[-70:]
+                    break
     now = time.time()
     if job.get("_st") != job["stage"]:      # đổi bước → ghi thời gian bước trước vào timing.log
         _flush_stage(job)
@@ -2231,7 +2241,7 @@ def state(project: str | None = None):
     pub_job = None
     if job:
         _progress(job) if job["state"] == "running" else None
-        pub_job = {k: job.get(k) for k in ("state", "stage", "done", "percent", "eta_s", "stage_s", "video", "project", "activity", "paused")}
+        pub_job = {k: job.get(k) for k in ("state", "stage", "done", "percent", "eta_s", "stage_s", "detail", "video", "project", "activity", "paused")}
         pub_job["stages"] = [{"key": k, "label": l} for k, l, _ in (job.get("stages") or STAGES)]
         pub_job["log_tail"] = job["log"][-4:]
     pid = project or (job or {}).get("project") or next((q["project"] for q in reversed(STATE["queue"]) if q["project"]), None)
