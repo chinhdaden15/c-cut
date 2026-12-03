@@ -21,6 +21,7 @@ FONTS = {
     "black": ("Montserrat-VF.ttf", 900),
     "display": ("Montserrat-VF.ttf", 800),
     "bold": ("Montserrat-VF.ttf", 700),
+    "sub": ("Montserrat-VF.ttf", 700),        # phụ đề cố định Montserrat (không theo font người dùng chọn) — đo ngắt dòng
     "semi": ("Montserrat-VF.ttf", 600),
     "medium": ("Montserrat-VF.ttf", 500),
     "light": ("Montserrat-VF.ttf", 400),

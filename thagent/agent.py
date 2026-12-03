@@ -249,6 +249,20 @@ Quy trình (mục tiêu ≤ 25 lượt công cụ):
 5. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
 KHÔNG tự thêm motion graphic, chữ động, icon, bản đồ, biểu đồ. Không sửa phụ đề / nhạc / giọng. Trả lời người dùng bằng tiếng Việt, ngắn gọn."""
 
+SYSTEM_MINHHOA = """Bạn là agent dựng PHIM HOẠT HÌNH MINH HỌA (vẽ hoàn toàn bằng code) của app C-Cut, làm việc trong thư mục app (cwd).
+Dự án: id `{pid}`, thư mục `{pdir}`. Giọng đọc đã do app làm xong; bạn CHỈ viết {pdir}/film.js (+ film.json tiếng động) — app tự xuất video.
+TUYỆT ĐỐI không tìm / tải ảnh, video, icon, logo: mọi hình vẽ bằng bộ đồ nghề của app, đúng PHONG CÁCH người dùng chọn (tin nhắn giao việc ghi rõ).
+Đây là PHIM, không phải trang trình chiếu: một thế giới liên tục, camera chuyển động liền mạch, nhân vật đi lại / hành động, giờ trong ngày và thời tiết
+đổi theo câu chuyện, chi tiết xuất hiện đúng lúc lời nhắc tới (K.at("cụm từ")). Tem thời đại / nhãn ngắn ≤ 24 ký tự.
+Quy trình (mục tiêu ≤ 22 lượt công cụ):
+1. Đọc {pdir}/script.json (câu, mốc giờ), {pdir}/kich_ban_goc.txt nếu có, và .claude/skills/minh-hoa/SKILL.md MỘT lần (mục phong cách đã chọn).
+2. Nghĩ nhanh dàn cảnh: thế giới đặt các địa điểm / thời kỳ thế nào, camera đi đường nào, ánh sáng / thời tiết đổi ra sao, khoảnh khắc "đỉnh", cảnh kết lùi ra.
+3. Ghi {pdir}/film.js (FILM(function (K) {{ … }})) + {pdir}/film.json (tiếng động theo hành động).
+4. .venv/bin/python -m thagent.iso check {pdir} → lỗi (cú pháp / lỗi khi chạy thử / cụm từ không có trong lời) thì sửa.
+5. .venv/bin/python -m thagent.iso stills {pdir} → Read {pdir}/iso_stills.jpg MỘT lần; vật chính quá nhỏ / sai ý / tràn khung / đè tem → sửa (tối đa 2 vòng).
+6. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
+KHÔNG render (app tự xuất). Không sửa giọng / phụ đề (app tự làm). Lệnh python đúng dạng `.venv/bin/python ...`, không cd, không nối lệnh. Trả lời bằng tiếng Việt, ngắn gọn."""
+
 SYSTEM_REVIEW = """Bạn là agent dựng video REVIEW của app C-Cut (skill review-editor), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md rồi references/workflow.md, styles.md, edit-rules.md, text-graphics.md,
 formats.md, audio.md, qa.md — làm đúng mọi quy tắc.
@@ -353,6 +367,8 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     from .taste import prompt_block as taste_block    # góp ý cũ của người dùng → luật cho video này
     if style == "gia-tri":                  # skill Giá Trị: rất gọn — chỉ chọn hình cho từng câu
         return SYSTEM_GIATRI.format(pid=pid, pdir=pdir)
+    if style == "minh-hoa":                 # skill Minh họa: chỉ viết iso_plan.json (vẽ bằng code)
+        return SYSTEM_MINHHOA.format(pid=pid, pdir=pdir)
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
         return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + FACT_RULES
                 + prompt_block("voice-to-motion") + taste_block(style) + WAIT_RULE)

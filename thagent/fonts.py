@@ -254,6 +254,10 @@ DISPLAY_FONTS = [
     ("trajan", "Trajan Pro Bold", "UTM Trajan Pro Bold.ttf"), ("abril", "Abril Fatface", "SVN-Abril Fatface.ttf"),
     ("ettlora", "Ettlora", "1FTV-VIP-Ettlora.ttf"), ("romalika", "Romalika", "1FTV-VIP-Romalika.otf"),
     ("josefin", "Josefin Sans Bold", "JosefinSans-Bold.ttf"),
+    # font miễn phí (SIL OFL, đủ dấu tiếng Việt) ĐI KÈM app → máy nào cũng có, không cần cài
+    ("anton", "Anton", "Anton-Regular.ttf"), ("oswald", "Oswald Bold", "Oswald-Bold.ttf"),
+    ("archivo", "Archivo ExtraBold", "Archivo-ExtraBold.ttf"), ("lexend", "Lexend Bold", "Lexend-Bold.ttf"),
+    ("jakarta", "Plus Jakarta Sans ExtraBold", "PlusJakartaSans-ExtraBold.ttf"),
 ]
 
 

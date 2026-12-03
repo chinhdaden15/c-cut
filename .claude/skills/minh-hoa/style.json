@@ -1,0 +1,11 @@
+{
+  "name": "Minh họa",
+  "version": "1.0.0",
+  "kind": "text",
+  "hidden": true,
+  "summary": "Video minh họa VẼ BẰNG CODE (không lấy ảnh / video ngoài): kiểu isometric — phòng, đồ vật, đường ống, dấu lỗi… hiện dần đúng lúc giọng đọc nhắc tới; tiêu đề lớn, chip, chú thích, danh sách; phụ đề theo từng từ; xuất dọc 9:16",
+  "output": {"formats": ["9x16"], "fps": 30},
+  "input": {"text": ["txt", "md", "docx"]},
+  "looks": ["isometric"],
+  "video": true
+}

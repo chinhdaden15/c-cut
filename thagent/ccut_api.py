@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.40"
+APP_VERSION = "2.5.41"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -40,6 +40,7 @@ STAGES = [("ingest", "Nhập", 8), ("transcribe", "Chép lời", 22), ("matting"
 STAGES_REVIEW = [("analyze", "Phân tích", 22), ("select", "Chọn cảnh", 28), ("build", "Dựng", 22), ("finish", "Hoàn thiện", 20),
                  ("check", "Kiểm tra", 4), ("export", "Xuất", 4)]
 STAGES_GT = [("script", "Kịch bản", 8), ("voice", "Giọng + nhạc", 25), ("plan", "Chọn hình", 25), ("render", "Xuất dọc", 42)]
+STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Vẽ minh họa", 32), ("render", "Xuất dọc", 45)]
 STAGES_T2V = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Kế hoạch", 32), ("render", "Xuất dọc + ngang", 45)]
 STAGES_V2M = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 20), ("clean", "Làm sạch voice", 5),
               ("plan", "Kế hoạch", 25), ("render", "Xuất dọc + ngang", 47)]
@@ -1442,7 +1443,8 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
     gt = item.get("variant") == "gia-tri"
-    sess = A.get(pid, "gia-tri" if gt else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
+    mh = item.get("variant") == "minh-hoa"           # Skill Minh họa: hình vẽ bằng code (thagent.iso), không ảnh ngoài
+    sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
     job["stage"] = "script"
     script = pdir / "script.txt"
     if item.get("script"):
@@ -1544,7 +1546,24 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
         except Exception as e:         # nhạc lỗi không chặn video: dựng không nhạc, báo rõ
             log(f"Không sáng tác được nhạc nền ({type(e).__name__}: {str(e)[:120]}) — dựng không nhạc")
             notify("warn", f"{item['name']}: không tạo được nhạc nền — {str(e)[:120]}")
-    if gt and not sess.plan_ready():
+    if mh and item.get("music_id") and not (pdir / "assets_web" / "m_iso.mp3").exists():
+        from . import music_gen as MG
+        try:
+            log(f"Đang tải nhạc thư viện {item['music_id']}…")
+            MG.fit_library(pdir, item["music_id"], float(meta["duration_s"]), log=log)
+            (pdir / "assets_web" / "m_giatri.mp3").replace(pdir / "assets_web" / "m_iso.mp3")
+        except Exception as e:
+            log(f"Không tải được nhạc ({type(e).__name__}) — dựng không nhạc")
+    if mh and not sess.plan_ready():
+        from .iso import styles as IST
+        st = IST.get(item.get("look"))
+        kit = IST.brief(st)
+        sess.send(f"Dựng PHIM HOẠT HÌNH MINH HỌA phong cách «{st['name']}» ({st['desc']}) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) "
+                  f"theo skill minh-hoa, dùng {kit}. Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json). "
+                  + (f"VIDEO DÀI ({meta['duration_s']:.0f}s): gom thành ≤ 10 địa điểm / chặng, camera đi liền mạch qua các chặng. " if meta["duration_s"] > 150 else "")
+                  + _pending_notes(pdir) + "Viết film.js + film.json, chạy check + stills rồi ghi plan_ready.json.", show=False)
+        _wait_plan(sess, item, job)
+    elif gt and not sess.plan_ready():
         sess.send(f"Dựng video GIÁ TRỊ cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill gia-tri. "
                   f"Giọng đọc + nhạc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json). "
                   + _pending_notes(pdir) + "Chỉ việc chọn hình cho từng câu rồi chạy lệnh giatri — làm theo quy trình rồi ghi plan_ready.json.", show=False)
@@ -1560,7 +1579,40 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
                   + f"Khổ cần xuất: {', '.join(item.get('formats') or ['9x16', '16x9'])} (plan_ready.json → \"formats\"). "
                   + _pending_notes(pdir) + "Làm theo quy trình rồi ghi plan_ready.json.", show=False)
         _wait_plan(sess, item, job)
-    _v2m_render(item, pid, job, settings, log, sess)
+    if mh:
+        _iso_render(item, pid, job, settings, log, sess)
+    else:
+        _v2m_render(item, pid, job, settings, log, sess)
+
+
+def _iso_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
+    """Skill Minh họa: xuất iso_plan.json (thagent.iso) → mp4 dọc."""
+    from .iso import __main__ as ISO, build as IB
+    pdir = P.PROJECTS / pid
+    job["done"].append("plan"); job["stage"] = "render"
+    try:
+        dur = float(IB.spec(pdir)["duration"])
+        job["frames"] = int(dur * 30)
+        video = ISO.render(pdir, progress=lambda m: log(str(m)))
+    except (SystemExit, IB.PlanError) as e:   # kế hoạch / kiểm tra lỗi → giao Claude sửa (tối đa 3 lần)
+        pr = pdir / "plan_ready.json"
+        if pr.exists():
+            pr.replace(pdir / "plan_ready.rejected.json")
+        item["pf_tries"] = item.get("pf_tries", 0) + 1
+        if item["pf_tries"] <= 3:
+            sess.send(f"App chưa xuất được, sửa film.js rồi chạy lại check + stills và ghi lại plan_ready.json:\n{e}", show=False)
+        raise _self_fix(item, "Kiểm tra trước khi xuất có lỗi", str(e))
+    item["pf_tries"] = 0
+    base = _final_path(item, export_dir(settings), False)
+    f = base.with_name(f"{base.stem}_9x16.mp4")
+    shutil.copy2(video, f)
+    job["done"].append("render"); job["percent"] = 100
+    item.update(status="done", output=str(f), outputs=[str(f)])
+    pr = pdir / "plan_ready.json"
+    if pr.exists():
+        pr.replace(pdir / "plan_ready.used.json")
+    notify("ok", f"Xong {item['name']} → {f.name}")
+    save_queue()
 
 
 from . import article as ART  # noqa: E402
@@ -1575,7 +1627,8 @@ class T2VIn(BaseModel):
     voice: str | None = None         # Text to Video thường: mặc định nam_huong_dan · skill Giá Trị: PHẢI chọn giọng (không có mặc định)
     speed: float = 1.1
     formats: list[str] = ["9x16", "16x9"]
-    style: str | None = None         # "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
+    look: str | None = None          # minh-hoa: phong cách (dao-diorama · giay-cat · bong-roi, hoặc 1 trong 99 mã danh mục — GET /api/ccut/t2v/looks)
+    style: str | None = None         # "minh-hoa" = Skill Minh họa (hình vẽ bằng code) · "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
     music_ref: str | None = None     # gia-tri: nhạc mẫu (đường dẫn) — C-Cut chỉ lấy giọng / nhịp / cảm xúc rồi tự sáng tác bản mới
     tone: str | None = None          # gia-tri: tông kênh khi không có nhạc mẫu: thien-nhien | pho-dem | doi-thuong-am
     music_seed: int | None = None    # gia-tri: cùng seed = cùng chủ đề nhạc (kênh nghe quen tai)
@@ -1612,6 +1665,19 @@ def _article_item(text: str, forced: bool) -> dict | None:
     return {"name": (a.get("title") or "Tin tức")[:60], "article": a, "note": ART.note_of(text) if url else ""}
 
 
+@router.get("/t2v/looks")
+def t2v_looks():
+    """phong cách Phim minh họa: 3 phong cách có ảnh mẫu + 99 phong cách danh mục chia 15 nhóm (song ngữ)."""
+    from .iso import styles as IST, catalog as CAT
+    main = [{k: s[k] for k in ("id", "name", "name_en", "desc", "desc_en")} for s in IST.STYLES if not s.get("hidden")]
+    from .paths import RES
+    clips = RES / "web" / "styles" / "lemo"          # (bản cài: web nằm ở RES) video mẫu 5 giây (phim Lemo-Opuscar, CC BY 4.0)
+    return {"main": main, "groups": [{"id": g, "name": vi, "name_en": en,
+                                      "items": [{**{k: c[k] for k in ("id", "name", "name_en", "desc", "desc_en")},
+                                                 "clip": (clips / f"{c['id']}.mp4").exists()} for c in CAT.CATALOG if c["group"] == g]}
+                                     for g, vi, en in CAT.GROUPS]}
+
+
 @router.post("/t2v/add")
 def t2v_add(b: T2VIn):
     """thêm việc Text to Video: kịch bản (1 hoặc nhiều video) hoặc yêu cầu + số giây."""
@@ -1624,8 +1690,17 @@ def t2v_add(b: T2VIn):
     if b.voice not in [v["id"] for v in V.voices()]:
         raise HTTPException(400, "chọn giọng đọc")
     gt = (b.style or "").strip().lower() in ("gia-tri", "gia_tri", "giá trị")
-    if b.style and not gt and b.style.strip().lower() not in ("text-to-video", "t2v"):
-        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\" hoặc bỏ trống)")
+    mh = (b.style or "").strip().lower() in ("minh-hoa", "minh_hoa", "minh họa", "isometric")
+    if b.style and not gt and not mh and b.style.strip().lower() not in ("text-to-video", "t2v"):
+        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"minh-hoa\" hoặc bỏ trống)")
+    if mh:
+        from .iso import styles as IST
+        lk = (b.look or "dao-diorama").strip().lower()
+        if not IST.known(lk):
+            raise HTTPException(400, "look: mã phong cách không có — xem GET /api/ccut/t2v/looks")
+        b.look = IST.get(lk)["id"]
+        if b.music_id and not re.fullmatch(r"(mixkit:)?\d{1,5}", b.music_id.strip()):
+            raise HTTPException(400, "music_id phải dạng mixkit:<mã số>, vd mixkit:714")
     if gt:
         if b.music_ref and not Path(b.music_ref).expanduser().is_file():
             raise HTTPException(400, f"music_ref không có file: {b.music_ref}")
@@ -1634,7 +1709,7 @@ def t2v_add(b: T2VIn):
         if b.tone and b.tone not in ("thien-nhien", "pho-dem", "doi-thuong-am"):
             raise HTTPException(400, "tone phải là thien-nhien | pho-dem | doi-thuong-am")
     items = []
-    art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article") if not gt else None
+    art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article") if not (gt or mh) else None
     if art:
         items.append(art)
     elif b.request and b.request.strip() and not (b.text or b.path):
@@ -1671,9 +1746,11 @@ def t2v_add(b: T2VIn):
         if gt:
             it.update(style="gia-tri", variant="gia-tri", music_ref=str(Path(b.music_ref).expanduser()) if b.music_ref else None,
                       tone=b.tone, music_seed=b.music_seed, music_id=(b.music_id.strip() if b.music_id else None))
+        if mh:
+            it.update(style="minh-hoa", variant="minh-hoa", look=b.look, music_id=(b.music_id.strip() if b.music_id else None))
         it.update(kind="t2v", path=f"t2v:{int(time.time() * 1000)}:{len(STATE['queue'])}", status="wait", project=None,
                   voice=b.voice, speed=(_gt_speed(b.voice, b.speed) if gt else b.speed),
-                  formats=(["9x16"] if gt else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
+                  formats=(["9x16"] if gt or mh else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
                   meta=(meta0 if it.get("article") else f"kịch bản {words} từ · ~{words / TV.WPS:.0f}s" if words
                         else f"yêu cầu · ~{it.get('seconds')}s") + " · giọng " +
                   next(v["name"] for v in V.voices() if v["id"] == b.voice))
@@ -1809,7 +1886,7 @@ def _run_queue(settings: dict):
                     break
             continue
         if item.get("kind") == "t2v":
-            job["stages"] = STAGES_GT if item.get("variant") == "gia-tri" else STAGES_T2V
+            job["stages"] = {"gia-tri": STAGES_GT, "minh-hoa": STAGES_MH}.get(item.get("variant"), STAGES_T2V)
             try:
                 _run_t2v(item, pid, job, settings, log)
             except Exception as e:
