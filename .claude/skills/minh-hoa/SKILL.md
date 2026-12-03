@@ -1,11 +1,11 @@
 ---
 name: minh-hoa
-description: Skill Minh họa — PHIM HOẠT HÌNH minh họa VẼ HOÀN TOÀN BẰNG CODE (không lấy ảnh / video ở nơi khác) theo giọng đọc. 3 phong cách có bộ đồ nghề + ảnh mẫu (Đảo Diorama, Giấy Cắt, Bóng Rối) và 99 phong cách thử nghiệm trong danh mục 15 nhóm. Một thế giới liên tục, camera chuyển động liền mạch, nhân vật đi lại, ngày đêm / thời tiết đổi theo chuyện, chi tiết hiện đúng chữ đang đọc, phụ đề cả dòng trên thanh sáng + chữ nhấn nằm trong cảnh; xuất dọc 9:16. Dùng khi việc Text to Video có style "minh-hoa".
+description: Style Cartoon (skill minh-hoa) — PHIM HOẠT HÌNH minh họa VẼ HOÀN TOÀN BẰNG CODE (không lấy ảnh / video ở nơi khác) theo giọng đọc. 3 phong cách có bộ đồ nghề + ảnh mẫu (Đảo Diorama, Giấy Cắt, Bóng Rối) và 99 phong cách thử nghiệm trong danh mục 15 nhóm. Một thế giới liên tục, camera chuyển động liền mạch, nhân vật đi lại, ngày đêm / thời tiết đổi theo chuyện, chi tiết hiện đúng chữ đang đọc, phụ đề cả dòng trên thanh sáng + chữ nhấn nằm trong cảnh; xuất dọc 9:16. Dùng khi người dùng chọn style Cartoon hoặc việc Text to Video có style "minh-hoa" / "cartoon".
 ---
-# Skill Minh họa — phim hoạt hình vẽ bằng code
+# Style Cartoon (skill minh-hoa) — phim hoạt hình vẽ bằng code
 
 Gửi qua `POST /api/ccut/t2v/add` với `"style": "minh-hoa"`, `"look": "<mã phong cách>"` (tuỳ chọn `music_id` = "mixkit:<mã>").
-Giao diện: Text to Video → Kiểu video → **Phim minh họa** → chọn phong cách bằng ảnh mẫu (`web/styles/<mã>.jpg` — cùng một cảnh làng nhỏ vẽ theo từng phong cách).
+Giao diện: Style → **Cartoon** → chọn phong cách bằng ảnh mẫu (`web/styles/<mã>.jpg` — cùng một cảnh làng nhỏ vẽ theo từng phong cách).
 
 ## Phong cách
 | mã (`look`) | tên | bộ đồ nghề | hợp với |

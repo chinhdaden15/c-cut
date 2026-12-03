@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.41"
+APP_VERSION = "2.5.42"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1690,9 +1690,9 @@ def t2v_add(b: T2VIn):
     if b.voice not in [v["id"] for v in V.voices()]:
         raise HTTPException(400, "chọn giọng đọc")
     gt = (b.style or "").strip().lower() in ("gia-tri", "gia_tri", "giá trị")
-    mh = (b.style or "").strip().lower() in ("minh-hoa", "minh_hoa", "minh họa", "isometric")
+    mh = (b.style or "").strip().lower() in ("minh-hoa", "minh_hoa", "minh họa", "isometric", "cartoon")
     if b.style and not gt and not mh and b.style.strip().lower() not in ("text-to-video", "t2v"):
-        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"minh-hoa\" hoặc bỏ trống)")
+        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"cartoon\" hoặc bỏ trống)")
     if mh:
         from .iso import styles as IST
         lk = (b.look or "dao-diorama").strip().lower()
