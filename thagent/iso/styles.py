@@ -79,7 +79,7 @@ def brief(st: dict) -> str:
 
 CONTENT = (". PHONG CÁCH CHỈ LÀ CÁCH VẼ. Cái được vẽ lấy 100% từ kịch bản: thời đại, đất nước, bối cảnh, nhân vật (tuổi, nghề, trang phục), "
            "nhà cửa, đồ vật, cờ, phương tiện đúng chuyện đang kể — không bê cảnh của ảnh mẫu / phim mẫu / phim trước; "
-           "chuyện đời thường thì không có lính, súng, cờ, chiến trận")
+           "chuyện đời thường thì không có lính, súng, cờ, chiến trận; không tự vẽ bản đồ quốc gia bằng tay (bản đồ Việt Nam chỉ dùng P.mapVN / K.mapVN — lãnh thổ NGÀY NAY, đủ Hoàng Sa, Trường Sa; không dùng cho một thời kỳ lịch sử)")
 
 
 SAMPLE_PAPER = """FILM(function (K) {

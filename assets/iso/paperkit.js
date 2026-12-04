@@ -12,6 +12,7 @@
 
     // ---------- camera + lớp ----------
     P.camera = function (keys, t) {               // keys: [{t, x, y, z}] — x,y = điểm thế giới ở giữa khung, z = zoom
+      keys = keys.filter(k => Number.isFinite(k.t));   // bỏ mốc hỏng (vd. lỡ dùng K.end thay vì K.dur)
       let a = keys[0], b = keys[0], u = 0;
       if (t >= keys[keys.length - 1].t) a = b = keys[keys.length - 1];
       else for (let i = 0; i < keys.length - 1; i++) if (t >= keys[i].t && t < keys[i + 1].t) { a = keys[i]; b = keys[i + 1]; u = (b.ease || eio)(seg(t, a.t, b.t)); break; }
@@ -197,7 +198,7 @@
       else if (F[0] === 'star' || F[0] === 'plain') {
         quad(0, 1, 0, 1, F[1]);
         if (F[0] === 'star' || o.star) { const [sx, sy] = wave(.5, .5), r = fh * .3; g.fillStyle = MODE === 'shadow' ? F[2] : c(F[2]); star(sx, sy, r); }
-        if (o.text) { const [sx, sy] = wave(.5, .5); g.save(); g.fillStyle = MODE === 'shadow' ? '#F4F1EA' : c(o.textColor || '#F4F1EA'); g.font = `800 ${fh * .5}px "${K.FONT}"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.text, sx, sy); g.restore(); }
+        if (o.text) { const [sx, sy] = wave(.5, .5); g.save(); g.fillStyle = MODE === 'shadow' ? '#F4F1EA' : c(o.textColor || '#F4F1EA'); g.font = `800 ${fh * .5}px "${K.FONT}"`; const tw = g.measureText(o.text).width, k = Math.min(1, fw * .84 / Math.max(1, tw)); g.font = `800 ${fh * .5 * k}px "${K.FONT}"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.text, sx, sy); g.restore(); }   // chữ tự thu nhỏ cho vừa lá cờ
       }
       else { quad(0, 1, 0, 1, '#2A3F7A'); for (let k = 0; k <= 1; k++) { const w2 = k ? .07 : .14, col = k ? '#C23B30' : '#F4F1EA'; quad(.5 - w2 / 2, .5 + w2 / 2, 0, 1, col); quad(0, 1, .5 - w2 * .8, .5 + w2 * .8, col); } }
     };
@@ -322,7 +323,7 @@
       else if (hat === 'khandong') { P.cut(() => { g.beginPath(); g.roundRect(-hr - 2, ht - 4, hr * 2 + 4, 14, 6); }, hc || '#2A2A30', { shadow: 2 }); P.rect(-hr - 2, ht + 3, hr * 2 + 4, 2, dark(hc || '#2A2A30', -.2), { shadow: 0 }); }
       else if (hat === 'mucanh') { P.rect(-hr + 1, ht - 12, hr * 2 - 2, 18, hc || '#1E1E22', { shadow: 2 }); P.ellipse(-hr - 12, ht - 4, 12, 4, hc || '#1E1E22', { shadow: 0 }); P.ellipse(hr + 12, ht - 4, 12, 4, hc || '#1E1E22', { shadow: 0 }); }
       else if (hat === 'crown') P.poly([[-hr, ht + 4], [-hr, ht - 12], [-hr * .5, ht - 4], [0, ht - 16], [hr * .5, ht - 4], [hr, ht - 12], [hr, ht + 4]], hc || '#D9A93A', { shadow: 2 });
-      else if (hat === 'helmet') { P.cut(() => { g.beginPath(); g.arc(0, hy - 2, hr + 3, Math.PI, TAU); g.closePath(); }, hc || '#8C7A5A', { shadow: 2 }); P.poly([[-3, ht - 3], [3, ht - 3], [0, ht - 16]], o.plume || '#C23B30', { shadow: 0 }); }
+      else if (hat === 'helmet') { P.cut(() => { g.beginPath(); g.arc(0, hy - 2, hr + 3, Math.PI, TAU); g.closePath(); }, hc || '#8C7A5A', { shadow: 2 }); if (o.plume !== false) P.poly([[-3, ht - 3], [3, ht - 3], [0, ht - 16]], o.plume || '#C23B30', { shadow: 0 }); }
       else if (hat === 'cap') { P.cut(() => { g.beginPath(); g.arc(0, hy - 2, hr + 1, Math.PI, TAU); g.closePath(); }, hc || '#2F4E8C', { shadow: 2 }); P.rect(0, hy - 4, hr + 12, 4, hc || '#2F4E8C', { shadow: 0 }); }
       else if (hat === 'straw') { P.ellipse(0, hy - 6, hr * 2, 5, hc || '#D9BE7A', { shadow: 2 }); P.cut(() => { g.beginPath(); g.arc(0, hy - 6, hr * .85, Math.PI, TAU); g.closePath(); }, hc || '#D9BE7A', { shadow: 0 }); }
       else if (hat === 'tophat') { P.rect(-hr * .8, ht - 26, hr * 1.6, 26, hc || '#1E1E22', { shadow: 2 }); P.rect(-hr * 1.3, ht - 2, hr * 2.6, 4, hc || '#1E1E22', { shadow: 0 }); }
@@ -434,6 +435,25 @@
       });
       g.restore();
     };
+
+    P.mapVN = (cx, top, h, a, o = {}) => K.mapVN(cx, top, h, a, Object.assign({ cut: (pf, col) => P.cut(pf, col, { shadow: 4 }) }, o));   // bản đồ VN thật kiểu giấy cắt
+    P.bubble = function (x, y, txt, a, o = {}) {   // BONG BÓNG LỜI: tự co theo chữ ('|' = xuống dòng), luôn nằm trọn trong khung, đuôi chỉ về (x, y + …)
+      if (a <= .01) return;
+      const size = o.size || 40, L = String(txt).split('|'), lh = size * 1.2;
+      g.save(); g.font = `800 ${size}px "${K.FONT}"`;
+      const tw = Math.max(...L.map(l => g.measureText(l).width)), w = tw + size * 2.4, h = L.length * lh + size * 1.4;
+      const tr = g.getTransform(), k = Math.hypot(tr.a, tr.b) || 1, sx = tr.a * x + tr.e, m = 50;           // giữ trong khung (theo toạ độ màn hình)
+      const half = w / 2 * k, cx = Math.min(W - m - half, Math.max(m + half, sx)), bx = x + (cx - sx) / k, tail = o.tail ?? (x >= bx ? 1 : -1);
+      g.globalAlpha *= Math.min(1, a * 1.5); g.translate(bx, y); const pop = .85 + .15 * Math.min(1, a * 2); g.scale(pop, pop);
+      const fill = MODE === 'shadow' ? '#F4ECD6' : PAPERC, ink = '#2A1D12';
+      g.fillStyle = fill; g.strokeStyle = ink; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(-16 * tail, h / 2 - 20); g.lineTo(26 * tail, h / 2 + 46); g.lineTo(22 * tail, h / 2 - 20); g.closePath(); g.fill(); g.stroke();   // đuôi trước, thân bong bóng đè lên
+      g.beginPath(); g.ellipse(0, 0, w / 2, h / 2, 0, 0, TAU); g.fill(); g.stroke();
+      g.save(); g.beginPath(); g.ellipse(0, 0, w / 2 - 2.5, h / 2 - 2.5, 0, 0, TAU); g.clip(); g.beginPath(); g.moveTo(-16 * tail, h / 2 - 20); g.lineTo(26 * tail, h / 2 + 46); g.lineTo(22 * tail, h / 2 - 20); g.closePath(); g.fill(); g.restore();
+      g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; L.forEach((l, i) => g.fillText(l, 0, (i - (L.length - 1) / 2) * lh));
+      g.restore();
+    };
+    const PAPERC = '#FFF6DC';
 
     // ---------- chữ & lớp phủ ----------
     P.quote = function (txt, a, o = {}) {           // thẻ trích lời (giấy, nghiêng nhẹ)

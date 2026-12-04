@@ -38,6 +38,8 @@ Phong cách chỉ là CÁCH VẼ; cái được vẽ phải là chuyện trong k
 2. Nhân vật, trang phục, kiến trúc, cờ, vũ khí, phương tiện phải đúng thời đại + đất nước đó: lịch sử Việt Nam → áo giáp / mũ trụ / cờ hiệu Đại Việt, thuyền, cọc Bạch Đằng, thành Thăng Long; chuyện gia đình hiện đại → nhà phố, phòng khách, mâm cơm, điện thoại — KHÔNG lính, súng, cờ, chiến trận.
 3. Không có hàm dựng sẵn khớp → tự vẽ bằng `P.poly` / `P.cut` / `P.ellipse` (hoặc `K.g`) — hơn là dùng tạm một hình sai thời / sai nước.
 4. Chiến tranh, vũ khí, cờ nước ngoài chỉ xuất hiện khi kịch bản nói tới.
+5. **Bản đồ quốc gia / lãnh thổ là chuyện nhạy cảm:** KHÔNG tự vẽ hình bản đồ một nước bằng tay (hình chữ S ước lượng, đường biên phỏng đoán). Bản đồ Việt Nam: CHỈ dùng `P.mapVN(cx, top, h, a)` / `K.mapVN(...)` — dữ liệu thật (Natural Earth, góc nhìn Việt Nam) có đất liền, các đảo và **quần đảo Hoàng Sa, Trường Sa**, kèm tấm giấy nền + nhãn. Nước khác chưa có dữ liệu → đừng vẽ bản đồ, dùng biểu tượng khác: cờ, cột mốc, cảnh đặc trưng, tên địa danh bằng chữ. **Lãnh thổ thay đổi theo từng thời kỳ** (Văn Lang, Bắc thuộc, Đại Việt các triều, Nam tiến…): `P.mapVN` là lãnh thổ NGÀY NAY (tự ghi nhãn «Việt Nam ngày nay») — chỉ dùng khi nói về hiện tại / sau thống nhất; KHÔNG dùng để minh họa một thời kỳ lịch sử. App chưa có bản đồ lịch sử đã kiểm chứng → các chặng lịch sử không vẽ bản đồ.
+6. **Chữ không đè chữ, không rời khung:** lời thoại dùng `P.bubble(x, y, 'dòng 1|dòng 2', a)` (tự co theo chữ, luôn nằm trọn trong khung). Không đặt bong bóng / chữ nhấn trùng vùng tem năm (trên cùng, y màn hình < 260) hay vùng phụ đề (dưới). Chữ trên cờ tự thu nhỏ cho vừa lá cờ.
 
 ## Khung film.js
 ```js
@@ -53,7 +55,7 @@ FILM(function (K) {
   };
 });
 ```
-Tất định theo `t` (cấm Math.random / Date — dùng `K.hash(n)`). Thời gian: `K.at`, `K.end`, `K.sent(i)` {s,e}, `K.u(t,a,b)` 0→1, `K.inout(t,a,b)` hiện trong [a,b].
+Tất định theo `t` (cấm Math.random / Date — dùng `K.hash(n)`). Thời gian: `K.dur` (tổng giây của phim — KHÔNG dùng `K.end` làm thời lượng), `K.at`, `K.end` (giây kết thúc một cụm từ), `K.sent(i)` {s,e}, `K.u(t,a,b)` 0→1, `K.inout(t,a,b)` hiện trong [a,b].
 Chữ / phủ: `K.stamp(to, nhỏ, a)` `K.title([dòng…], a)` `K.tag(x,y,z, chữ, a)` (isometric) `P.quote('“…”', a)` `K.iris(u)` `K.flash(a)` `K.rain(t,a)` `K.vignette()`; phông giữ mặc định `K.FONT` (Be Vietnam Pro) — không gán lại.
 
 ### Bộ 2D `P` (Giấy Cắt · Bóng Rối · Phấn Bảng · Bản Vẽ) — x sang phải, mặt đất y = 0, vật đứng có y âm
@@ -63,7 +65,7 @@ Cờ: `P.flag(x,0,s,'plain',{color,text,star,rise,h})` (cờ trơn / cờ hiệu
 **Nhân vật chung — dùng cho MỌI chuyện:** `P.person(x,0,s,{top,bottom,skin,hair,hairStyle:'short|long|bun|bald',beard:true|'long', dress:'pants|aodai|skirt|robe|armor', hat:'none|nonla|khandong|mucanh|crown|helmet|cap|straw|scarf|hood|tophat', hatColor, age:'adult|child|old', face:±1, ph:t*8 (đi), sit, cheer 0–1, point, wave, bow 0–1, hold:'stick|cane|sword|spear|banner|torch|hoe|book|basket|bag|bowl|fan|phone|baby', holdColor, mood:'happy|sad|angry|shock'})` · `P.crowd(x,0,n,s,{cols,hats,each,cheer,ph,seed})` (đám đông)
   Ví dụ: vua Hùng `{dress:'robe',top:'#C9A64A',hat:'crown',beard:'long'}` · tướng Đại Việt `{dress:'armor',top:'#8C3A2A',hat:'helmet',hold:'sword'}` · nông dân `{hat:'nonla',top:'#6B5A44',hold:'hoe'}` · cô gái áo dài `{dress:'aodai',top:'#E9E2D2',hairStyle:'long',hat:'nonla'}` · ông đồ `{dress:'robe',top:'#2A2A30',hat:'khandong',beard:'long',hold:'book'}` · mẹ chồng `{age:'old',top:'#7A5A8C',hairStyle:'bun',mood:'angry'}` · dân văn phòng `{top:'#3F6E95',bottom:'#2B3244',hold:'phone'}`.
 Đồ nghề riêng châu Âu 1700–1900 (CHỈ khi kịch bản nói đúng thời / nước đó): `P.soldier(…,{hat:'shako|bearskin|helmet|bicorne|cap',aim,cheer,kneel,fire})` · `P.napoleon` · `P.rider` · `P.cannon` · `P.paris`. App chặn khi kịch bản không nhắc tới.
-Khói / ánh sáng: `P.puff(x,y,s,tuổi)` `P.smoke(x,y,s,t)` `P.glow(x,y,r,a)` · hình tự do: `P.poly(pts,màu)` `P.rect` `P.circle` `P.ellipse` `P.cut(path,màu)` (tự đổi theo phong cách).
+Lời thoại: `P.bubble(x,y,'dòng|dòng',a,{size,tail})` · Khói / ánh sáng: `P.puff(x,y,s,tuổi)` `P.smoke(x,y,s,t)` `P.glow(x,y,r,a)` · hình tự do: `P.poly(pts,màu)` `P.rect` `P.circle` `P.ellipse` `P.cut(path,màu)` (tự đổi theo phong cách).
 
 ### Bộ isometric (Đảo Diorama) — x xuống-phải, y xuống-trái, z lên, đơn vị ≈ mét
 Mỗi chặng = một đảo 12×12 đặt ở (21·i, 21·i); `iso.push(cx,cy,0)` … `iso.pop()`; đảo: hai `iso.box` (đất + mặt) với `{layer:-1}`.

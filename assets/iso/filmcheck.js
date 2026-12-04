@@ -2,7 +2,7 @@
 const fs = require('fs'), [A, F, CUEF] = process.argv.slice(2), noop = () => {};
 const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 100 }) : k === 'getTransform' ? () => ({ a: 1, d: 1, e: 0, f: 0 }) : /^create/.test(k) ? () => ({ addColorStop: noop }) : noop, set: (o, k, v) => { o[k] = v; return true; } });
 global.window = global;
-for (const f of ['lemo_engine.js', 'filmkit.js', 'paperkit.js']) (0, eval)(fs.readFileSync(A + '/' + f, 'utf8'));
+for (const f of ['lemo_engine.js', 'vnmap.js', 'filmkit.js', 'paperkit.js']) (0, eval)(fs.readFileSync(A + '/' + f, 'utf8'));
 (0, eval)(fs.readFileSync(F, 'utf8'));
 const cue = JSON.parse(fs.readFileSync(CUEF, 'utf8')), draw = FILMRUN({ width: 1080, height: 1920, getContext: () => ctx }, cue);
 const errs = [];

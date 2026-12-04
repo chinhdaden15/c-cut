@@ -259,6 +259,8 @@ Quy trình (mục tiêu ≤ 22 lượt công cụ):
 2. Ghi (comment đầu film.js) thời đại · đất nước · bối cảnh · dàn nhân vật RÚT TỪ KỊCH BẢN. Phong cách chỉ là cách vẽ; nhân vật, trang phục, nhà cửa,
    cờ, vũ khí phải đúng chuyện đang kể (P.person / P.crowd chọn trang phục theo chuyện, thiếu thì tự vẽ bằng P.poly / P.cut). KHÔNG bê lính, cờ,
    chiến trận của phim mẫu / phim trước vào chuyện không nói tới; chuyện đời thường thì không có lính / súng / cờ.
+   KHÔNG tự vẽ bản đồ quốc gia bằng tay; bản đồ Việt Nam chỉ dùng P.mapVN / K.mapVN (dữ liệu thật, có Hoàng Sa, Trường Sa) và đó là lãnh thổ NGÀY NAY — không dùng cho một thời kỳ lịch sử (lãnh thổ mỗi thời mỗi khác, chặng lịch sử thì không vẽ bản đồ); nước khác thì dùng biểu tượng khác.
+   Chữ không đè chữ, không tràn khung: lời thoại dùng P.bubble; tránh vùng tem (trên cùng) và phụ đề (dưới).
    Nghĩ nhanh dàn cảnh: thế giới đặt các địa điểm / thời kỳ thế nào, camera đi đường nào, ánh sáng / thời tiết đổi ra sao, khoảnh khắc "đỉnh", cảnh kết lùi ra.
 3. Ghi {pdir}/film.js (FILM(function (K) {{ … }})) + {pdir}/film.json (tiếng động theo hành động).
 4. .venv/bin/python -m thagent.iso check {pdir} → lỗi (cú pháp / lỗi khi chạy thử / cụm từ không có trong lời) thì sửa.

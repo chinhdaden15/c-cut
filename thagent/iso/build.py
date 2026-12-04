@@ -611,7 +611,7 @@ def spec_film(pdir: Path, out: Path | None = None) -> dict:
     src = check_film(pdir, sents, dur)
     meta = json.loads((pdir / "film.json").read_text(encoding="utf-8")) if (pdir / "film.json").exists() else {}
     cue = _cue(sents, dur)
-    eng = "".join(f"<script>{(ROOT / 'assets' / 'iso' / f).read_text(encoding='utf-8')}</script>" for f in ("lemo_engine.js", "filmkit.js", "paperkit.js"))
+    eng = "".join(f"<script>{(ROOT / 'assets' / 'iso' / f).read_text(encoding='utf-8')}</script>" for f in ("lemo_engine.js", "vnmap.js", "filmkit.js", "paperkit.js"))
     js = ("var draw=FILMRUN(document.querySelector(sel).querySelector('canvas'),"
           + json.dumps(cue, ensure_ascii=False, separators=(",", ":")) + ");"
           "var P={_t:0};Object.defineProperty(P,'t',{get:function(){return this._t},set:function(v){this._t=v;draw(v)}});"

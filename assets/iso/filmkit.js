@@ -253,6 +253,38 @@
 
     // ---------- chữ ----------
     K.FONT = 'Be Vietnam Pro';            // chữ không chân, vuông vắn (800)
+    // BẢN ĐỒ VIỆT NAM THẬT (Natural Earth, góc nhìn Việt Nam — assets/iso/vnmap.js): đất liền + đảo + quần đảo HOÀNG SA, TRƯỜNG SA.
+    // K.mapVN(cx, top, h, a, {fill, edge, panel:true, panelColor, labels:true, cities:true, cut}) — cx = tâm ngang, top = mép trên, h = chiều cao (toạ độ đang vẽ).
+    // CHỈ là lãnh thổ HIỆN NAY (có nhãn «Việt Nam ngày nay») — KHÔNG dùng cho một thời kỳ lịch sử (lãnh thổ mỗi thời mỗi khác). Bản đồ nước khác: KHÔNG tự vẽ tay.
+    K.mapVN = function (cx, top, h, a = 1, o = {}) {
+      const M = window.VNMAP; if (!M || a <= .01) return;
+      const w = M.w * h, x0 = cx - w / 2, P = p => [x0 + p[0] * h, top + p[1] * h];
+      const fill = o.fill || '#C8281E', edge = o.edge || '#7A1410', ink = o.ink || '#2A1D12';
+      const path = pts => () => { g.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+      const cut = o.cut || ((pf, col) => { pf(); g.fillStyle = K.tint(col); g.fill(); g.lineWidth = Math.max(1.5, h * .0025); g.strokeStyle = K.tint(edge); g.stroke(); });
+      g.save(); g.globalAlpha *= Math.min(1, a * 1.4);
+      if (o.panel !== false) {                       // tấm giấy sáng phía sau để bản đồ / chữ luôn rõ
+        const pad = h * .07; cut(() => { g.beginPath(); g.roundRect(x0 - pad, top - pad, w + pad * 2, h + pad * 3.4, h * .04); }, o.panelColor || '#F6EBD2');
+      }
+      cut(path(M.main), fill); M.isl.forEach(r => cut(path(r), fill));
+      const r = Math.max(2.5, h * .007), fs = Math.max(14, h * .046);
+      [[M.hs, 'QĐ. Hoàng Sa'], [M.ts, 'QĐ. Trường Sa']].forEach(([pts, name]) => {
+        const xs = pts.map(p => P(p)[0]), ys = pts.map(p => P(p)[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const rx = (Math.max(...xs) - Math.min(...xs)) / 2 + r * 4, ry = (Math.max(...ys) - Math.min(...ys)) / 2 + r * 4;
+        g.save(); g.setLineDash([r * 1.6, r * 1.2]); g.lineWidth = Math.max(1.2, h * .002); g.strokeStyle = K.tint(edge); g.beginPath(); g.ellipse(mx, my, rx, ry, 0, 0, TAU); g.stroke(); g.restore();
+        pts.forEach(p => { const [x, y] = P(p); g.fillStyle = K.tint(fill); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); });
+        if (o.labels !== false) { g.font = `800 ${fs}px "${K.FONT}"`; g.fillStyle = K.tint(ink); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(name, mx, my + ry + fs * .3); }
+      });
+      if (o.cities !== false) [[M.hn, 'Hà Nội', 1], [M.hcm, 'TP.HCM', 0]].forEach(([p, name, star]) => {
+        const [x, y] = P(p); g.fillStyle = star ? '#FFDD00' : '#FFF6DC'; g.beginPath();
+        if (star) for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, R = i % 2 ? r * .9 : r * 2.2; g.lineTo(x + Math.cos(an) * R, y + Math.sin(an) * R); } else g.arc(x, y, r * 1.2, 0, TAU);
+        g.fill(); g.font = `800 ${fs * .9}px "${K.FONT}"`; g.fillStyle = K.tint(ink); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(name, x + r * 3, y);
+      });
+      if (o.caption !== false) {                     // luôn ghi rõ: đây là lãnh thổ HIỆN NAY, không phải của một thời kỳ lịch sử
+        g.font = `800 ${fs * 1.15}px "${K.FONT}"`; g.fillStyle = K.tint(ink); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(o.caption || 'Việt Nam ngày nay', cx, top + h + h * .045);
+      }
+      g.restore();
+    };
     K.over = fn => overs.push(fn);              // vẽ màn hình (sau thế giới): chữ, mưa, iris…
     function pill(x, y, txt, font, bg, fg, a, pad = 22) {
       g.save(); g.globalAlpha = a; g.font = font; const w = g.measureText(txt).width + pad * 2, hh = parseInt(font.match(/(\d+)px/)[1]) * 1.45;
