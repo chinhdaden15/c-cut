@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.43"
+APP_VERSION = "2.5.44"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1558,9 +1558,10 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
         from .iso import styles as IST
         st = IST.get(item.get("look"))
         kit = IST.brief(st)
-        sess.send(f"Dựng PHIM HOẠT HÌNH MINH HỌA phong cách «{st['name']}» ({st['desc']}) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) "
+        sess.send(f"Dựng PHIM HOẠT HÌNH MINH HỌA, cách vẽ «{st['name']}» (chất liệu: {st['desc']}) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) "
                   f"theo skill minh-hoa, dùng {kit}. Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json). "
                   + (f"VIDEO DÀI ({meta['duration_s']:.0f}s): gom thành ≤ 10 địa điểm / chặng, camera đi liền mạch qua các chặng. " if meta["duration_s"] > 150 else "")
+                  + "Vẽ ĐÚNG NỘI DUNG kịch bản: nhân vật, trang phục, nhà cửa, cờ, đồ vật đúng thời đại / đất nước / đề tài của chuyện này (phong cách chỉ là cách vẽ, không lấy lại cảnh của phim mẫu). "
                   + _pending_notes(pdir) + "Viết film.js + film.json, chạy check + stills rồi ghi plan_ready.json.", show=False)
         _wait_plan(sess, item, job)
     elif gt and not sess.plan_ready():

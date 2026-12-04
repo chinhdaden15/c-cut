@@ -9,8 +9,13 @@ from thagent import matting, pointing, gaze, clips, render, preflight, stills, t
 from thagent.paths import ROOT
 
 ort.InferenceSession(str(matting.RVM_MODEL), providers=["CPUExecutionProvider"])
-mp.solutions.face_detection.FaceDetection(model_selection=0).close()
-mp.solutions.hands.Hands(static_image_mode=True).close()
+_img = numpy.zeros((240, 320, 3), numpy.uint8)                       # chạy thật qua numpy (mediapipe 0.10.21 + numpy 2)
+with mp.solutions.face_detection.FaceDetection(model_selection=0) as _fd:
+    _fd.process(_img)
+with mp.solutions.hands.Hands(static_image_mode=True) as _hd:
+    _hd.process(_img)
+with mp.solutions.face_mesh.FaceMesh(static_image_mode=True, max_num_faces=1, refine_landmarks=True) as _fm:
+    _fm.process(_img)
 p = Path(tempfile.mkdtemp()) / "vi.json"
 p.write_text('{"t": "chép lời tiếng Việt ấ ộ ữ"}')
 assert "ấ" in p.read_text()

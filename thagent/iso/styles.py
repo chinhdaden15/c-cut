@@ -13,13 +13,13 @@ from ..paths import ROOT
 STYLES = [
     {"id": "dao-diorama", "name": "Đảo Diorama", "kit": "iso",
      "desc": "Thế giới isometric 3D trên các hòn đảo nổi; camera bay từ đảo này sang đảo kia, ngày đêm đổi màu, cửa sổ sáng đèn.",
-     "hop": "lịch sử phát minh, hành trình qua nhiều thời kỳ / địa điểm, giải thích cấu tạo"},
+     "hop": "mọi đề tài — đặc biệt hành trình qua nhiều thời kỳ / địa điểm, giải thích cấu tạo"},
     {"id": "giay-cat", "name": "Giấy Cắt", "kit": "paper", "mode": "paper",
      "desc": "Rối giấy 2D cuộn ngang: lớp đồi núi thị sai, nhân vật giấy có khớp, bóng đổ và vân giấy.",
-     "hop": "kể chuyện lịch sử, trận chiến, hành trình, truyện cổ"},
+     "hop": "mọi đề tài — chuyện đời thường, lịch sử, truyện cổ, hành trình"},
     {"id": "bong-roi", "name": "Bóng Rối", "kit": "paper", "mode": "shadow",
      "desc": "Hình bóng đen như múa rối bóng trên nền trời hoàng hôn rực, mặt trời / trăng khổng lồ phía sau.",
-     "hop": "chuyện cảm xúc, bi tráng, huyền thoại, kết thúc một thời đại"},
+     "hop": "mọi đề tài — đặc biệt chuyện cảm xúc, sâu lắng, huyền thoại"},
     {"id": "phan-bang", "name": "Phấn Bảng", "kit": "paper", "mode": "chalk", "hidden": True,
      "desc": "Nét phấn màu vẽ tay trên bảng xanh, như thầy giáo vừa kể vừa vẽ.",
      "hop": "bài giảng, giải thích kiến thức, mẹo học, khoa học phổ thông"},
@@ -66,14 +66,20 @@ def brief(st: dict) -> str:
     if st["kit"] == "iso":
         kit = "bộ đồ nghề ISOMETRIC (filmkit: K.iso, K.house, K.person, K.camera…) — KHÔNG dùng PAPER"
     elif st["kit"] == "paper":
-        kit = f"bộ đồ nghề 2D cuộn ngang: dòng đầu trong FILM là `const P = PAPER(K, {{ mode: '{st['mode']}' }});` (P.camera, P.sky, P.layer, P.hills, P.house, P.soldier…)"
+        kit = f"bộ đồ nghề 2D cuộn ngang: dòng đầu trong FILM là `const P = PAPER(K, {{ mode: '{st['mode']}' }});` (P.camera, P.sky, P.layer, P.hills, P.house, P.person, P.crowd…)"
     else:
         kit = ("canvas tự do: vẽ trực tiếp bằng `K.g` (CanvasRenderingContext2D 1080×1920) + các hàm thời gian / chữ của K "
                "(K.at, K.inout, K.stamp, K.title, K.vignette…) — tự dựng hình, màu, chất liệu đúng phong cách này; vẫn một thế giới liền mạch, có chuyển động")
     if st.get("catalog"):
         kit += (f". Đây là phong cách THỬ NGHIỆM trong danh mục (nhóm «{st['group_name']}», tiếng Anh: {st['name_en']}): "
-                "bám sát chất liệu mô tả, có thể tự viết hàm vẽ riêng trong film.js")
-    return kit
+                "bám sát CHẤT LIỆU mô tả (màu, nét, ánh sáng, khung hình, nhịp), có thể tự viết hàm vẽ riêng trong film.js; "
+                "đồ vật / đề tài nhắc trong mô tả chỉ để tả chất liệu — KHÔNG đưa vào phim nếu kịch bản không nói tới")
+    return kit + CONTENT
+
+
+CONTENT = (". PHONG CÁCH CHỈ LÀ CÁCH VẼ. Cái được vẽ lấy 100% từ kịch bản: thời đại, đất nước, bối cảnh, nhân vật (tuổi, nghề, trang phục), "
+           "nhà cửa, đồ vật, cờ, phương tiện đúng chuyện đang kể — không bê cảnh của ảnh mẫu / phim mẫu / phim trước; "
+           "chuyện đời thường thì không có lính, súng, cờ, chiến trận")
 
 
 SAMPLE_PAPER = """FILM(function (K) {
@@ -84,10 +90,12 @@ SAMPLE_PAPER = """FILM(function (K) {
     P.layer(.6, () => { P.hills(-1600, 1800, 40, 170, '#86A06A', 3); });
     P.layer(1, () => {
       P.ground(-1400, 1600, 0, '#B9A66A');
-      P.house(-330, 0, 1, { w: 260, h: 170, win: 2, smoke: 1, lit: .9 }); P.tree(60, 0, 1.15); P.tree(560, 0, .9, { kind: 'pine' });
-      P.flag(420, 0, .85, 'fr', { h: 250 });
-      P.soldier(160 + t * 40, 0, 1, { coat: '#2F4E8C', ph: t * 7 });
-      P.napoleon(300, 0, 1.05, { face: -1 });
+      P.house(-330, 0, 1, { kind: 'thatch', w: 260, win: 2, smoke: 1, lit: .9 }); P.bamboo(40, 0, 1, 5); P.tree(560, 0, .9);
+      P.field(-60, 0, 120, 1);
+      P.buffalo(470, 0, .8, { face: -1 });
+      P.person(140 + t * 40, 0, 1, { top: '#6B5A44', hat: 'nonla', hold: 'hoe', ph: t * 7 });
+      P.person(330, 0, 1, { face: -1, dress: 'aodai', top: '#E9E2D2', hairStyle: 'long', hold: 'basket', mood: 'happy' });
+      P.person(390, 0, 1, { face: -1, age: 'child', top: '#C9A64A', wave: 1 });
     });
     P.flushGlow(); K.stamp('%(name)s', 'Phong cách', 1, { color: '#F6EBD2', tag: '#2F4E8C', size: 104 }); P.grain(.12); K.vignette(.28);
   };

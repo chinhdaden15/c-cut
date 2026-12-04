@@ -9,7 +9,7 @@ onnxruntime
 numpy
 pillow
 opencv-python-headless
-mediapipe==0.10.14
+# mediapipe==0.10.21 cài riêng: pip install --no-deps mediapipe==0.10.21 (bản ghi numpy<2 nhưng chạy được với numpy 2)
 fastapi
 uvicorn
 python-multipart

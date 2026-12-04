@@ -527,6 +527,33 @@ def _cue(sents: list, dur: float) -> dict:
             "words": [{"w": w["text"], "t": float(w["start"]), "e": float(w["end"])} for s in sents for w in s["words"]]}
 
 
+_EU = r"napoleon|napoléon|na-pô-lê-ông|bonaparte|pháp|france|french|châu âu|europe|european|waterloo|phổ|prussia|nước nga|quân nga|russia|anh quốc|nước anh|quân anh|britain|british|england|english|nước áo|quân áo|austria|bourbon|thực dân"
+_WAR = r"chiến|trận|quân|lính|binh|giặc|đánh|xâm lược|khởi nghĩa|war|battle|army|soldier|troops|invasion|fight"
+# đồ nghề gắn với MỘT thời / MỘT nước: chỉ được dùng khi kịch bản thật sự nói tới — tránh vẽ lính Napoleon cho chuyện lịch sử Việt Nam / chuyện gia đình
+_ERA = [
+    (r"\bP\.napoleon\(", r"napoleon|napoléon|na-pô-lê-ông|bonaparte", "P.napoleon (Napoleon)"),
+    (r"\bP\.paris\(", r"paris|pa-ri|pháp|france", "P.paris (phố Paris)"),
+    (r"\bP\.soldier\(", _EU, "P.soldier (lính Âu thế kỷ 18–19)"),
+    (r"\bP\.flag\([^)]*['\"](?:fr|bourbon)['\"]", r"pháp|france|french|bourbon|napoleon|bonaparte|thực dân", "cờ Pháp"),
+    (r"\bP\.flag\([^)]*['\"]uk['\"]", r"anh quốc|nước anh|quân anh|người anh|đế quốc anh|vương quốc anh|britain|british|england|english|\buk\b", "cờ Anh"),
+    (r"\bP\.flag\([^)]*['\"]prussia['\"]", r"phổ|prussia|đức|germany", "cờ Phổ"),
+    (r"\bP\.flag\([^)]*['\"]austria['\"]", r"nước áo|quân áo|đế quốc áo|áo-hung|austria", "cờ Áo"),
+    (r"\bP\.flag\([^)]*['\"]russia['\"]", r"\bnga\b|russia", "cờ Nga"),
+    (r"\bP\.flag\([^)]*['\"]vn['\"]", r"việt nam|viet nam|vietnam|tổ quốc|quốc kỳ", "cờ Việt Nam"),
+    (r"\bP\.(?:rider|cannon)\(", _WAR, "P.rider / P.cannon (kỵ binh, đại bác)"),
+]
+
+
+def _check_era(src: str, text: str):
+    low = text.lower()
+    bad = [name for use, need, name in _ERA if re.search(use, src) and not re.search(need, low)]
+    if bad:
+        raise PlanError("film.js dùng đồ nghề KHÔNG khớp nội dung kịch bản: " + ", ".join(bad)
+                        + ". Kịch bản không nói tới nước / thời / chiến tranh đó. Nhân vật, trang phục, cờ, nhà cửa phải đúng thời đại,"
+                          " đất nước và đề tài của kịch bản — dùng P.person / P.crowd (chọn hat, dress, màu áo theo chuyện),"
+                          " P.flag(x,0,s,'plain',{color,text}) hoặc tự vẽ bằng P.poly / P.cut.")
+
+
 def check_film(pdir: Path, sents: list, dur: float) -> str:
     """kiểm film.js: cú pháp (node --check) + mọi K.at("…") / K.end("…") phải có trong lời đọc."""
     src = (pdir / "film.js").read_text(encoding="utf-8")
@@ -548,6 +575,7 @@ def check_film(pdir: Path, sents: list, dur: float) -> str:
         Path(f.name).unlink(missing_ok=True)
         if r.returncode:
             raise PlanError("film.js lỗi khi chạy thử:\n" + (r.stdout + r.stderr)[-1200:])
+    _check_era(src, " ".join(s["text"] for s in sents))
     words = [w for s in sents for w in s["words"]]
     for m in re.finditer(r"\bK\.(?:at|end)\(\s*(['\"])(.+?)\1", src):
         _at(m.group(2), words, 0.0, 0.0)

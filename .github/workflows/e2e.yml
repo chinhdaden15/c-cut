@@ -41,6 +41,7 @@ jobs:
           done
           echo "$PWD" >> $GITHUB_PATH
       - run: pip install -r packaging/requirements-build.txt
+      - run: pip install --no-deps mediapipe==0.10.21
       - name: cài HyperFrames đúng bản ghim (npm ci) + trình duyệt render
         run: python -m thagent.hyper install
       - name: e2e (Windows — UTF-8 như trình khởi động của app; bản đóng gói thật kiểm ở workflow build)

@@ -146,9 +146,15 @@
       else P.circle(x + sw, y - 110 * s, 60 * s, o.leaf || '#5E8C4A');
     };
     P.house = function (x, y, s = 1, o = {}) {     // nhà quê / nông trại, cửa sổ sáng đèn ban đêm
-      const w = (o.w || 220) * s, h = (o.h || 150) * s, lit = o.lit ?? ss(seg(K.N, .35, .8));
-      P.rect(x, y - h, w, h, o.wall || '#E6D6B4');
-      P.poly([[x - 16 * s, y - h], [x + w / 2, y - h - (o.roofH || 90) * s], [x + w + 16 * s, y - h]], o.roof || '#9C4A32');
+      // o.kind: 'tile' (mái ngói, mặc định) · 'thatch' (nhà tranh vách đất) · 'stilt' (nhà sàn) · 'modern' (nhà phố mái bằng, o.floors tầng)
+      const kind = o.kind || 'tile', lift = kind === 'stilt' ? 70 * s : 0;
+      const fl = kind === 'modern' ? (o.floors || 3) : 1, w = (o.w || 220) * s, h = (o.h || (kind === 'modern' ? 120 * fl : kind === 'thatch' ? 110 : 150)) * s, lit = o.lit ?? ss(seg(K.N, .35, .8));
+      if (lift) { for (let i = 0; i < 5; i++) P.rect(x + i * (w - 10 * s) / 4, y - lift, 10 * s, lift, '#6B4A33', { shadow: 2 }); }
+      y -= lift;
+      P.rect(x, y - h, w, h, o.wall || (kind === 'thatch' ? '#C9A97A' : kind === 'modern' ? '#E9E4DA' : kind === 'stilt' ? '#A9845A' : '#E6D6B4'));
+      if (kind === 'modern') { P.rect(x - 8 * s, y - h - 14 * s, w + 16 * s, 14 * s, o.roof || '#8C8F92'); for (let r = 1; r < fl; r++) { const fy = y - h * r / fl; for (let i = 0; i < 3; i++) { const wx = x + w * (i + .5) / 3 - 18 * s; P.rect(wx, fy - h / fl * .7, 36 * s, 40 * s, hex(mix(c('#5B6B78'), '#FFC964', lit)), { raw: 1, shadow: 2 }); } } }
+      else if (kind === 'thatch' || kind === 'stilt') P.poly([[x - 34 * s, y - h + 10 * s], [x + w * .18, y - h - (o.roofH || 120) * s], [x + w * .82, y - h - (o.roofH || 120) * s], [x + w + 34 * s, y - h + 10 * s]], o.roof || '#B8964E');
+      else P.poly([[x - 16 * s, y - h], [x + w / 2, y - h - (o.roofH || 90) * s], [x + w + 16 * s, y - h]], o.roof || '#9C4A32');
       const win = hex(mix(c('#5B6B78'), '#FFC964', lit));
       for (let i = 0; i < (o.win || 2); i++) { const wx = x + w * (i + .5) / (o.win || 2) - 18 * s; P.rect(wx, y - h * .7, 36 * s, 44 * s, win, { raw: 1, shadow: 3 }); if (lit > .05) glow(wx + 18 * s, y - h * .7 + 22 * s, 70 * s, lit * .6); }
       if (o.door !== false) P.rect(x + w / 2 - 22 * s, y - 70 * s, 44 * s, 70 * s, '#6B4A33', { shadow: 3 });
@@ -176,23 +182,30 @@
     };
 
     // ---------- cờ ----------
-    const FLAGS = { fr: ['v', '#2F4E8C', '#F4F1EA', '#C23B30'], bourbon: ['v', '#F4F1EA', '#F4F1EA', '#F4F1EA'], uk: ['uk'], prussia: ['h', '#1E1E22', '#F4F1EA', '#1E1E22'],
+    // Cờ CHỈ dùng khi kịch bản nói tới nước / phe đó. Mặc định = lá cờ trơn màu o.color (+ o.text chữ trên cờ, o.star ngôi sao).
+    const FLAGS = { vn: ['star', '#DA251D', '#FFDD00'], fr: ['v', '#2F4E8C', '#F4F1EA', '#C23B30'], bourbon: ['v', '#F4F1EA', '#F4F1EA', '#F4F1EA'], uk: ['uk'], prussia: ['h', '#1E1E22', '#F4F1EA', '#1E1E22'],
       austria: ['h', '#C23B30', '#F4F1EA', '#C23B30'], russia: ['h', '#F4F1EA', '#2F4E8C', '#C23B30'] };
     P.flag = function (x, y, s, kind, o = {}) {      // cột cờ + lá cờ bay (y = chân cột)
       const ph = (o.ph ?? x * .01) + K.t * 5, hgt = (o.h || 260) * s, fw = (o.w || 140) * s, fh = fw * .64, rise = o.rise ?? 1;
       P.rect(x - 4 * s, y - hgt, 8 * s, hgt, '#4A3A2E', { shadow: 3 });
-      const top = y - hgt + (1 - rise) * (hgt - fh - 10 * s), F = FLAGS[kind] || FLAGS.fr;
+      const top = y - hgt + (1 - rise) * (hgt - fh - 10 * s), F = FLAGS[kind] || ['plain', o.color || '#C23B30', o.starColor || '#FFDD00'];
       const wave = (u, v) => [x + u * fw, top + v * fh + Math.sin(ph - u * 4) * 8 * s * u];
       const quad = (u0, u1, v0, v1, col) => P.poly([wave(u0, v0), wave(u1, v0), wave(u1, v1), wave(u0, v1)], col, { shadow: 0 });
       g.save(); g.translate(5 * s, 6 * s); g.globalAlpha = .25; quad(0, 1, 0, 1, '#1E1410'); g.restore();
       if (F[0] === 'v') for (let i = 0; i < 3; i++) quad(i / 3, (i + 1) / 3, 0, 1, F[i + 1]);
       else if (F[0] === 'h') for (let i = 0; i < 3; i++) quad(0, 1, i / 3, (i + 1) / 3, F[i + 1]);
+      else if (F[0] === 'star' || F[0] === 'plain') {
+        quad(0, 1, 0, 1, F[1]);
+        if (F[0] === 'star' || o.star) { const [sx, sy] = wave(.5, .5), r = fh * .3; g.fillStyle = MODE === 'shadow' ? F[2] : c(F[2]); star(sx, sy, r); }
+        if (o.text) { const [sx, sy] = wave(.5, .5); g.save(); g.fillStyle = MODE === 'shadow' ? '#F4F1EA' : c(o.textColor || '#F4F1EA'); g.font = `800 ${fh * .5}px "${K.FONT}"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.text, sx, sy); g.restore(); }
+      }
       else { quad(0, 1, 0, 1, '#2A3F7A'); for (let k = 0; k <= 1; k++) { const w2 = k ? .07 : .14, col = k ? '#C23B30' : '#F4F1EA'; quad(.5 - w2 / 2, .5 + w2 / 2, 0, 1, col); quad(0, 1, .5 - w2 * .8, .5 + w2 * .8, col); } }
     };
 
     // ---------- rối giấy: người ----------
     function limb(x, y, len, ang, w, col) { g.save(); g.translate(x, y); g.rotate(ang); P.cut(() => { g.beginPath(); g.roundRect(-w / 2, 0, w, len, w / 2); }, col, { shadow: 3 }); g.restore(); }
-    P.soldier = function (x, y, s = 1, o = {}) {   // lính đứng / đi / ngắm (chân tại x,y; cao ≈ 150·s)
+    // CHỈ cho chuyện CHÂU ÂU 1700–1900 (lính súng hỏa mai, Napoleon, kỵ binh, đại bác). Chuyện khác → P.person / P.crowd.
+    P.soldier = function (x, y, s = 1, o = {}) {   // lính Âu thế kỷ 18–19 đứng / đi / ngắm (chân tại x,y; cao ≈ 150·s)
       const f = o.face ?? 1, ph = o.ph || 0, coat = o.coat || '#2F4E8C', pants = o.pants || '#EDE6D6', skin = o.skin || '#E4B48C';
       g.save(); g.translate(x, y); g.scale(f * s, s);
       const bob = o.ph != null ? -Math.abs(Math.sin(ph)) * 4 : 0; g.translate(0, bob + (o.kneel ? 22 : 0));
@@ -260,14 +273,132 @@
       g.restore();
       if (age >= 0) P.puff(x + f * 100 * s, y - 64 * s, s, age);
     };
+    // ---------- NGƯỜI CHUNG: mọi thời, mọi nước, mọi đề tài — chọn trang phục THEO KỊCH BẢN ----------
+    // P.person(x,0,s,{ top,bottom,skin,hair, dress:'pants|aodai|skirt|robe|armor', hat:'none|nonla|khandong|mucanh|crown|helmet|cap|straw|scarf|hood|tophat|bun',
+    //   hairStyle:'short|long|bun|bald', beard, age:'adult|child|old', face:±1, ph: t*8 (đi), sit, cheer 0–1, point, wave, bow 0–1,
+    //   hold:'stick|cane|sword|spear|book|basket|bag|phone|baby|fan|banner|torch|bowl|hoe', holdColor, mood:'happy|sad|angry|shock' })
+    P.person = function (x, y, s = 1, o = {}) {
+      const f = o.face ?? 1, ph = o.ph || 0, walk = o.ph != null, age = o.age || 'adult', k = age === 'child' ? .64 : age === 'old' ? .95 : 1;
+      const skin = o.skin || '#E4B48C', top = o.top || '#B5543C', bot = o.bottom || dark(top, .3), dress = o.dress || 'pants';
+      const hair = o.hair || (age === 'old' ? '#D8D2C6' : '#2A1E18'), hr = age === 'child' ? 19 : 15, hy = -134;
+      g.save(); g.translate(x, y); g.scale(f * s * k, s * k);
+      g.translate(0, walk ? -Math.abs(Math.sin(ph)) * 4 : 0);
+      const bow = (o.bow || 0) + (age === 'old' ? .12 : 0);
+      // chân
+      const sw = walk ? Math.sin(ph) * .45 : 0;
+      if (o.sit) { limb(-4, -64, 44, -1.5, 13, bot); limb(4, -64, 44, -1.5, 13, bot); limb(40, -64, 62, 0, 12, bot); limb(46, -64, 62, 0, 12, bot); }
+      else if (dress === 'robe' || dress === 'skirt') { limb(-3, -40, 40, sw, 11, dress === 'robe' ? bot : skin); limb(3, -40, 40, -sw, 11, dress === 'robe' ? bot : skin); }
+      else { limb(-3, -66, 66, sw, 13, bot); limb(3, -66, 66, -sw, 13, bot); }
+      g.save(); g.translate(0, -64); g.rotate(bow); g.translate(0, 64);   // thân trên (cúi / còng lưng quanh hông)
+      // tay sau
+      const tw = dress === 'robe' ? 17 : 12, armBase = walk ? Math.sin(ph) * .5 : .12;
+      const armB = lerp(armBase, -2.8, o.cheer || 0);
+      const armF = o.point ? -1.45 : o.wave ? -2.6 + Math.sin(K.t * 9) * .35 : o.hold && !['stick', 'cane', 'spear', 'banner', 'hoe'].includes(o.hold) ? lerp(-.75, -2.8, o.cheer || 0) : lerp(walk ? -Math.sin(ph) * .5 : -.12, -2.8, o.cheer || 0);
+      const arm = (a, col) => { g.save(); g.translate(4, -112); g.rotate(a); P.cut(() => { g.beginPath(); g.roundRect(-tw / 2, 0, tw, 50, tw / 2); }, col, { shadow: 2 }); P.circle(0, 52, 7, skin, { shadow: 0 }); g.restore(); };
+      arm(armB, dark(top, .18));
+      // thân + trang phục
+      const torso = () => { g.beginPath(); g.moveTo(-16, -62); g.lineTo(-15, -118); g.quadraticCurveTo(0, -124, 15, -118); g.lineTo(17, -62); g.closePath(); };
+      if (dress === 'robe') P.poly([[-15, -118], [15, -118], [26, -6], [-24, -6]], top, { shadow: 4 });
+      else if (dress === 'skirt') { P.cut(torso, top, { shadow: 4 }); P.poly([[-17, -70], [17, -70], [28, -30], [-26, -30]], bot, { shadow: 3 }); }
+      else if (dress === 'aodai') { P.cut(torso, top, { shadow: 4 }); P.poly([[-15, -66], [-2, -66], [-6, -22], [-18, -24]], top, { shadow: 3 }); P.poly([[2, -66], [16, -66], [20, -24], [6, -22]], top, { shadow: 3 }); }
+      else if (dress === 'armor') { P.cut(torso, top, { shadow: 4 }); for (let r = 0; r < 4; r++) P.rect(-15, -114 + r * 13, 31, 7, dark(top, .22), { shadow: 0 }); P.poly([[-17, -66], [17, -66], [20, -44], [-19, -44]], dark(top, .1), { shadow: 2 }); }
+      else P.cut(torso, top, { shadow: 4 });
+      if (o.belt) P.rect(-16, -70, 33, 6, o.belt, { shadow: 0 });
+      // tóc dài phía sau
+      const hs = o.hairStyle || (o.hat === 'bun' ? 'bun' : 'short');
+      if (hs === 'long') P.poly([[-12, hy - 10], [-16, hy + 40], [-2, hy + 44], [2, hy]], hair, { shadow: 2 });
+      // đầu
+      P.circle(0, hy, hr, skin, { shadow: 3 });
+      if (hs !== 'bald') P.cut(() => { g.beginPath(); g.arc(0, hy, hr + 1, Math.PI * .95, Math.PI * 2.05); g.lineTo(hr * .2, hy - hr * .3); g.closePath(); }, hair, { shadow: 0 });
+      if (hs === 'bun') P.circle(-hr * .8, hy - hr * .6, hr * .45, hair, { shadow: 1 });
+      if (o.beard) P.poly([[-4, hy + 6], [hr * .8, hy + 4], [hr * .4, hy + hr + (o.beard === 'long' ? 18 : 6)], [-2, hy + hr]], o.beardColor || hair, { shadow: 0 });
+      if (MODE === 'paper' || MODE === 'chalk') {         // mắt + miệng (biểu cảm)
+        P.circle(hr * .45, hy - 2, 1.8, '#1E1410', { shadow: 0, raw: 1 });
+        const m = o.mood; if (m) { g.strokeStyle = '#1E1410'; g.lineWidth = 1.6; g.beginPath(); if (m === 'shock') g.arc(hr * .5, hy + 7, 2.6, 0, TAU); else g.arc(hr * .45, hy + (m === 'happy' ? 4 : 11), 4, m === 'happy' ? .3 : Math.PI + .3, m === 'happy' ? 2.6 : TAU - .3); g.stroke(); if (m === 'angry') { g.beginPath(); g.moveTo(hr * .2, hy - 8); g.lineTo(hr * .75, hy - 5); g.stroke(); } }
+      }
+      // mũ / khăn
+      const hc = o.hatColor, hat = o.hat || 'none', ht = hy - hr;
+      if (hat === 'nonla') P.poly([[-hr * 2.1, hy - 4], [0, ht - 26], [hr * 2.1, hy - 4]], hc || '#E8D49A', { shadow: 3 });
+      else if (hat === 'khandong') { P.cut(() => { g.beginPath(); g.roundRect(-hr - 2, ht - 4, hr * 2 + 4, 14, 6); }, hc || '#2A2A30', { shadow: 2 }); P.rect(-hr - 2, ht + 3, hr * 2 + 4, 2, dark(hc || '#2A2A30', -.2), { shadow: 0 }); }
+      else if (hat === 'mucanh') { P.rect(-hr + 1, ht - 12, hr * 2 - 2, 18, hc || '#1E1E22', { shadow: 2 }); P.ellipse(-hr - 12, ht - 4, 12, 4, hc || '#1E1E22', { shadow: 0 }); P.ellipse(hr + 12, ht - 4, 12, 4, hc || '#1E1E22', { shadow: 0 }); }
+      else if (hat === 'crown') P.poly([[-hr, ht + 4], [-hr, ht - 12], [-hr * .5, ht - 4], [0, ht - 16], [hr * .5, ht - 4], [hr, ht - 12], [hr, ht + 4]], hc || '#D9A93A', { shadow: 2 });
+      else if (hat === 'helmet') { P.cut(() => { g.beginPath(); g.arc(0, hy - 2, hr + 3, Math.PI, TAU); g.closePath(); }, hc || '#8C7A5A', { shadow: 2 }); P.poly([[-3, ht - 3], [3, ht - 3], [0, ht - 16]], o.plume || '#C23B30', { shadow: 0 }); }
+      else if (hat === 'cap') { P.cut(() => { g.beginPath(); g.arc(0, hy - 2, hr + 1, Math.PI, TAU); g.closePath(); }, hc || '#2F4E8C', { shadow: 2 }); P.rect(0, hy - 4, hr + 12, 4, hc || '#2F4E8C', { shadow: 0 }); }
+      else if (hat === 'straw') { P.ellipse(0, hy - 6, hr * 2, 5, hc || '#D9BE7A', { shadow: 2 }); P.cut(() => { g.beginPath(); g.arc(0, hy - 6, hr * .85, Math.PI, TAU); g.closePath(); }, hc || '#D9BE7A', { shadow: 0 }); }
+      else if (hat === 'tophat') { P.rect(-hr * .8, ht - 26, hr * 1.6, 26, hc || '#1E1E22', { shadow: 2 }); P.rect(-hr * 1.3, ht - 2, hr * 2.6, 4, hc || '#1E1E22', { shadow: 0 }); }
+      else if (hat === 'scarf' || hat === 'hood') P.poly([[-hr - 4, hy + 8], [-hr - 2, hy - hr * .6], [0, ht - 4], [hr + 2, hy - hr * .6], [hr * .6, hy - hr * .2], [-hr * .5, hy + hr * .2], [-hr + 2, hy + 24]], hc || (hat === 'hood' ? '#5A4A3A' : '#C9727A'), { shadow: 2 });
+      // tay trước + vật cầm
+      g.save(); g.translate(4, -112); g.rotate(armF);
+      const hc2 = o.holdColor, H2 = o.hold;
+      g.save(); g.translate(0, 54); g.rotate(-armF - bow);          // vật cầm luôn thẳng đứng theo thế giới
+      if (H2 === 'stick' || H2 === 'cane') P.rect(-2.5, -6, 5, 112 - 54 + 6, hc2 || '#6B4A33', { shadow: 2 });
+      else if (H2 === 'spear') { P.rect(-2.5, -110, 5, 170, hc2 || '#6B4A33', { shadow: 2 }); P.poly([[-6, -110], [0, -134], [6, -110]], '#C9CED3', { shadow: 0 }); }
+      else if (H2 === 'sword') { P.rect(-3, -66, 6, 60, '#DDE2E6', { shadow: 2 }); P.rect(-10, -8, 20, 5, hc2 || '#8C6A2A', { shadow: 0 }); }
+      else if (H2 === 'banner') { P.rect(-2.5, -150, 5, 210, '#6B4A33', { shadow: 2 }); P.poly([[2, -150], [52 + Math.sin(K.t * 5) * 4, -142], [50 + Math.sin(K.t * 5 + 1) * 4, -100], [2, -104]], hc2 || '#C23B30', { shadow: 2 }); }
+      else if (H2 === 'torch') { P.rect(-3, -40, 6, 46, '#6B4A33', { shadow: 2 }); P.poly([[-8, -40], [0, -64 - Math.sin(K.t * 12) * 5], [8, -40]], '#F2A23A', { shadow: 0 }); glow(0, -50, 60, .8); }
+      else if (H2 === 'hoe') { P.rect(-2.5, -80, 5, 136, '#6B4A33', { shadow: 2 }); P.poly([[0, -80], [22, -74], [20, -66], [0, -72]], '#8C8F92', { shadow: 0 }); }
+      else if (H2 === 'book') P.rect(-2, -10, 22, 16, hc2 || '#7A3E2E', { shadow: 2 });
+      else if (H2 === 'phone') P.rect(0, -16, 9, 16, hc2 || '#22262C', { shadow: 1 });
+      else if (H2 === 'basket') { P.cut(() => { g.beginPath(); g.arc(0, 4, 18, 0, Math.PI); g.closePath(); }, hc2 || '#B08A4A', { shadow: 2 }); g.strokeStyle = c(hc2 || '#B08A4A'); g.lineWidth = 3; g.beginPath(); g.arc(0, 4, 14, Math.PI, TAU); g.stroke(); }
+      else if (H2 === 'bag') { P.rect(-10, 0, 20, 22, hc2 || '#6B4A33', { shadow: 2 }); }
+      else if (H2 === 'bowl') P.cut(() => { g.beginPath(); g.arc(4, -6, 12, 0, Math.PI); g.closePath(); }, hc2 || '#E9E2D2', { shadow: 1 });
+      else if (H2 === 'fan') P.cut(() => { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 26, -2.4, -.7); g.closePath(); }, hc2 || '#C23B30', { shadow: 1 });
+      else if (H2 === 'baby') { P.ellipse(6, -4, 18, 11, hc2 || '#F1E6CF', { shadow: 2 }); P.circle(20, -8, 7, skin, { shadow: 0 }); }
+      g.restore();
+      P.cut(() => { g.beginPath(); g.roundRect(-tw / 2, 0, tw, 50, tw / 2); }, dark(top, .06), { shadow: 2 }); P.circle(0, 52, 7, skin, { shadow: 0 });
+      g.restore();
+      g.restore(); g.restore();
+    };
+    P.crowd = function (x, y, n, s = 1, o = {}) {   // đám đông dân thường (màu áo / mũ đa dạng, tất định theo seed)
+      const cols = o.cols || ['#B5543C', '#3F6E95', '#6B8E4E', '#C9A64A', '#7A5A8C', '#E9E2D2'], hats = o.hats || ['none'], gap = o.gap || 46;
+      for (let i = 0; i < n; i++) { const r = hash(i + (o.seed || 1) * 31), q = hash(i * 7 + 3); P.person(x + i * gap + (r - .5) * 14, y - (q > .5 ? 6 : 0), s * (.9 + q * .18), Object.assign({}, o.each || {}, { top: cols[Math.floor(r * cols.length)], hat: hats[Math.floor(q * hats.length)], face: o.face ?? (r > .5 ? 1 : -1), hairStyle: q > .6 ? 'long' : 'short', cheer: o.cheer, ph: o.ph != null ? o.ph + i : undefined })); }
+    };
+    // ---------- đạo cụ chung: làng quê, chùa, ruộng, trâu, đồ trong nhà ----------
+    P.bamboo = function (x, y, s = 1, n = 5, o = {}) {   // khóm tre
+      for (let i = 0; i < n; i++) { const bx = x + (i - n / 2) * 16 * s, hh = (240 + hash(i + x) * 120) * s, lean = (i - n / 2) * .05 + Math.sin(K.t * 1.2 + i) * .03;
+        g.save(); g.translate(bx, y); g.rotate(lean); P.rect(-4 * s, -hh, 8 * s, hh, o.col || '#7E9A4A', { shadow: 2 }); for (let j = 1; j < 6; j++) P.poly([[0, -hh * j / 6], [26 * s * (j % 2 ? 1 : -1), -hh * j / 6 - 18 * s], [8 * s * (j % 2 ? 1 : -1), -hh * j / 6 - 4 * s]], o.leaf || '#5E8C4A', { shadow: 0 }); g.restore(); }
+    };
+    P.field = function (x, y, w, s = 1, o = {}) {        // ruộng lúa (dải mạ lay nhẹ); o.water = có nước
+      if (o.water) P.rect(x, y - 6, w, 26, '#8FB5C4', { shadow: 0 });
+      for (let i = 0; i < w / 22; i++) { const xx = x + i * 22, sw = Math.sin(K.t * 2 + i * .7) * 3 * s; P.poly([[xx, y], [xx + 4 * s + sw, y - (30 + hash(i) * 10) * s], [xx + 8 * s, y]], o.col || '#8DB04E', { shadow: 0 }); }
+    };
+    P.buffalo = function (x, y, s = 1, o = {}) {        // con trâu (đi khi có ph)
+      const f = o.face ?? 1, ph = o.ph || 0, col = o.col || '#4A4440';
+      g.save(); g.translate(x, y); g.scale(f * s, s);
+      [[-48, 1], [-34, -1], [36, 1.3], [50, -.7]].forEach(([lx, kk]) => limb(lx, -60, 60, o.ph != null ? Math.sin(ph + kk) * .35 : 0, 14, dark(col, .1)));
+      P.ellipse(0, -78, 72, 32, col); P.ellipse(80, -84, 24, 18, col, { shadow: 3 });
+      P.cut(() => { g.beginPath(); g.moveTo(70, -98); g.quadraticCurveTo(40, -130, 58, -134); g.quadraticCurveTo(52, -118, 78, -102); g.closePath(); }, '#D8CCB2', { shadow: 2 });
+      P.cut(() => { g.beginPath(); g.moveTo(88, -98); g.quadraticCurveTo(120, -130, 106, -134); g.quadraticCurveTo(110, -118, 92, -102); g.closePath(); }, '#D8CCB2', { shadow: 2 });
+      P.poly([[-70, -88], [-84, -50], [-78, -48]], col, { shadow: 0 });
+      g.restore();
+    };
+    P.pagoda = function (x, y, s = 1, o = {}) {         // chùa / đình mái cong (o.tiers tầng)
+      const n = o.tiers || 1, wall = o.wall || '#D9C9A6', roof = o.roof || '#8C3A2A';
+      for (let i = 0; i < n; i++) { const w = (260 - i * 60) * s, by = y - i * 110 * s, h = 90 * s;
+        P.rect(x - w / 2 + 20 * s, by - h, w - 40 * s, h, wall, { shadow: 4 }); if (i === 0) P.rect(x - 22 * s, by - 70 * s, 44 * s, 70 * s, '#6B3A2A', { shadow: 2 });
+        P.cut(() => { g.beginPath(); g.moveTo(x - w / 2 - 30 * s, by - h - 30 * s); g.quadraticCurveTo(x - w / 2, by - h, x - w / 2 + 20 * s, by - h); g.lineTo(x + w / 2 - 20 * s, by - h); g.quadraticCurveTo(x + w / 2, by - h, x + w / 2 + 30 * s, by - h - 30 * s); g.lineTo(x + w / 2 - 30 * s, by - h - 46 * s); g.lineTo(x - w / 2 + 30 * s, by - h - 46 * s); g.closePath(); }, roof, { shadow: 4 }); }
+      if (o.gate) { const gx = x - 360 * s; P.rect(gx - 60 * s, y - 180 * s, 14 * s, 180 * s, roof); P.rect(gx + 46 * s, y - 180 * s, 14 * s, 180 * s, roof); P.rect(gx - 80 * s, y - 196 * s, 160 * s, 18 * s, roof); }
+    };
+    P.table = function (x, y, s = 1, o = {}) {           // bàn (o.w rộng, o.h cao; mặt bàn ở y - h)
+      const w = (o.w || 160) * s, h = (o.h || 70) * s, col = o.col || '#8C5E3C';
+      P.rect(x - w / 2, y - h, w, 10 * s, col, { shadow: 4 }); P.rect(x - w / 2 + 10 * s, y - h, 8 * s, h, dark(col, .15)); P.rect(x + w / 2 - 18 * s, y - h, 8 * s, h, dark(col, .15));
+    };
+    P.stool = function (x, y, s = 1, col = '#8C5E3C') { P.rect(x - 24 * s, y - 64 * s, 48 * s, 8 * s, col, { shadow: 3 }); P.rect(x - 20 * s, y - 64 * s, 6 * s, 64 * s, dark(col, .15)); P.rect(x + 14 * s, y - 64 * s, 6 * s, 64 * s, dark(col, .15)); };
+    P.room = function (x0, x1, y, o = {}) {              // phòng trong nhà: tường + sàn + cửa sổ (đèn sáng ban đêm)
+      const inside = col => o.lit === false ? col : hex(mix(col, '#2A2230', K.N * .35));   // trong nhà có đèn: không tối như ngoài trời
+      P.rect(x0, y - (o.h || 1600), x1 - x0, o.h || 1600, inside(o.wall || '#E9DCC2'), { shadow: 0, raw: o.lit !== false }); P.rect(x0, y, x1 - x0, 2000, inside(o.floor || '#B98B5E'), { shadow: 0, raw: o.lit !== false });
+      for (const wx of o.windows || []) { P.rect(wx, y - 460, 150, 170, hex(mix(c('#BFD8E6'), '#2A3A5A', K.N)), { raw: 1, shadow: 2 }); P.rect(wx + 71, y - 460, 8, 170, '#8C5E3C', { shadow: 0 }); P.rect(wx, y - 380, 150, 8, '#8C5E3C', { shadow: 0 }); }
+      if (o.lamp != null) { P.rect(o.lamp - 2, y - (o.h || 1600), 4, (o.h || 1600) - 560, '#3A2A1E', { shadow: 0 }); P.circle(o.lamp, y - 540, 22, '#F2D27A', { shadow: 2 }); glow(o.lamp, y - 540, 260, .5 + K.N * .5); }
+    };
+
     P.boat = function (x, y, s, t, o = {}) {
       const r = Math.sin(t * 1.6) * .05, bob = Math.sin(t * 2) * 6;
       g.save(); g.translate(x, y + bob); g.rotate(r); g.scale(s, s);
       P.poly([[-120, -30], [130, -30], [100, 20], [-96, 20]], '#6B4A33');
       P.rect(-4, -230, 8, 200, '#4A3A2E', { shadow: 3 });
       P.poly([[8, -220], [110, -60], [8, -50]], '#F4F1EA'); P.poly([[-8, -200], [-100, -60], [-8, -55]], '#E9E2D2');
-      P.flag(0, -226, .4, 'fr', { h: 20 });
-      if (o.men) for (let i = 0; i < o.men; i++) P.circle(-80 + i * 26, -40, 10, '#2F4E8C', { shadow: 0 });
+      if (o.flag) P.flag(0, -226, .4, o.flag, { h: 20, color: o.flagColor });
+      if (o.men) for (let i = 0; i < o.men; i++) P.circle(-80 + i * 26, -40, 10, o.menColor || '#6B4A33', { shadow: 0 });
       g.restore();
     };
     P.paris = function (x, y, s = 1) {              // đường chân trời Paris (Đức Bà, mái vòm, phố mái xám)

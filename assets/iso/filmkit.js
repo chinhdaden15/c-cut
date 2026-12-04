@@ -237,6 +237,8 @@
         else if (o.hat === 'laurel') { gg.strokeStyle = '#6E9A4A'; gg.lineWidth = .03 * h; gg.beginPath(); gg.arc(0, hy, .13 * h, Math.PI * 1.1, Math.PI * 1.9); gg.stroke(); }
         else if (o.hat === 'hood') { gg.fillStyle = dark; gg.beginPath(); gg.arc(0, hy - .01 * h, .14 * h, Math.PI * .8, TAU * 1.02); gg.fill(); }
         else if (o.hat === 'cap') { gg.fillStyle = K.tint(o.hatColor || '#3C7FB1'); gg.beginPath(); gg.arc(0, hy - .02 * h, .125 * h, Math.PI, TAU); gg.fill(); gg.fillRect(0, hy - .03 * h, .19 * h, .03 * h); }
+        else if (o.hat === 'nonla') { gg.fillStyle = K.tint(o.hatColor || '#E8D49A'); gg.beginPath(); gg.moveTo(-.26 * h, hy - .01 * h); gg.lineTo(0, hy - .24 * h); gg.lineTo(.26 * h, hy - .01 * h); gg.closePath(); gg.fill(); }
+        else if (o.hat === 'khandong') { gg.fillStyle = K.tint(o.hatColor || '#2A2A30'); gg.beginPath(); gg.roundRect(-.13 * h, hy - .14 * h, .26 * h, .08 * h, .03 * h); gg.fill(); }
         else if (o.hat === 'ruff') { gg.fillStyle = '#F4F1EA'; gg.beginPath(); gg.ellipse(0, sh + .01 * h, .15 * h, .045 * h, 0, 0, TAU); gg.fill(); }
         if (o.say) { const sa = o.say; gg.globalAlpha = sa; gg.fillStyle = '#FFFFFF'; gg.beginPath(); gg.ellipse(.22 * h, hy - .3 * h, .16 * h, .1 * h, 0, 0, TAU); gg.fill(); gg.beginPath(); gg.moveTo(.12 * h, hy - .24 * h); gg.lineTo(.08 * h, hy - .15 * h); gg.lineTo(.18 * h, hy - .22 * h); gg.fill(); gg.fillStyle = '#2B211A'; for (let i = 0; i < 3; i++) { gg.beginPath(); gg.arc(.15 * h + i * .07 * h, hy - .3 * h - Math.abs(Math.sin(K.t * 6 + i + x)) * .02 * h, .018 * h, 0, TAU); gg.fill(); } gg.globalAlpha = 1; }
       }, { r: h, bias: o.bias || .5 });

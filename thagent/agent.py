@@ -256,7 +256,10 @@ TUYỆT ĐỐI không tìm / tải ảnh, video, icon, logo: mọi hình vẽ b�
 đổi theo câu chuyện, chi tiết xuất hiện đúng lúc lời nhắc tới (K.at("cụm từ")). Tem thời đại / nhãn ngắn ≤ 24 ký tự.
 Quy trình (mục tiêu ≤ 22 lượt công cụ):
 1. Đọc {pdir}/script.json (câu, mốc giờ), {pdir}/kich_ban_goc.txt nếu có, và .claude/skills/minh-hoa/SKILL.md MỘT lần (mục phong cách đã chọn).
-2. Nghĩ nhanh dàn cảnh: thế giới đặt các địa điểm / thời kỳ thế nào, camera đi đường nào, ánh sáng / thời tiết đổi ra sao, khoảnh khắc "đỉnh", cảnh kết lùi ra.
+2. Ghi (comment đầu film.js) thời đại · đất nước · bối cảnh · dàn nhân vật RÚT TỪ KỊCH BẢN. Phong cách chỉ là cách vẽ; nhân vật, trang phục, nhà cửa,
+   cờ, vũ khí phải đúng chuyện đang kể (P.person / P.crowd chọn trang phục theo chuyện, thiếu thì tự vẽ bằng P.poly / P.cut). KHÔNG bê lính, cờ,
+   chiến trận của phim mẫu / phim trước vào chuyện không nói tới; chuyện đời thường thì không có lính / súng / cờ.
+   Nghĩ nhanh dàn cảnh: thế giới đặt các địa điểm / thời kỳ thế nào, camera đi đường nào, ánh sáng / thời tiết đổi ra sao, khoảnh khắc "đỉnh", cảnh kết lùi ra.
 3. Ghi {pdir}/film.js (FILM(function (K) {{ … }})) + {pdir}/film.json (tiếng động theo hành động).
 4. .venv/bin/python -m thagent.iso check {pdir} → lỗi (cú pháp / lỗi khi chạy thử / cụm từ không có trong lời) thì sửa.
 5. .venv/bin/python -m thagent.iso stills {pdir} → Read {pdir}/iso_stills.jpg MỘT lần; vật chính quá nhỏ / sai ý / tràn khung / đè tem → sửa (tối đa 2 vòng).
