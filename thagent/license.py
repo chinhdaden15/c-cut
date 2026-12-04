@@ -30,7 +30,7 @@ SERVER = (os.environ.get("CCUT_LICENSE_URL") or "https://ccut-license.dvchinh155
 PUBLIC_KEY = bytes.fromhex("c3885110c50b9b67aacca1ff0f0734e166eebe9c432e90a57863a19b7a41994a")   # Ed25519 — CỐ ĐỊNH, không cho đổi qua biến môi trường
 FREE: set[str] = set()                     # không còn skill miễn phí (skill người dùng tự tạo bằng newskill không thuộc PAID → tự do)
 PAID = {"talking-head-style": "Skill Talking Head", "review-editor": "Skill Review", "voice-to-motion": "Skill Voice to Motion",
-        "text-to-video": "Skill Text to Video"}
+        "text-to-video": "Skill Text to Video", "minh-hoa": "Skill Cartoon"}
 COMBO = "all"
 STORE = Path(os.environ.get("CCUT_LICENSE_STORE") or ROOT / "license.json")   # nội dung đã ký → đổi chỗ lưu không mở khoá được gì
 _LOCK = threading.Lock()
@@ -233,6 +233,25 @@ def _licenses(d: dict) -> list[dict]:
     return out
 
 
+def _free(d: dict) -> set[str]:
+    """skill chủ app đặt MIỄN PHÍ — chỉ tin danh sách nằm trong trạng thái máy chủ đã ký (sửa license.json không có tác dụng)."""
+    p = read_token(d.get("state", ""))
+    return set(p.get("free") or []) if p and p.get("t") == "st" and p.get("device") == device_id() else set()
+
+
+def is_free(skill: str) -> bool:
+    """miễn phí theo lần đồng bộ gần nhất; lâu chưa hỏi thì hỏi lại (mất mạng → giữ kết quả cũ tối đa OFFLINE_DAYS ngày)."""
+    d = _load()
+    if skill not in _free(d) or d.get("blocked"):
+        return False
+    if time.time() - float(d.get("verified") or 0) > RECHECK_S:
+        try:
+            d = sync(timeout=8)
+        except Exception:
+            return time.time() - float(d.get("verified") or 0) < OFFLINE_DAYS * 86400
+    return skill in _free(d)
+
+
 def owns(skill: str) -> bool:
     return any(p["product"] in (skill, COMBO) for p in _licenses(_load()))
 
@@ -261,7 +280,7 @@ def sync(timeout: float = 12) -> dict:
         # máy chủ là nguồn đúng: chỉ giữ mã còn hiệu lực của máy này (bỏ mã đã thu hồi / gỡ khỏi máy / máy bị khoá)
         d["tokens"] = sorted({tok for tok in [*d.get("tokens", []), *r.get("tokens", [])]
                               if (p := read_token(tok)) and p.get("key") in keys})
-        d.update(revoked=r.get("revoked", []), trials=r.get("trials", {}), trial_limit=r.get("trial_limit", 2),
+        d.update(revoked=r.get("revoked", []), trials=r.get("trials", {}), trial_limit=r.get("trial_limit", 2), state=r.get("state", ""),
                  blocked=bool(st.get("blocked")), synced=time.time(), verified=time.time())
         _save(d)
     return d
@@ -292,13 +311,13 @@ def summary() -> dict:
     lim = int(d.get("trial_limit", 2))
     skills = {s: {"name": n, "owned": any(p["product"] in (s, COMBO) for p in lic), "used": int(d.get("trials", {}).get(s, 0)),
                   "limit": lim} for s, n in PAID.items()}
-    return {"device": device_id()[:12], "configured": bool(SERVER), "skills": skills, "free": sorted(FREE),
+    return {"device": device_id()[:12], "configured": bool(SERVER), "skills": skills, "free": sorted(FREE | (_free(d) & set(PAID))),
             "combo": any(p["product"] == COMBO for p in lic), "blocked": d.get("blocked", False), "synced": d.get("synced")}
 
 
 def can_start(skill: str, project) -> None:
     """đầu việc: skill bán + chưa mua + hết lượt thử → báo ngay. Lỗi mạng → để bước xuất quyết định."""
-    if skill not in PAID:
+    if skill not in PAID or is_free(skill):
         return
     if owns(skill):
         _recheck(skill)
@@ -324,7 +343,7 @@ def can_start(skill: str, project) -> None:
 
 def require(skill: str, project, log=print) -> str:
     """trước khi XUẤT video: free | licensed | trial. Không được phép → LicenseError."""
-    if skill not in PAID:
+    if skill not in PAID or is_free(skill):
         return "free"
     if owns(skill):
         _recheck(skill)

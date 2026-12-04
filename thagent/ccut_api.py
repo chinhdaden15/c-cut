@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.42"
+APP_VERSION = "2.5.43"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1439,11 +1439,11 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     """Text to Video: (yêu cầu → Claude viết kịch bản) → app đọc thành giọng (tốc độ 1.1, mốc từng từ) → Claude dựng bằng kit
     Voice to Motion (video minh hoạ thật + motion graphic) → xuất dọc + ngang."""
     from . import agent as A, t2v as TV
-    L.can_start(T2V, pid)
+    gt = item.get("variant") == "gia-tri"
+    mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hình vẽ bằng code (thagent.iso), bản quyền riêng
+    L.can_start("minh-hoa" if mh else T2V, pid)
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
-    gt = item.get("variant") == "gia-tri"
-    mh = item.get("variant") == "minh-hoa"           # Skill Minh họa: hình vẽ bằng code (thagent.iso), không ảnh ngoài
     sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
     job["stage"] = "script"
     script = pdir / "script.txt"

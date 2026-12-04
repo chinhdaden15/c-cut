@@ -2,7 +2,7 @@
   "name": "Cartoon",
   "version": "1.0.0",
   "kind": "text",
-  "summary": "Phim hoạt hình minh họa vẽ hoàn toàn bằng code theo giọng đọc: chọn 1 trong 3 phong cách có sẵn hoặc 99 phong cách thử nghiệm (có video mẫu); một thế giới liền mạch, camera bay qua các chặng, nhân vật đi lại; xuất dọc 9:16. Dùng bản quyền Text to Video.",
+  "summary": "Phim hoạt hình minh họa vẽ hoàn toàn bằng code theo giọng đọc: chọn 1 trong 3 phong cách có sẵn hoặc 99 phong cách thử nghiệm (có video mẫu); một thế giới liền mạch, camera bay qua các chặng, nhân vật đi lại; xuất dọc 9:16.",
   "output": {"formats": ["9x16"], "fps": 30},
   "input": {"text": ["txt", "md", "docx"]},
   "video": true

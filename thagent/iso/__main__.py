@@ -52,6 +52,9 @@ def stills(pdir: Path, ts: list[float] | None = None) -> Path:
 
 
 def render(pdir: Path, progress=print) -> Path:
+    if (pdir / "film.js").exists():                 # phim Cartoon (skill minh-hoa): đã mua / miễn phí / còn lượt thử (1 lượt = 1 dự án)
+        from ..license import require
+        require("minh-hoa", pdir, progress)
     sp = B.spec(pdir)
     st = _job(pdir, sp).run(progress=progress, force=True, check=not (pdir / "film.js").exists())   # phim canvas: đã chạy thử bằng node + ảnh tĩnh, bỏ soát bố cục DOM
     out = Path(sp["output"]["path"])

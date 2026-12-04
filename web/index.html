@@ -502,7 +502,7 @@ function renderQueue(){
     const licErr=x.status==='failed'&&String(x.error||'').startsWith('BẢN QUYỀN');
     const fixing=x.status==='claude'&&x.note;
     const lab=licErr?'cần mua skill — bấm 🔑':fixing?'Claude đang tự sửa lỗi kiểm tra':{wait:'chờ',running:'đang dựng',done:'xong',failed:'lỗi',cancelled:'đã dừng',waiting_claude:'chờ Claude',claude:'Claude đang lập kế hoạch',limit:'chờ giới hạn Claude làm mới'}[x.status];
-    if(licErr&&!licPrompted[x.name+x.error]){licPrompted[x.name+x.error]=1;toast(x.error.replace('BẢN QUYỀN: ',''));openLic(x.kind==='review'?'review-editor':S.settings.style==='minh-hoa'?'text-to-video':S.settings.style)}
+    if(licErr&&!licPrompted[x.name+x.error]){licPrompted[x.name+x.error]=1;toast(x.error.replace('BẢN QUYỀN: ',''));openLic(x.kind==='review'?'review-editor':x.variant==='minh-hoa'?'minh-hoa':S.settings.style)}
     return `<div class="q st-${x.status}" data-qi="${i}" title="${esc(x.error||x.note||x.path)}"><span>${ic}</span><span class="n"><span class="fn">${esc(x.name)}</span><span class="qs">${x.source?`<span class="ltag own" title="Việc do ${esc(x.source)} gửi qua API">${esc(x.source)}</span> `:''}${lab} · ${esc(x.meta)}</span></span><button class="sc${x.script?' has':''}" data-i="${i}" title="${x.script?'Đã có kịch bản — bấm để xem/sửa':'Thêm kịch bản để đối chiếu'}">${x.script?'📄 kịch bản':'+ kịch bản'}</button>${x.status!=='running'?`<button class="x" data-i="${i}" aria-label="Bỏ">✕</button>`:''}${chSel(x,i)}</div>`})()).join(''):'';
   document.querySelectorAll('.q').forEach(el=>{const x=S.queue[+el.dataset.qi];if(x&&x.project){el.style.cursor='pointer';el.classList.toggle('foc',x.project===(S.project&&S.project.id));
     el.onclick=e=>{if(e.target.closest('button,select'))return;focusProj=x.project;chatN=-1;refresh()}}});
@@ -606,7 +606,7 @@ async function saveReview(){
     duration:$('#rvDur').value.trim(),subtitles:$('#rvSub').checked,notes:$('#rvNotes').value,keep:$('#rvKeep').value,remove:$('#rvRemove').value,font:$('#rvFont').value};
   await api('/api/ccut/settings',{method:'PUT',body:JSON.stringify({review})});S.settings.review=review;
 }
-function licTag(slug){if(slug==='minh-hoa')slug='text-to-video';const L=S.license;/* Cartoon dùng bản quyền Text to Video */if(!L)return'';if(L.free.includes(slug))return'<span class="ltag free">Miễn phí</span>';const k=L.skills[slug];if(!k)return'';
+function licTag(slug){const L=S.license;if(!L)return'';if(L.free.includes(slug))return'<span class="ltag free">Miễn phí</span>';const k=L.skills[slug];if(!k)return'';
   if(k.owned)return'<span class="ltag own">Đã mua</span>';const left=Math.max(0,k.limit-k.used);return left?`<span class="ltag trial">Thử còn ${left}/${k.limit}</span>`:'<span class="ltag out">Hết lượt thử</span>'}
 function renderStyles(){
   const cur=S.styles.find(s=>s.slug===S.settings.style)||S.styles[0];

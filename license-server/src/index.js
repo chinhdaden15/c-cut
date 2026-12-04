@@ -45,6 +45,10 @@ async function seen(env, device, info = {}) {
   return env.DB.prepare("SELECT * FROM devices WHERE id = ?").bind(device).first();
 }
 
+async function freeSkills(env) {          // skill chủ app tick "Miễn phí": dùng không giới hạn, không trừ lượt thử
+  return (await env.DB.prepare("SELECT id FROM products WHERE active = 1 AND free = 1").all()).results.map((r) => r.id);
+}
+
 async function deviceTokens(env, device) {
   const { results } = await env.DB.prepare("SELECT * FROM licenses WHERE device = ? AND revoked = 0").bind(device).all();
   return Promise.all(results.map((l) => token(env, l)));
@@ -58,9 +62,12 @@ async function status(env, body) {
   const revoked = (await env.DB.prepare("SELECT key FROM licenses WHERE device = ? AND revoked = 1").bind(body.device).all()).results.map((r) => r.key);
   const keys = dev.blocked ? [] : (await env.DB.prepare("SELECT key FROM licenses WHERE device = ? AND revoked = 0").bind(body.device).all()).results.map((r) => r.key);
   // danh sách mã CÒN HIỆU LỰC của máy, ký kèm nonce app gửi → app bỏ mã đã thu hồi / gỡ khỏi máy, không giả hay phát lại được phản hồi cũ
-  const state = await sign(env, { v: 1, t: "st", device: body.device, nonce: String(body.nonce || "").slice(0, 64), keys, blocked: !!dev.blocked, iat: now() });
-  return json({ ok: true, blocked: !!dev.blocked, trial_limit: Number(await setting(env, "trial_limit", "2")),
-    trials: Object.fromEntries(results.map((r) => [r.skill, r.n])), tokens: dev.blocked ? [] : await deviceTokens(env, body.device), revoked, state });
+  const free = await freeSkills(env);
+  // danh sách skill miễn phí nằm TRONG trạng thái đã ký → app không tự sửa license.json để "miễn phí" được
+  const state = await sign(env, { v: 1, t: "st", device: body.device, nonce: String(body.nonce || "").slice(0, 64), keys, blocked: !!dev.blocked, free, iat: now() });
+  // skill miễn phí: báo 0 lượt đã dùng → app cũ (chưa biết "free") cũng không chặn vì hết lượt thử
+  return json({ ok: true, blocked: !!dev.blocked, trial_limit: Number(await setting(env, "trial_limit", "2")), free,
+    trials: Object.fromEntries(results.filter((r) => !free.includes(r.skill)).map((r) => [r.skill, r.n])), tokens: dev.blocked ? [] : await deviceTokens(env, body.device), revoked, state });
 }
 
 async function trial(env, body) {
@@ -73,6 +80,7 @@ async function trial(env, body) {
   const used = (await env.DB.prepare("SELECT COUNT(*) n FROM trial_uses WHERE device = ? AND skill = ?").bind(device, skill).first()).n;
   const grant = () => sign(env, { v: 1, t: "trial", device, skill, project, iat: now() });   // app kiểm chữ ký → không giả được lượt thử
   if (had) return json({ ok: true, used, limit, already: true, grant: await grant() });
+  if ((await freeSkills(env)).includes(skill)) return json({ ok: true, used: 0, limit, free: true, grant: await grant() });   // miễn phí: không trừ lượt
   if (used >= limit) return json({ ok: false, used, limit, error: "hết lượt dùng thử" });
   await env.DB.prepare("INSERT INTO trial_uses (device, skill, project, at) VALUES (?, ?, ?, ?)").bind(device, skill, project, now()).run();
   return json({ ok: true, used: used + 1, limit, grant: await grant() });
@@ -97,7 +105,7 @@ async function activate(env, body) {
 
 // ---------------- mua ----------------
 async function products(env) {
-  const { results } = await env.DB.prepare("SELECT id, name, price FROM products WHERE active = 1 AND price > 0 ORDER BY sort").all();
+  const { results } = await env.DB.prepare("SELECT id, name, price FROM products WHERE active = 1 AND price > 0 AND free = 0 ORDER BY sort").all();
   return json({ ok: true, products: results });
 }
 
@@ -110,8 +118,8 @@ function qrUrl(b, amount, code) {
 }
 
 async function createOrder(env, body) {
-  const p = await env.DB.prepare("SELECT * FROM products WHERE id = ? AND active = 1 AND price > 0").bind(body.product || "").first();
-  if (!p) return err("sản phẩm chưa mở bán");
+  const p = await env.DB.prepare("SELECT * FROM products WHERE id = ? AND active = 1 AND price > 0 AND free = 0").bind(body.product || "").first();
+  if (!p) return err("sản phẩm chưa mở bán hoặc đang miễn phí");
   const b = await bankInfo(env);
   if (!b.bank || !b.account) return err("chưa cấu hình tài khoản nhận tiền", 503);
   const device = DEV_RE.test(body.device || "") ? body.device : null;
@@ -200,9 +208,9 @@ async function admin(env, req, path) {
     return json({ ok: true });
   }
   if (path === "product") {
-    await env.DB.prepare(`INSERT INTO products (id, name, price, active, sort) VALUES (?1, ?2, ?3, ?4, ?5)
-        ON CONFLICT(id) DO UPDATE SET name = ?2, price = ?3, active = ?4, sort = ?5`)
-      .bind(body.id, body.name, Math.max(0, Math.round(Number(body.price) || 0)), body.active === false ? 0 : 1, Number(body.sort) || 0).run();
+    await env.DB.prepare(`INSERT INTO products (id, name, price, active, sort, free) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        ON CONFLICT(id) DO UPDATE SET name = ?2, price = ?3, active = ?4, sort = ?5, free = ?6`)
+      .bind(body.id, body.name, Math.max(0, Math.round(Number(body.price) || 0)), body.active === false ? 0 : 1, Number(body.sort) || 0, body.free ? 1 : 0).run();
     return json({ ok: true });
   }
   if (path === "settings") {
