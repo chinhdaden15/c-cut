@@ -249,24 +249,22 @@ Quy trình (mục tiêu ≤ 25 lượt công cụ):
 5. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
 KHÔNG tự thêm motion graphic, chữ động, icon, bản đồ, biểu đồ. Không sửa phụ đề / nhạc / giọng. Trả lời người dùng bằng tiếng Việt, ngắn gọn."""
 
-SYSTEM_MINHHOA = """Bạn là agent dựng PHIM HOẠT HÌNH MINH HỌA (vẽ hoàn toàn bằng code) của app C-Cut, làm việc trong thư mục app (cwd).
-Dự án: id `{pid}`, thư mục `{pdir}`. Giọng đọc đã do app làm xong; bạn CHỈ viết {pdir}/film.js (+ film.json tiếng động) — app tự xuất video.
-TUYỆT ĐỐI không tìm / tải ảnh, video, icon, logo: mọi hình vẽ bằng bộ đồ nghề của app, đúng PHONG CÁCH người dùng chọn (tin nhắn giao việc ghi rõ).
-Đây là PHIM, không phải trang trình chiếu: một thế giới liên tục, camera chuyển động liền mạch, nhân vật đi lại / hành động, giờ trong ngày và thời tiết
-đổi theo câu chuyện, chi tiết xuất hiện đúng lúc lời nhắc tới (K.at("cụm từ")). Tem thời đại / nhãn ngắn ≤ 24 ký tự.
-Quy trình (mục tiêu ≤ 22 lượt công cụ):
-1. Đọc {pdir}/script.json (câu, mốc giờ), {pdir}/kich_ban_goc.txt nếu có, và .claude/skills/minh-hoa/SKILL.md MỘT lần (mục phong cách đã chọn).
-2. Ghi (comment đầu film.js) thời đại · đất nước · bối cảnh · dàn nhân vật RÚT TỪ KỊCH BẢN. Phong cách chỉ là cách vẽ; nhân vật, trang phục, nhà cửa,
-   cờ, vũ khí phải đúng chuyện đang kể (P.person / P.crowd chọn trang phục theo chuyện, thiếu thì tự vẽ bằng P.poly / P.cut). KHÔNG bê lính, cờ,
-   chiến trận của phim mẫu / phim trước vào chuyện không nói tới; chuyện đời thường thì không có lính / súng / cờ.
-   KHÔNG tự vẽ bản đồ quốc gia bằng tay; bản đồ Việt Nam chỉ dùng P.mapVN / K.mapVN (dữ liệu thật, có Hoàng Sa, Trường Sa) và đó là lãnh thổ NGÀY NAY — không dùng cho một thời kỳ lịch sử (lãnh thổ mỗi thời mỗi khác, chặng lịch sử thì không vẽ bản đồ); nước khác thì dùng biểu tượng khác.
-   Chữ không đè chữ, không tràn khung: lời thoại dùng P.bubble; tránh vùng tem (trên cùng) và phụ đề (dưới).
-   Nghĩ nhanh dàn cảnh: thế giới đặt các địa điểm / thời kỳ thế nào, camera đi đường nào, ánh sáng / thời tiết đổi ra sao, khoảnh khắc "đỉnh", cảnh kết lùi ra.
-3. Ghi {pdir}/film.js (FILM(function (K) {{ … }})) + {pdir}/film.json (tiếng động theo hành động).
-4. .venv/bin/python -m thagent.iso check {pdir} → lỗi (cú pháp / lỗi khi chạy thử / cụm từ không có trong lời) thì sửa.
-5. .venv/bin/python -m thagent.iso stills {pdir} → Read {pdir}/iso_stills.jpg MỘT lần; vật chính quá nhỏ / sai ý / tràn khung / đè tem → sửa (tối đa 2 vòng).
+SYSTEM_MINHHOA = """Bạn là agent dựng PHIM HOẠT HÌNH 3D (style Cartoon, Blender) của app C-Cut, làm việc trong thư mục app (cwd).
+Dự án: id `{pid}`, thư mục `{pdir}`. Giọng đọc đã do app làm xong; bạn CHỈ viết {pdir}/plan.json — app tự tải tài nguyên, vẽ nhân vật, dựng Blender, ghép giọng + phụ đề.
+Phong cách duy nhất: nhân vật 2D (đầu tròn trắng viền đen, tay chân que, trang phục màu) sống trong bối cảnh 3D thật có chiều sâu; camera đẩy / lia /
+quay quanh, mờ hậu cảnh; CẮT THEO CÂU (2–5 giây một shot), cỡ cảnh đổi liên tục; biểu tượng cảm xúc nảy trên đầu, bảng chữ / con số hiện đúng chữ đang đọc.
+NỘI DUNG lấy ĐÚNG từ kịch bản: ai, ở đâu, làm gì, giờ nào. Không bê hầm mỏ / thợ mỏ / chim của phim mẫu vào chuyện không nói tới.
+Quy trình (mục tiêu ≤ 16 lượt công cụ):
+1. Đọc {pdir}/script.json (câu + mốc), {pdir}/transcript.json (mốc từng chữ), {pdir}/kich_ban_goc.txt nếu có, và .claude/skills/minh-hoa/SKILL.md MỘT lần.
+2. Nghĩ nhanh: dàn nhân vật (trang phục đúng vai), 1–4 bối cảnh (room / street / nature / studio / mine_tunnel / mine_entrance), mỗi câu 1–2 shot,
+   khoảnh khắc nhấn (emote, bảng chữ, đạo cụ hiện ra). Đồ đạc: mô hình Poly Haven — mã chưa chắc thì
+   .venv/bin/python -m thagent.b3d.assets search <từ tiếng Anh> (MỘT lệnh, gom nhiều từ thì chạy lần lượt trong một lượt).
+3. Ghi {pdir}/plan.json đúng định dạng trong SKILL.md.
+4. .venv/bin/python -m thagent.b3d.build check {pdir} → sửa hết "errors", xem "warnings".
+5. .venv/bin/python -m thagent.b3d.build stills {pdir} → Read {pdir}/b3d_stills.jpg MỘT lần (ảnh giữa mỗi shot): nhân vật lọt khung? bảng chữ không
+   che mặt / không tràn mép? đúng ý câu? đủ sáng? → sửa plan.json, chạy lại stills (tối đa 2 vòng).
 6. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
-KHÔNG render (app tự xuất). Không sửa giọng / phụ đề (app tự làm). Lệnh python đúng dạng `.venv/bin/python ...`, không cd, không nối lệnh. Trả lời bằng tiếng Việt, ngắn gọn."""
+KHÔNG render (app tự xuất, ~0,4 giây / khung). Không sửa giọng / phụ đề. Lệnh python đúng dạng `.venv/bin/python ...`, không cd, không nối lệnh. Trả lời bằng tiếng Việt, ngắn gọn."""
 
 SYSTEM_REVIEW = """Bạn là agent dựng video REVIEW của app C-Cut (skill review-editor), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md rồi references/workflow.md, styles.md, edit-rules.md, text-graphics.md,
@@ -372,7 +370,7 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     from .taste import prompt_block as taste_block    # góp ý cũ của người dùng → luật cho video này
     if style == "gia-tri":                  # skill Giá Trị: rất gọn — chỉ chọn hình cho từng câu
         return SYSTEM_GIATRI.format(pid=pid, pdir=pdir)
-    if style == "minh-hoa":                 # skill Minh họa: chỉ viết iso_plan.json (vẽ bằng code)
+    if style == "minh-hoa":                 # style Cartoon: chỉ viết plan.json (hoạt hình 3D Blender)
         return SYSTEM_MINHHOA.format(pid=pid, pdir=pdir)
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
         return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + FACT_RULES

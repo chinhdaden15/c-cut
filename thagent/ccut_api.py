@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.45"
+APP_VERSION = "2.5.46"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -40,7 +40,7 @@ STAGES = [("ingest", "Nhập", 8), ("transcribe", "Chép lời", 22), ("matting"
 STAGES_REVIEW = [("analyze", "Phân tích", 22), ("select", "Chọn cảnh", 28), ("build", "Dựng", 22), ("finish", "Hoàn thiện", 20),
                  ("check", "Kiểm tra", 4), ("export", "Xuất", 4)]
 STAGES_GT = [("script", "Kịch bản", 8), ("voice", "Giọng + nhạc", 25), ("plan", "Chọn hình", 25), ("render", "Xuất dọc", 42)]
-STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Vẽ minh họa", 32), ("render", "Xuất dọc", 45)]
+STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 12), ("plan", "Dựng cảnh 3D", 30), ("render", "Xuất dọc (Blender)", 50)]
 STAGES_T2V = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Kế hoạch", 32), ("render", "Xuất dọc + ngang", 45)]
 STAGES_V2M = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 20), ("clean", "Làm sạch voice", 5),
               ("plan", "Kế hoạch", 25), ("render", "Xuất dọc + ngang", 47)]
@@ -1440,8 +1440,12 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     Voice to Motion (video minh hoạ thật + motion graphic) → xuất dọc + ngang."""
     from . import agent as A, t2v as TV
     gt = item.get("variant") == "gia-tri"
-    mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hình vẽ bằng code (thagent.iso), bản quyền riêng
+    mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hoạt hình 3D dựng bằng Blender (thagent.b3d), bản quyền riêng
     L.can_start("minh-hoa" if mh else T2V, pid)
+    if mh:                                           # báo sớm khi máy chưa có Blender — trước khi tốn giọng đọc / lượt Claude
+        from .b3d import build as B3
+        if not B3.has_blender():
+            raise RuntimeError(B3.BLENDER_HINT)
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
     sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
@@ -1555,14 +1559,11 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
         except Exception as e:
             log(f"Không tải được nhạc ({type(e).__name__}) — dựng không nhạc")
     if mh and not sess.plan_ready():
-        from .iso import styles as IST
-        st = IST.get(item.get("look"))
-        kit = IST.brief(st)
-        sess.send(f"Dựng PHIM HOẠT HÌNH MINH HỌA, cách vẽ «{st['name']}» (chất liệu: {st['desc']}) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) "
-                  f"theo skill minh-hoa, dùng {kit}. Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json). "
-                  + (f"VIDEO DÀI ({meta['duration_s']:.0f}s): gom thành ≤ 10 địa điểm / chặng, camera đi liền mạch qua các chặng. " if meta["duration_s"] > 150 else "")
-                  + "Vẽ ĐÚNG NỘI DUNG kịch bản: nhân vật, trang phục, nhà cửa, cờ, đồ vật đúng thời đại / đất nước / đề tài của chuyện này (phong cách chỉ là cách vẽ, không lấy lại cảnh của phim mẫu). "
-                  + _pending_notes(pdir) + "Viết film.js + film.json, chạy check + stills rồi ghi plan_ready.json.", show=False)
+        sess.send(f"Dựng PHIM HOẠT HÌNH 3D (style Cartoon, Blender) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill minh-hoa. "
+                  f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json, transcript.json có mốc từng chữ). "
+                  + (f"VIDEO DÀI ({meta['duration_s']:.0f}s): dùng lại ≤ 4 bối cảnh, mỗi shot 2–5 giây. " if meta["duration_s"] > 90 else "")
+                  + "Bối cảnh, nhân vật, trang phục, đồ vật, giờ trong ngày rút ĐÚNG từ kịch bản này (không bê hầm mỏ / thợ mỏ của phim mẫu). "
+                  + _pending_notes(pdir) + "Viết plan.json, chạy check + stills, sửa tới khi ổn rồi ghi plan_ready.json.", show=False)
         _wait_plan(sess, item, job)
     elif gt and not sess.plan_ready():
         sess.send(f"Dựng video GIÁ TRỊ cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill gia-tri. "
@@ -1581,28 +1582,38 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
                   + _pending_notes(pdir) + "Làm theo quy trình rồi ghi plan_ready.json.", show=False)
         _wait_plan(sess, item, job)
     if mh:
-        _iso_render(item, pid, job, settings, log, sess)
+        _b3d_render(item, pid, job, settings, log, sess)
     else:
         _v2m_render(item, pid, job, settings, log, sess)
 
 
-def _iso_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
-    """Skill Minh họa: xuất iso_plan.json (thagent.iso) → mp4 dọc."""
-    from .iso import __main__ as ISO, build as IB
+def _b3d_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
+    """style Cartoon: plan.json → Blender dựng từng khung → mp4 dọc (giọng + phụ đề + nhạc nếu có)."""
+    from .b3d import build as B3
+    from .license import require
     pdir = P.PROJECTS / pid
     job["done"].append("plan"); job["stage"] = "render"
+    require("minh-hoa", pdir, log)                  # đã mua / miễn phí / còn lượt thử (1 lượt = 1 dự án)
     try:
-        dur = float(IB.spec(pdir)["duration"])
-        job["frames"] = int(dur * 30)
-        video = ISO.render(pdir, progress=lambda m: log(str(m)))
-    except (SystemExit, IB.PlanError) as e:   # kế hoạch / kiểm tra lỗi → giao Claude sửa (tối đa 3 lần)
+        dur = float(json.loads((pdir / "script.json").read_text(encoding="utf-8"))["duration_s"])
+        nf = int(round(dur * 24)); job["frames"] = nf
+        last = [-1]
+
+        def prog(u):
+            n = int(u * nf)
+            if n - last[0] >= 24 or u >= 1:
+                last[0] = n; log(f"render frame {n}/{nf}")
+        video = B3.render(pdir, log=lambda m: log(str(m)), progress=prog)
+    except (ValueError, RuntimeError) as e:       # kế hoạch lỗi / Blender lỗi → giao Claude sửa (tối đa 3 lần)
+        if "Blender 4.5" in str(e):
+            raise
         pr = pdir / "plan_ready.json"
         if pr.exists():
             pr.replace(pdir / "plan_ready.rejected.json")
         item["pf_tries"] = item.get("pf_tries", 0) + 1
         if item["pf_tries"] <= 3:
-            sess.send(f"App chưa xuất được, sửa film.js rồi chạy lại check + stills và ghi lại plan_ready.json:\n{e}", show=False)
-        raise _self_fix(item, "Kiểm tra trước khi xuất có lỗi", str(e))
+            sess.send(f"App chưa xuất được, sửa plan.json rồi chạy lại check + stills và ghi lại plan_ready.json:\n{str(e)[-1500:]}", show=False)
+        raise _self_fix(item, "Kiểm tra trước khi xuất có lỗi", str(e)[-600:])
     item["pf_tries"] = 0
     base = _final_path(item, export_dir(settings), False)
     f = base.with_name(f"{base.stem}_9x16.mp4")
@@ -1628,8 +1639,8 @@ class T2VIn(BaseModel):
     voice: str | None = None         # Text to Video thường: mặc định nam_huong_dan · skill Giá Trị: PHẢI chọn giọng (không có mặc định)
     speed: float = 1.1
     formats: list[str] = ["9x16", "16x9"]
-    look: str | None = None          # minh-hoa: phong cách (dao-diorama · giay-cat · bong-roi, hoặc 1 trong 99 mã danh mục — GET /api/ccut/t2v/looks)
-    style: str | None = None         # "minh-hoa" = Skill Minh họa (hình vẽ bằng code) · "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
+    look: str | None = None          # (cũ) Cartoon giờ chỉ có MỘT phong cách Hoạt hình 3D — trường này được bỏ qua
+    style: str | None = None         # "cartoon" / "minh-hoa" = style Cartoon (hoạt hình 3D Blender) · "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
     music_ref: str | None = None     # gia-tri: nhạc mẫu (đường dẫn) — C-Cut chỉ lấy giọng / nhịp / cảm xúc rồi tự sáng tác bản mới
     tone: str | None = None          # gia-tri: tông kênh khi không có nhạc mẫu: thien-nhien | pho-dem | doi-thuong-am
     music_seed: int | None = None    # gia-tri: cùng seed = cùng chủ đề nhạc (kênh nghe quen tai)
@@ -1668,15 +1679,12 @@ def _article_item(text: str, forced: bool) -> dict | None:
 
 @router.get("/t2v/looks")
 def t2v_looks():
-    """phong cách Phim minh họa: 3 phong cách có ảnh mẫu + 99 phong cách danh mục chia 15 nhóm (song ngữ)."""
-    from .iso import styles as IST, catalog as CAT
-    main = [{k: s[k] for k in ("id", "name", "name_en", "desc", "desc_en")} for s in IST.STYLES if not s.get("hidden")]
-    from .paths import RES
-    clips = RES / "web" / "styles" / "lemo"          # (bản cài: web nằm ở RES) video mẫu 5 giây (phim Lemo-Opuscar, CC BY 4.0)
-    return {"main": main, "groups": [{"id": g, "name": vi, "name_en": en,
-                                      "items": [{**{k: c[k] for k in ("id", "name", "name_en", "desc", "desc_en")},
-                                                 "clip": (clips / f"{c['id']}.mp4").exists()} for c in CAT.CATALOG if c["group"] == g]}
-                                     for g, vi, en in CAT.GROUPS]}
+    """style Cartoon chỉ còn MỘT phong cách: Hoạt hình 3D (Blender). Giữ đường dẫn cho app / tích hợp cũ."""
+    from .b3d.build import has_blender
+    return {"main": [{"id": "3d", "name": "Hoạt hình 3D", "name_en": "3D Cartoon",
+                      "desc": "Nhân vật 2D nét đen đầu tròn sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên…), camera đẩy / lia / quay có chiều sâu, cắt theo câu, phụ đề chữ to.",
+                      "desc_en": "Flat 2D characters living in real 3D sets, moving camera with depth of field, cut on every sentence, big bold captions."}],
+            "groups": [], "blender": has_blender()}
 
 
 @router.post("/t2v/add")
@@ -1695,11 +1703,7 @@ def t2v_add(b: T2VIn):
     if b.style and not gt and not mh and b.style.strip().lower() not in ("text-to-video", "t2v"):
         raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"cartoon\" hoặc bỏ trống)")
     if mh:
-        from .iso import styles as IST
-        lk = (b.look or "dao-diorama").strip().lower()
-        if not IST.known(lk):
-            raise HTTPException(400, "look: mã phong cách không có — xem GET /api/ccut/t2v/looks")
-        b.look = IST.get(lk)["id"]
+        b.look = "3d"
         if b.music_id and not re.fullmatch(r"(mixkit:)?\d{1,5}", b.music_id.strip()):
             raise HTTPException(400, "music_id phải dạng mixkit:<mã số>, vd mixkit:714")
     if gt:
