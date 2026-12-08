@@ -61,7 +61,7 @@ def main():
     wav, out = Path(a[2]).resolve(), Path(a[3]).resolve()
     seq = kit / f"_seq_{comp}"
     shutil.rmtree(seq, ignore_errors=True)
-    remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *(opts or ["--concurrency=4"]))
+    remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *(opts or [f"--concurrency={max(1, min(4, os.cpu_count() or 1))}"]))   # không vượt số nhân máy
     fr = sorted(seq.glob("element-*.jpeg"))                 # Remotion đặt số khung đủ chữ số theo độ dài composition (00, 0000…)
     if not fr:
         sys.exit("không có khung nào được dựng")

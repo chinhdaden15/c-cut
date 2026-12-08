@@ -54,7 +54,7 @@ def _no_inherit_stdin():
             except OSError as e:
                 # WinError 50 (máy ảo/CI, app không console): lần 1 → luồng chưa chỉ định trỏ về NUL; lần 2 → bỏ danh sách tay cầm
                 # (close_fds=False: không dùng PROC_THREAD_ATTRIBUTE_HANDLE_LIST); lần 3 → chờ chút rồi thử lại (lỗi chập chờn)
-                if getattr(e, "winerror", None) != 50 or attempt == 3:
+                if getattr(e, "winerror", None) not in (50, 6) or attempt == 3:   # 6 "handle is invalid": luồng cha không hợp lệ (CI) — cùng cách chữa
                     raise
                 if hasattr(self, "_devnull"):    # Popen lỗi đã ĐÓNG tay cầm NUL nhưng vẫn giữ trong đệm → lần thử lại dùng
                     del self._devnull             # tay cầm chết (WinError 6 "handle is invalid") — bỏ để mở tay cầm mới

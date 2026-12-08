@@ -95,6 +95,9 @@ def audio_duration(f: Path) -> float:
         raise RuntimeError(f"không đọc được thời lượng {f.name}: {(r.stderr or r.stdout)[-300:]}") from e
 
 
+CONC = max(1, min(4, os.cpu_count() or 1))                  # Remotion từ chối concurrency > số nhân (máy 2–3 nhân)
+
+
 def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path | None = None,
            log=print, progress=None, cancel=None, frames: tuple[int, int] | None = None) -> Path:
     """<pdir>/rmap → <pdir>/out.mp4 (chuỗi JPEG → H.264 + tiếng). progress(u) theo số khung đã dựng."""
@@ -111,7 +114,7 @@ def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path |
     total = max(1, int(audio_duration(wav) * FPS)) if not frames else frames[1] - frames[0] + 1
     seq = kit / f"_seq_{comp}"
     out.unlink(missing_ok=True)
-    extra = [f"--frames={frames[0]}-{frames[1]}", "--concurrency=4"] if frames else []     # thử nhanh một đoạn
+    extra = [f"--frames={frames[0]}-{frames[1]}", f"--concurrency={CONC}"] if frames else []     # thử nhanh một đoạn
     p = subprocess.Popen([py(), "-u", str(RENDER), str(kit), comp, str(wav), str(out), *extra], env=_env(), cwd=ROOT,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **_kw())
     tail: list[str] = []
