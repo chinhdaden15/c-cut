@@ -16,7 +16,7 @@ Ví dụ đầy đủ, chạy được: `references/vi-du-palm-river/` (lời, d
 ## 1. Đầu vào — nhận MỌI kiểu, quy về cùng một bộ `loi.txt` + `voice.wav` + `transcript.json`
 | Người dùng gửi | Làm |
 |---|---|
-| **File voice** (mp3/wav/m4a…) — app chuyển qua Voice to Motion | Dùng nguyên giọng. Chép lời: `thagent.transcribe.transcribe(wav16, vocab=[tên riêng], language="vi")` → transcript.json (words: text/start/end). Lời = bản chép lời đã soát tên riêng. |
+| **File voice / video** (mp3/wav/m4a/mp4…) — style Motion Maps trong app | App đã chép lời sẵn: `voice.wav` + `transcript.json` → soát tên riêng / số rồi dùng. Chạy tay: dùng nguyên giọng. Chép lời: `thagent.transcribe.transcribe(wav16, vocab=[tên riêng], language="vi")` → transcript.json (words: text/start/end). Lời = bản chép lời đã soát tên riêng. |
 | **Kịch bản** (txt/docx/pdf/md) | App (Text to Video) đã đọc sẵn `voice.wav`, `transcript.json`, `script.txt` → dùng thẳng. Chạy tay: `scripts/make_voice.py loi.txt <voice_id> 1.1 "Tên1,Tên2"`. |
 | **Link bài báo** | `.venv/bin/python -m thagent.article fetch <link>` (hoặc `prepare <dự-án> <link>` để lấy ảnh). Viết lời 70–95 giây từ bài, ghi nguồn. Trang chặn / trả phí → báo người dùng dán nội dung, không vượt tường phí. |
 | **Link trang dự án** | Đọc trang (article fetch / WebFetch) lấy tên, vị trí, quy mô, chủ đầu tư, tiến độ; ĐỐI CHIẾU ít nhất 1 nguồn báo chí (trang chủ đầu tư hay phóng đại). Viết lời như trên. |
@@ -85,13 +85,20 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết tr
 4. Sửa `rmap/src/DuAn.tsx` (khuôn = bản Palm River đã duyệt): CAM (camera từng đoạn), `SEG` (đoạn MG), `GlassPops` từng đoạn bản đồ, `photo()` (PinPhoto) cho từng điểm,
    cảnh MG (DealScene / SpecScene / TeamScene — viết lại cho nội dung mới), Punch mở / kết, chân trang nguồn.
 5. **Ảnh tĩnh mọi cảnh trước khi render** (`scripts/render.py <pdir>/rmap DuAn --still <frame> x.jpg`), Read từng ảnh (xem cả bản 100%
-   một vùng để soát độ nét bản đồ), sửa hết rồi mới render 1 lần. Kiểm kiểu: `node rmap/node_modules/typescript/bin/tsc --noEmit -p rmap`.
+   một vùng để soát độ nét bản đồ), sửa hết rồi mới render 1 lần. Kiểm kiểu: `.venv/bin/python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck`.
 6. SFX MỀM (`rmap/public/sfx_soft`, tự tổng hợp bằng `scripts/sfx_soft.py`): `scripts/mix_sfx.py voice.wav sfx.json voice_sfx.wav`.
    whoosh_0/1 khi đổi cảnh, air_0/1/2 (gió lướt) khi thẻ hiện — XOAY VÒNG biến thể, bỏ tiếng thẻ nếu trùng chuyển cảnh ±0.6 s;
    tap_0..3 (gõ gỗ trầm, ngũ cung) cho khối MG; glass_0/1 khi số / vòng % chạy xong; end_0 cảnh kết. Âm lượng 0.16–0.3.
    KHÔNG dùng tiếng "pop" chói (bị chê), KHÔNG để một tiếng lặp liên tục, KHÔNG nhạc nền.
 7. `python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn voice_sfx.wav <pdir>/out.mp4` (chạy nền, ~10 phút / 80 giây).
 8. result.json: outputs, checked (đã xem ảnh tĩnh nào, đã đo diện tích ranh), blocked (nguồn thiếu, số liệu chưa kiểm chứng).
+
+### Trong app C-Cut (style Motion Maps — app gọi bạn với một thư mục dự án)
+- Lệnh python đúng dạng `.venv/bin/python …` (không `python`, không `node` trực tiếp, không cd, không nối lệnh). Tải flycam: `.venv/bin/python -m yt_dlp …`.
+- Làm bước 1–6 (KHÔNG chạy bước 7 render cả video). Xong ghi `<pdir>/plan_ready.json` =
+  `{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1 câu>"}` → app tự xuất (~10 phút / 80 giây)
+  rồi chép ra thư mục xuất của người dùng. App báo lỗi xuất → sửa đúng cảnh lỗi, ảnh tĩnh lại, ghi lại plan_ready.json.
+- Góp ý sau khi xuất: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại).
 
 ## 6. Không làm
 - Không radar, không hiệu ứng thừa không hợp lời. Không toà nhà / 3D giả. Không nhạc. Không giá bán (trừ khi được yêu cầu).

@@ -987,6 +987,86 @@ def _th():
     return f"{c.project.renders[-1].get('issues')} vấn đề QA{' + HyperFrames' if use_hf else ''}"
 
 
+
+# ===================== Cartoon 3D (Three.js) =====================
+def _clip_voice(pdir: Path, secs: float, ff: str = "ffmpeg"):
+    subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(FIX / "voice_vi.mp3"), "-t", str(secs), "-ac", "1", "-ar", "24000",
+                    str(pdir / "voice.wav")], check=True)
+
+
+@case("cartoon", "Cartoon 3D (Three.js): soát plan → ảnh tĩnh → dựng 3 giây dọc (Chrome của HyperFrames, H.264) kèm giọng + phụ đề")
+def _cartoon():
+    from thagent.b3d import build as B3
+    if not B3.has_engine():
+        from thagent.hyper import autoinstall
+        autoinstall.run(log=lambda m: None)
+    assert B3.has_engine(), B3.ENGINE_HINT
+    pdir = WORK / "projects" / "e2e_cartoon"
+    shutil.rmtree(pdir, ignore_errors=True); pdir.mkdir(parents=True)
+    _clip_voice(pdir, 3.0, B3.ffmpeg())
+    text = "Xin chào các bạn nhé"
+    words = [{"text": w, "start": round(0.3 + i * 0.45, 2), "end": round(0.65 + i * 0.45, 2)} for i, w in enumerate(text.split())]
+    (pdir / "transcript.json").write_text(json.dumps({"words": words}, ensure_ascii=False), encoding="utf-8")
+    (pdir / "script.json").write_text(json.dumps({"duration_s": 3.0, "sentences": [{"i": 0, "text": text, "start": 0.3, "end": 2.6}]},
+                                                 ensure_ascii=False), encoding="utf-8")
+    plan = {"outfits": {"a": {"col": [60, 120, 200], "kind": "shirt", "hair": "short"}},
+            "signs": [{"id": "pct", "text": "50%", "bg": [250, 215, 80], "fg": [25, 25, 30]}],
+            "sets": [{"id": "st", "kind": "studio", "at": [0, 0, 0], "col": [0.9, 0.85, 0.7]}],
+            "actors": [{"id": "A", "outfit": "a", "keys": [{"t": 0, "at": [0, 0, 0], "talk": True, "mouth": "smile"},
+                                                           {"t": 1.5, "pose": "point"}]}],
+            "props": [{"sign": "pct", "at": [0.8, 0, 2.0], "size": 0.5, "show": [0.5, 3]}],
+            "emotes": [{"actor": "A", "icon": "idea", "t0": 1.0, "t1": 2.0}],
+            "shots": [{"t0": 0, "t1": 1.5, "frame": {"actor": "A", "size": "medium", "move": "push", "angle": "front"}},
+                      {"t0": 1.5, "t1": 3.0, "frame": {"actor": "A", "size": "close", "move": "orbit_l", "angle": "front"}}]}
+    (pdir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    c = B3.check(pdir)
+    assert c["ok"], "check lỗi: " + "; ".join(c["errors"])
+    st = B3.stills(pdir, log=lambda m: None)
+    assert Path(st).exists() and Path(st).stat().st_size > 20_000, f"không có ảnh tĩnh {st}"
+    out = B3.render(pdir, log=lambda m: None)
+    q = probe(out)
+    assert (q["w"], q["h"]) == (1080, 1920), f"kích thước {q['w']}x{q['h']}"
+    assert q["audio"], "không có tiếng"
+    assert abs(q["dur"] - 3.0) <= 0.3, f"thời lượng {q['dur']:.2f}"
+    return f"3s {q['fps']}fps · {len(c['warnings'])} gợi ý"
+
+
+# ===================== Motion Maps =====================
+@case("maps", "Motion Maps: tự cài bộ dựng (Remotion + Chrome + bản đồ nền) → dự án mới → kiểm kiểu khuôn → ảnh tĩnh → dựng 2 giây có tiếng")
+def _maps():
+    from PIL import Image, ImageStat
+    from thagent import motion_maps as M
+    M.ensure(log=lambda m: None)
+    st = M.status()
+    assert M.is_ready(st), f"chưa sẵn sàng: {st}"
+    pdir = WORK / "projects" / "e2e_maps"
+    shutil.rmtree(pdir, ignore_errors=True); pdir.mkdir(parents=True)
+    sc = M.SKILL / "scripts"
+
+    def py(*a, timeout=900, cwd=None):
+        r = subprocess.run([M.py(), *map(str, a)], cwd=str(cwd or M.ROOT), env=M._env(), capture_output=True, timeout=timeout)
+        out = (r.stdout or b"").decode("utf-8", "replace") + (r.stderr or b"").decode("utf-8", "replace")
+        assert r.returncode == 0, f"{Path(str(a[0])).name} {' '.join(map(str, a[1:]))} → mã {r.returncode}\n{out[-2500:]}"
+        return out
+    py(sc / "new_project.py", pdir)
+    kit = pdir / "rmap"
+    py(sc / "render.py", kit, "--typecheck")
+    st_img = Path((st.get("ready") or {}).get("selftest") or "")              # bước dựng thử lúc cài (bản đồ TP.HCM)
+    lum = {"setup": round(ImageStat.Stat(Image.open(st_img).convert("L")).mean[0], 1)} if st_img.is_file() else {}
+    py("-c", "import json, sys; sys.path.insert(0, 'tools'); from mapdata import Frame, plates; fr = Frame(10.7769, 106.7009); "
+             "open('src/selftest.json', 'w').write(json.dumps({'plates': plates(fr, ['vn_base', 'hcm_wide']), 'pin': fr.loc(10.7769, 106.7009)}))",
+       cwd=kit)
+    for comp, fr in (("SelfTest", 45),):          # DuAn (khuôn Palm River) cần bản đồ sát dự án do agent tải — chỉ kiểm kiểu
+        f = pdir / f"{comp}_{fr}.jpg"
+        py(sc / "render.py", kit, comp, "--still", fr, f)
+        assert f.exists() and f.stat().st_size > 20_000, f"ảnh tĩnh {comp} trống"
+        lum[comp] = round(ImageStat.Stat(Image.open(f).convert("L")).mean[0], 1)
+        assert lum[comp] > 25, f"ảnh tĩnh {comp} gần như đen (độ sáng {lum[comp]}) — bản đồ nền không lên"
+    _clip_voice(pdir, 2.0)
+    out = M.render(pdir, "SelfTest", "voice.wav", log=lambda m: None, frames=(0, 59))
+    q = expect_video(out, 1080, 1920, 2.0, tol=0.15)
+    return f"base_maps {len(st['base_maps'])}/{st['base_maps_total']} · độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s"
+
 if __name__ == "__main__":
     print(f"C-Cut e2e · python {sys.version.split()[0]} · {sys.platform} · làm việc: {WORK}", flush=True)
     _seed = _signing_seed()

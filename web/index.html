@@ -521,11 +521,16 @@ $('#scriptSave').onclick=async()=>{const a=await post(`/api/ccut/queue/${scriptI
 let styleFilter='';
 /* Text to Video */
 var tvMode='script',tvPath=null,tvVoicesAt=0;
-function renderT2V(){const cart=S.settings.style==='minh-hoa',on=S.settings.style==='text-to-video'||cart;$('#t2vBox').hidden=!on;
-  // style Cartoon (skill minh-hoa) dùng chung khung kịch bản + giọng của Text to Video, khoá kiểu video = phim hoạt hình
-  const k=$('#tvKind');if(cart&&!k.querySelector('[value="minh-hoa"]'))k.insertAdjacentHTML('beforeend','<option value="minh-hoa">Cartoon</option>');
-  if(!cart)k.querySelector('[value="minh-hoa"]')?.remove();$('#tvKindRow').hidden=cart;
-  if(cart&&(k.value!=='minh-hoa'||$('#tvMhBox').hidden)){k.value='minh-hoa';tvKindApply()}else if(!cart&&!k.value&&!$('#tvMhBox').hidden)tvKindApply();$('#srcBox').hidden=on;$('#srcTitle').textContent=on?'Kịch bản':'Video gốc';
+const TV_LOCK={'minh-hoa':'Cartoon','motion-maps':'Motion Maps'};
+function renderT2V(){const st=S.settings.style,lock=TV_LOCK[st]?st:'',mm=st==='motion-maps',on=st==='text-to-video'||!!lock;$('#t2vBox').hidden=!on;
+  // style Cartoon (skill minh-hoa) / Motion Maps dùng chung khung kịch bản + giọng của Text to Video, khoá kiểu video theo style
+  // Motion Maps nhận thêm file voice / video (chỉ lấy tiếng) → giữ ô kéo thả
+  const k=$('#tvKind');for(const v in TV_LOCK)if(v!==lock)k.querySelector(`[value="${v}"]`)?.remove();
+  if(lock&&!k.querySelector(`[value="${lock}"]`))k.insertAdjacentHTML('beforeend',`<option value="${lock}">${TV_LOCK[lock]}</option>`);
+  $('#tvKindRow').hidden=!!lock;
+  if(lock&&k.value!==lock){k.value=lock;tvKindApply()}else if(!lock&&!k.value&&(!$('#tvMhBox').hidden||$('#tvFmt').hidden))tvKindApply();
+  $('#srcBox').hidden=on&&!mm;$('#srcTitle').textContent=mm?'Kịch bản hoặc file voice':on?'Kịch bản':'Video gốc';
+  $('#vdrop').textContent=mm?'Hoặc kéo thả file voice / video (chỉ lấy tiếng) vào đây':'Kéo thả file hoặc thư mục vào đây';
   if(on&&Date.now()-tvVoicesAt>15000){tvVoicesAt=Date.now();api('/api/ccut/voices').then(v=>{const cur=$('#tvVoice').value;
     $('#tvVoice').innerHTML=v.voices.map(x=>`<option value="${x.id}">${esc(x.name)}${x.kind==='clone'?' (giọng của bạn)':''}</option>`).join('');if(cur)$('#tvVoice').value=cur;
     if(!v.ready){$('#tvVoice').innerHTML='<option value="">Chưa tải bộ giọng đọc</option>'}}).catch(()=>{})}}
@@ -542,7 +547,7 @@ async function tvLooksRender(){
   try{TV_LOOKS=await (await fetch('/api/ccut/t2v/looks')).json()}catch(e){return}
   const L=TV_LOOKS.main[0];if(L)$('#tvLookDesc').textContent=tvEN()?L.desc_en:L.desc;
   $('#tvBlenderWarn').hidden=TV_LOOKS.engine!==false}
-function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='minh-hoa';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mh;$('#tvMhBox').hidden=!mh;if(mh)tvLooksRender();
+function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='minh-hoa',mm=$('#tvKind').value==='motion-maps';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mh||mm;$('#tvMhBox').hidden=!mh;if(mh)tvLooksRender();
   document.querySelector('.tvm[data-m="article"]').hidden=gt||mh;if((gt||mh)&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click();
   if(gt)tvMusicLoad()}
 async function tvMusicLoad(){try{const m=await api('/api/ccut/music');const cur=$('#tvMusic').value;
@@ -559,6 +564,7 @@ $('#tvAdd').onclick=async()=>{const voice=$('#tvVoice').value,t=$('#tvText').val
   const gt=$('#tvKind').value==='gia-tri';
   let b=tvMode==='request'?{request:t,seconds:Number($('#tvSec').value)||60,voice,formats}:tvMode==='article'?{text:t,mode:'article',voice,formats}:{text:tvPath?null:t,path:tvPath,voice,formats};
   if($('#tvKind').value==='minh-hoa')b={...b,style:'minh-hoa',formats:['9x16']};
+  if($('#tvKind').value==='motion-maps')b={...b,style:'motion-maps',formats:['9x16']};
   if(gt){b={...b,style:'gia-tri',formats:['9x16']};const tn=$('#tvTone').value,mu=$('#tvMusic').value;if(tn)b.tone=tn;if(mu)b.music_id=mu}
   if(!(b.request||b.text||b.path)){toast(tvMode==='request'?'Nhập ý tưởng video':tvMode==='article'?'Dán link bài báo':'Dán kịch bản hoặc chọn file');return}
   if(tvMode==='article'||/^\s*https?:\/\/\S+\s*$/.test(t))toast('Đang mở bài báo…');

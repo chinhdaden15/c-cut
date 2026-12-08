@@ -162,31 +162,21 @@ def _motion_maps_setup(home: Path):
     if os.environ.get("CCUT_NO_AUTO_HF"):
         return
     try:
-        from thagent.paths import ROOT, FROZEN
+        from thagent import motion_maps as MMK
         from thagent.hyper import autoinstall as ai
-        script = ROOT / ".claude" / "skills" / "motion-maps" / "scripts" / "setup.py"
-        if not script.exists():
+        if not MMK.SETUP.exists():
             return
         time.sleep(3)
         with ai._LOCK:                          # chờ HyperFrames cài xong Node
             pass
-        exe = Path(sys.executable).with_name("ccut-py.exe" if IS_WIN else "ccut-py") if FROZEN else Path(sys.executable)
-        env = {**os.environ, "CCUT_HOME": str(ROOT)}
-        kw = {"creationflags": 0x08000000} if IS_WIN else {}
-        import subprocess
-        r = subprocess.run([str(exe), str(script), "--check"], env=env, cwd=ROOT, capture_output=True, text=True, timeout=120, **kw)
-        try:
-            if json.loads(r.stdout[r.stdout.index("{"):]).get("ready"):
-                return
-        except Exception:
-            pass
+        if MMK.is_ready():
+            return
         _applog(home, "Motion Maps: cài nền bộ dựng + bản đồ nền")
         (home / "logs").mkdir(exist_ok=True)
-        with open(home / "logs" / "motion_maps_setup.log", "a", encoding="utf-8") as lf:
-            r = subprocess.run([str(exe), str(script)], env=env, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT, **kw)
-        _applog(home, f"Motion Maps: cài xong (mã {r.returncode})")
+        MMK.ensure(log=lambda m: None, log_file=home / "logs" / "motion_maps_setup.log")
+        _applog(home, "Motion Maps: cài xong")
     except Exception as e:
-        _applog(home, f"Motion Maps: lỗi cài nền {e!r}")
+        _applog(home, f"Motion Maps: lỗi cài nền {str(e)[:300]!r}")
 
 
 def _applog(home: Path, msg: str):

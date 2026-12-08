@@ -1,5 +1,8 @@
 import React from "react";
-import { AbsoluteFill, Img, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, getStaticFiles, staticFile, useCurrentFrame } from "remotion";
+
+/** file có trong public/ — ảnh / flycam chưa tải (khuôn mẫu, bộ cài không kèm ảnh báo chí) thì bỏ qua cảnh đó thay vì làm hỏng cả bản dựng */
+const HAVE = new Set(getStaticFiles().map((f) => f.name));
 import D from "./duan.json";
 import TT from "./duan_t.json";
 import { CamKey, H, Pt, W, camAt, makeProjector, measure, pathOf, subPath } from "./kit/geo";
@@ -170,7 +173,7 @@ const TopicTitle: React.FC<{ t: number; a: number; b: number; script: string; bi
 /** cảnh quay thật toàn khung (chuỗi ảnh), mờ vào/ra, đẩy nhẹ */
 const Footage: React.FC<{ t: number; a: number; b: number; src: string; n: number; credit: string }> = ({ t, a, b, src, n, credit }) => {
   const o = win(t, a, b, 0.35, 0.4);
-  if (o <= 0) return null;
+  if (o <= 0 || !HAVE.has(`${src}/0001.jpg`)) return null;
   const u = (t - a) / (b - a);
   const i = Math.max(1, Math.min(n, Math.floor((t - a) * 30) + 1));
   return (
@@ -379,7 +382,7 @@ export const DuAn: React.FC = () => {
   const cap = CAPS.find((c, i) => t >= c.s - 0.05 && t < (CAPS[i + 1]?.s ?? c.e + 0.6) - 0.05);
   /** callout có ảnh thật + đường chỉ về đúng điểm (kiểu đã duyệt ở các demo trước) */
   const photo = (q: Pt, key: string, kicker: string, name: string, a: number, b: number, accent = BRAND) => {
-    const p = P(q);
+    const p = HAVE.has(`duan/img/${key}.jpg`) ? P(q) : null;
     return p ? <PinPhoto key={key + a} p={p} src={staticFile(`duan/img/${key}.jpg`)} title={name} kicker={kicker} accent={accent} t={t} a={a} b={b} /> : null;
   };
   const pill = (q: Pt, text: string, a: number, b: number, color: string, size = 26) => {

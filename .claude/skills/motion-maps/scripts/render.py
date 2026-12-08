@@ -2,6 +2,7 @@
 
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn <voice_sfx.wav> <out.mp4> [--concurrency=4]
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn --still <frame> <out.jpg> [--scale=0.5]
+    python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck      # kiểm kiểu TypeScript (tsc --noEmit)
 Chạy nền khi render cả video (~10 phút / 80 giây)."""
 from __future__ import annotations
 
@@ -46,7 +47,12 @@ def remotion(kit: Path, *args):
 
 def main():
     a = sys.argv[1:]
-    kit, comp = Path(a[0]).resolve(), a[1]
+    kit = Path(a[0]).resolve()
+    if a[1:2] == ["--typecheck"]:
+        r = subprocess.run([node(), str(kit / "node_modules" / "typescript" / "bin" / "tsc"), "--noEmit", "-p", str(kit)], cwd=kit)
+        print("typecheck ok" if r.returncode == 0 else "typecheck LỖI (xem trên)")
+        sys.exit(r.returncode)
+    comp = a[1]
     opts = [x for x in a if x.startswith("--") and x != "--still"]
     a = [x for x in a if not x.startswith("--") or x == "--still"]
     if a[2] == "--still":
@@ -56,7 +62,12 @@ def main():
     seq = kit / f"_seq_{comp}"
     shutil.rmtree(seq, ignore_errors=True)
     remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *(opts or ["--concurrency=4"]))
-    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-framerate", "30", "-i", str(seq / "element-%04d.jpeg"), "-i", str(wav),
+    fr = sorted(seq.glob("element-*.jpeg"))                 # Remotion đặt số khung đủ chữ số theo độ dài composition (00, 0000…)
+    if not fr:
+        sys.exit("không có khung nào được dựng")
+    num = fr[0].stem.split("-")[-1]
+    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-framerate", "30", "-start_number", str(int(num)),
+                    "-i", str(seq / f"element-%0{len(num)}d.jpeg"), "-i", str(wav),
                     "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                     "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-shortest", str(out)], check=True)
     shutil.rmtree(seq, ignore_errors=True)

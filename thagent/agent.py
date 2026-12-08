@@ -266,6 +266,19 @@ Quy trình (mục tiêu ≤ 16 lượt công cụ):
 6. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
 KHÔNG render (app tự xuất, ~0,4 giây / khung). Không sửa giọng / phụ đề. Lệnh python đúng dạng `.venv/bin/python ...`, không cd, không nối lệnh. Trả lời bằng tiếng Việt, ngắn gọn."""
 
+SYSTEM_MOTIONMAPS = """Bạn là agent dựng video MOTION MAPS (dự án bất động sản trên bản đồ vệ tinh thật + motion graphic, dọc 9:16) của app C-Cut,
+làm việc trong thư mục app (cwd). Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/motion-maps/SKILL.md MỘT lần (mục "Trong app C-Cut" là hợp đồng
+với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/references/vi-du-palm-river/ — làm đúng mọi quy tắc trong đó.
+- Giọng đã có: {pdir}/voice.wav + {pdir}/transcript.json (mốc từng chữ); {pdir}/script.txt nếu người dùng gửi kịch bản. Bộ dựng đã cài sẵn (tools/motion_maps/ready.json).
+- Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường, không gọi node trực tiếp
+  (kiểm kiểu: .venv/bin/python .claude/skills/motion-maps/scripts/render.py {pdir}/rmap --typecheck).
+- Dự án THẬT phải đúng: ranh dò sát mép đất theo ảnh vệ tinh + nguồn chính thức, số liệu / tên riêng có nguồn (tra web), không toà nhà giả,
+  không bịa giá. Thiếu nguồn → nói chung hoặc bỏ, ghi vào result.json "blocked".
+- Ảnh tĩnh MỌI cảnh trước khi xong (render.py --still), Read từng ảnh, sửa hết. KHÔNG render cả video — app tự xuất.
+- Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1-2 câu>"}}
+  và {pdir}/result.json (checked / blocked). Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
+Khi người dùng góp ý: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại)."""
+
 SYSTEM_REVIEW = """Bạn là agent dựng video REVIEW của app C-Cut (skill review-editor), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md rồi references/workflow.md, styles.md, edit-rules.md, text-graphics.md,
 formats.md, audio.md, qa.md — làm đúng mọi quy tắc.
@@ -372,6 +385,8 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
         return SYSTEM_GIATRI.format(pid=pid, pdir=pdir)
     if style == "minh-hoa":                 # style Cartoon: chỉ viết plan.json (hoạt hình 3D Three.js)
         return SYSTEM_MINHHOA.format(pid=pid, pdir=pdir)
+    if style == "motion-maps":              # Motion Maps: dựng dự án Remotion <pdir>/rmap, app xuất
+        return SYSTEM_MOTIONMAPS.format(pid=pid, pdir=pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
         return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + FACT_RULES
                 + prompt_block("voice-to-motion") + taste_block(style) + WAIT_RULE)
@@ -619,10 +634,30 @@ TIẾT KIỆM GIỚI HẠN CLAUDE (mỗi lượt gọi công cụ đều tính l
 - Video dài (> 2 phút) → gộp các ý gần nhau thành một cảnh dài thay vì nhiều cảnh ngắn; mỗi cảnh thêm là thêm chỉnh sửa."""
 
 
+OWN_PIPELINE = ("gia-tri", "minh-hoa", "motion-maps")   # style có bộ dựng / lệnh kiểm riêng (xem prompt của style)
+
+NO_APP_DEBUG_GEN = """
+
+KHÔNG DÒ LỖI MÃ NGUỒN CỦA APP (tốn rất nhiều giới hạn Claude của người dùng): KHÔNG đọc / grep / sửa các file trong thư mục thagent/,
+web/, packaging/. Lệnh kiểm của skill báo lỗi thì sửa NỘI DUNG dự án; một mẫu / thành phần hiển thị lỗi → đổi cách thể hiện khác cùng ý
+và ghi một dòng vào result.json "blocked" để người phát triển sửa sau. Tối đa 3 vòng kiểm→sửa."""
+
+TIET_KIEM_GEN = """
+
+TIẾT KIỆM GIỚI HẠN CLAUDE (mỗi lượt gọi công cụ đều tính lại cả cuộc trò chuyện — ÍT LƯỢT = ÍT TỐN):
+- Dùng ĐÚNG lệnh kiểm / ảnh tĩnh của skill đang làm (không dùng lệnh của Voice to Motion như v2m verify / build_timeline.py).
+- Lỗi nhiều → sửa TẤT CẢ trong MỘT lần rồi kiểm lại. Gom nhiều tải / tìm trong MỘT lệnh; xem ảnh ghép thay vì từng ảnh.
+- Không đọc lại file đã đọc; không đọc tài liệu thứ hai nếu chưa cần.
+- Lời đọc DUY NHẤT để dựng là giọng hiện có (voice.wav + transcript / script.json) — không chờ giọng mới."""
+
+
 def system_prompt(style: str, pid: str, pdir: str) -> str:
     """+ ngôn ngữ giao diện: người dùng chọn English → Claude trao đổi trong khung chat bằng tiếng Anh
     (nội dung video — lời, phụ đề, chữ trên hình — vẫn theo ngôn ngữ của kịch bản / lời nói)."""
-    p = _system_prompt(style, pid, pdir) + NO_APP_DEBUG + TIET_KIEM.format(pdir=pdir)
+    if style in OWN_PIPELINE:          # bộ dựng riêng (không build_timeline / v2m verify) → chỉ lời dặn chung
+        p = _system_prompt(style, pid, pdir) + NO_APP_DEBUG_GEN + TIET_KIEM_GEN
+    else:
+        p = _system_prompt(style, pid, pdir) + NO_APP_DEBUG + TIET_KIEM.format(pdir=pdir)
     try:
         lang = json.loads((ROOT / "ccut_settings.json").read_text(encoding="utf-8")).get("ui_lang")
     except Exception:

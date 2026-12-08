@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.47"
+APP_VERSION = "2.5.48"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -29,6 +29,7 @@ AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}   # style Voice to
 V2M = "voice-to-motion"
 T2V = "text-to-video"
 REVIEW = "review-editor"
+MM = "motion-maps"        # style Motion Maps: video dự án BĐS trên bản đồ vệ tinh (Remotion) — nhận kịch bản HOẶC file voice
 REF_DIRS = {"tham_khao", "tham khao", "thamkhao", "reference", "references", "ref", "refs"}   # thư mục con = video tham khảo phong cách
 router = APIRouter(prefix="/api/ccut")
 WINDOW = None   # cửa sổ webview của bản cài đặt (app_main gán) → dùng hộp thoại gốc của nó
@@ -41,6 +42,8 @@ STAGES_REVIEW = [("analyze", "Phân tích", 22), ("select", "Chọn cảnh", 28)
                  ("check", "Kiểm tra", 4), ("export", "Xuất", 4)]
 STAGES_GT = [("script", "Kịch bản", 8), ("voice", "Giọng + nhạc", 25), ("plan", "Chọn hình", 25), ("render", "Xuất dọc", 42)]
 STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 12), ("plan", "Dựng cảnh 3D", 30), ("render", "Xuất dọc (3D)", 50)]
+STAGES_MM = [("script", "Kịch bản", 5), ("voice", "Giọng đọc", 8), ("plan", "Bản đồ + motion", 45), ("render", "Xuất dọc", 42)]
+STAGES_MM_V = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 12), ("plan", "Bản đồ + motion", 43), ("render", "Xuất dọc", 42)]
 STAGES_T2V = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Kế hoạch", 32), ("render", "Xuất dọc + ngang", 45)]
 STAGES_V2M = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 20), ("clean", "Làm sạch voice", 5),
               ("plan", "Kế hoạch", 25), ("render", "Xuất dọc + ngang", 47)]
@@ -463,7 +466,7 @@ def pick(body: PickIn):
         else:
             types = {"zip": ("Zip (*.zip)",), "script": ("Kịch bản (*.txt;*.srt;*.docx;*.md)",)}.get(
                 body.kind, ("Video và âm thanh (*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.MOV;*.MP4;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg)",)
-                if load_settings().get("style") in (V2M, REVIEW) else ("Video (*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.MOV;*.MP4)",))
+                if load_settings().get("style") in (V2M, REVIEW, MM) else ("Video (*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.MOV;*.MP4)",))
             r = WINDOW.create_file_dialog(webview.FileDialog.OPEN, file_types=types)
         return {"path": (r[0] if isinstance(r, (list, tuple)) else r) if r else None}
     if sys.platform == "darwin":
@@ -471,7 +474,7 @@ def pick(body: PickIn):
             script = 'POSIX path of (choose folder with prompt "Chọn thư mục")'
         else:
             types = {"zip": '{"zip"}', "script": '{"txt","srt","docx","md"}'}.get(
-                body.kind, '{"public.movie","public.audio"}' if load_settings().get("style") in (V2M, REVIEW) else '{"public.movie"}')
+                body.kind, '{"public.movie","public.audio"}' if load_settings().get("style") in (V2M, REVIEW, MM) else '{"public.movie"}')
             script = f'POSIX path of (choose file with prompt "Chọn file" of type {types})'
         r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
     elif os.name == "nt":
@@ -481,7 +484,7 @@ def pick(body: PickIn):
         else:
             flt = {"zip": "Zip (*.zip)|*.zip", "script": "Kịch bản|*.txt;*.srt;*.docx;*.md"}.get(
                 body.kind, "Video/âm thanh|*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg"
-                if load_settings().get("style") in (V2M, REVIEW) else "Video|*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts")
+                if load_settings().get("style") in (V2M, REVIEW, MM) else "Video|*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts")
             ps = (f"Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.OpenFileDialog;"
                   f"$d.Filter='{flt}';if($d.ShowDialog() -eq 'OK'){{$d.FileName}}")
         r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps], capture_output=True, text=True)
@@ -633,7 +636,7 @@ class PathsIn(BaseModel):
 
 def _media_ext() -> set:
     st = load_settings().get("style")
-    return VIDEO_EXT | (AUDIO_EXT if st in (V2M, REVIEW) else set()) | (IMG_EXT if st == REVIEW else set())
+    return VIDEO_EXT | (AUDIO_EXT if st in (V2M, REVIEW, MM) else set()) | (IMG_EXT if st == REVIEW else set())
 
 
 def _review_files(paths: list[Path]) -> tuple[list[str], list[str]]:
@@ -678,7 +681,7 @@ def _add_video(f: Path, script: str | None = None) -> bool:
         else:
             info = P.probe_source(str(f))
             meta = f"{int(info.duration // 60)}:{int(info.duration % 60):02d} · {min(info.width, info.height)}p" + \
-                (" · chỉ lấy tiếng" if load_settings().get("style") == V2M else "")
+                (" · chỉ lấy tiếng" if load_settings().get("style") in (V2M, MM) else "")
     except Exception:
         meta = "không đọc được"
     STATE["queue"].append({"path": str(f), "name": f.name, "meta": meta, "status": "wait", "project": None,
@@ -696,7 +699,7 @@ def _item_style(item: dict, settings: dict) -> str:
     if kind == "t2v":
         return T2V
     st = item.get("style") or settings.get("style")
-    if kind != "multi" and Path(str(item.get("path", ""))).suffix.lower() in AUDIO_EXT and st not in (V2M, REVIEW):
+    if kind != "multi" and Path(str(item.get("path", ""))).suffix.lower() in AUDIO_EXT and st not in (V2M, REVIEW, MM):
         st = V2M
     return st
 
@@ -709,7 +712,7 @@ def queue_add(body: PathsIn):
     added = []
     for raw in body.paths:
         p = Path(raw).expanduser()
-        mats = _materials(p) if p.is_dir() and load_settings().get("style") == V2M else []
+        mats = _materials(p) if p.is_dir() and load_settings().get("style") in (V2M, MM) else []
         for f in (_videos(p) if p.is_dir() else [p]):
             if _add_video(f):
                 if mats:
@@ -749,8 +752,8 @@ def _materials(d: Path) -> list[str]:
 def _guess_mode(vids: list[Path]) -> tuple[str, str]:
     if load_settings().get("style") == REVIEW:
         return "review", "Review: cả thư mục là MỘT video review (thư mục con tham_khao/ = video tham khảo)"
-    if load_settings().get("style") == V2M:
-        return "separate", "Voice to Motion: mỗi file âm thanh/video là một video riêng"
+    if load_settings().get("style") in (V2M, MM):
+        return "separate", "Mỗi file âm thanh/video là một video riêng (chỉ lấy tiếng)"
     if len(vids) < 2:
         return "separate", "chỉ có 1 video"
     stems = [v.stem for v in vids]
@@ -822,7 +825,7 @@ def folder_inspect(body: FolderIn):
         if not parts and len(left) == 1:
             assign[left[0].name] = {"text": full, "source": f"theo file {shared[0].name}"}
     return {"folder": str(d), "mode": mode, "reason": reason, "scripts": [x.name for x in scripts],
-            "materials": len(_materials(d)) if load_settings().get("style") == V2M else 0,
+            "materials": len(_materials(d)) if load_settings().get("style") in (V2M, MM) else 0,
             "whole_script": read_script(str(scripts[0])) if len(scripts) == 1 else None,
             "videos": [{"name": v.name, "path": str(v), "script": assign.get(v.name, {}).get("text"),
                         "source": assign.get(v.name, {}).get("source")} for v in vids]}
@@ -1441,7 +1444,10 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     from . import agent as A, t2v as TV
     gt = item.get("variant") == "gia-tri"
     mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hoạt hình 3D dựng bằng Three.js (thagent.b3d + assets/b3d), bản quyền riêng
-    L.can_start("minh-hoa" if mh else T2V, pid)
+    mm = item.get("variant") == MM                   # style Motion Maps: bản đồ vệ tinh + motion graphic (Remotion, tools/motion_maps)
+    L.can_start("minh-hoa" if mh else MM if mm else T2V, pid)
+    if mm:
+        _mm_ensure(log)
     if mh:                                           # bộ dựng 3D = Node + Chrome của HyperFrames: chưa cài xong thì cài ngay — trước khi tốn giọng đọc / lượt Claude
         from .b3d import build as B3
         if not B3.has_engine():
@@ -1451,7 +1457,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
                 raise RuntimeError(B3.ENGINE_HINT)
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
-    sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
+    sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else MM if mm else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
     job["stage"] = "script"
     script = pdir / "script.txt"
     if item.get("script"):
@@ -1561,6 +1567,10 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
             (pdir / "assets_web" / "m_giatri.mp3").replace(pdir / "assets_web" / "m_iso.mp3")
         except Exception as e:
             log(f"Không tải được nhạc ({type(e).__name__}) — dựng không nhạc")
+    if mm:
+        _mm_plan(item, pid, pdir, sess, job, f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu "
+                 "(script.txt = lời, script.json, transcript.json có mốc từng chữ). ")
+        return _mm_render(item, pid, job, settings, log, sess)
     if mh and not sess.plan_ready():
         sess.send(f"Dựng PHIM HOẠT HÌNH 3D (style Cartoon, 3D Three.js) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill minh-hoa. "
                   f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json, transcript.json có mốc từng chữ). "
@@ -1626,6 +1636,93 @@ def _b3d_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
     pr = pdir / "plan_ready.json"
     if pr.exists():
         pr.replace(pdir / "plan_ready.used.json")
+    notify("ok", f"Xong {item['name']} → {f.name}")
+    save_queue()
+
+
+def _mm_ensure(log):
+    """bộ dựng Motion Maps (Remotion + Chrome + bản đồ nền) chưa cài xong → cài ngay, TRƯỚC khi tốn giọng đọc / lượt Claude."""
+    from . import motion_maps as MMK
+    MMK.ensure(log=lambda m: log(str(m)), log_file=ROOT / "logs" / "motion_maps_setup.log" if (ROOT / "logs").exists() else None)
+
+
+def _mm_plan(item: dict, pid: str, pdir: Path, sess, job: dict, voice_note: str):
+    """giao Claude dựng dự án Remotion <pdir>/rmap theo skill motion-maps (app xuất sau khi có plan_ready.json)."""
+    if sess.plan_ready():
+        return
+    if not sess.messages:
+        sess._add("claude", f"Đã nhận {item['name']}. Mình dựng theo Motion Maps: bản đồ vệ tinh dự án + motion graphic, dọc 9:16.", kind="text")
+    sess.send(f"Dựng video MOTION MAPS cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill motion-maps. " + voice_note
+              + ("Có kịch bản / ghi chú dựng gốc ở kich_ban_goc.txt (gợi ý hình). " if (pdir / "kich_ban_goc.txt").exists() else "")
+              + ("Có bài báo nguồn ở article.json (số liệu, tên riêng lấy đúng theo bài). " if (pdir / "article.json").exists() else "")
+              + _pending_notes(pdir) + "Làm theo quy trình (new_project → dữ liệu → composition → ảnh tĩnh mọi cảnh → SFX) rồi ghi plan_ready.json. "
+              "KHÔNG render cả video — app tự xuất.", show=False)
+    _wait_plan(sess, item, job)
+
+
+def _run_mm_voice(item: dict, pid: str, job: dict, settings: dict, log):
+    """Motion Maps từ file voice / video (chỉ lấy tiếng): chép lời → Claude dựng bản đồ + MG → app xuất dọc."""
+    from . import agent as A
+    from .v2m import __main__ as V
+    L.can_start(MM, pid)
+    _mm_ensure(log)
+    pdir = P.PROJECTS / pid
+    pdir.mkdir(parents=True, exist_ok=True)
+    sess = A.get(pid, MM)
+    job["done"].append("ingest"); job["stage"] = "transcribe"
+    if not (pdir / "transcript.json").exists():
+        log("Nhập voice" + (" (chỉ lấy tiếng của video)" if Path(item["path"]).suffix.lower() in VIDEO_EXT else ""))
+        V.init(item["path"], pdir, progress=log)
+        if item.get("script"):                      # có kịch bản → phụ đề đúng chữ kịch bản (tên dự án, số liệu)
+            from . import t2v as TV
+            try:
+                TV.retext(pdir, TV.spoken(item["script"]), log=log)
+            except Exception as e:
+                log(f"Không đối chiếu được kịch bản: {e}")
+    job["done"].append("transcribe"); job["stage"] = "plan"
+    _write_script(pid, item.get("script"))
+    dur = json.loads((pdir / "transcript.json").read_text(encoding="utf-8")).get("duration") or 0
+    _mm_plan(item, pid, pdir, sess, job, f"Voice đã chép lời: voice.wav{f' {float(dur):.1f}s' if dur else ''}, transcript.json (mốc từng chữ — "
+             "soát tên riêng / số liệu trước khi dùng làm chữ trên hình). ")
+    _mm_render(item, pid, job, settings, log, sess)
+
+
+def _mm_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
+    """Motion Maps: <pdir>/rmap (Claude dựng) → render.py (chuỗi JPEG → H.264 + giọng / SFX) → file xuất dọc."""
+    from . import motion_maps as MMK
+    pdir = P.PROJECTS / pid
+    job["done"].append("plan"); job["stage"] = "render"
+    pr = sess.plan_ready() or {}
+    try:
+        total = [0]
+
+        def prog(u):
+            job["frames"] = job.get("frames") or 1
+            n = int(u * 1000)
+            if n - total[0] >= 10 or u >= 1:
+                total[0] = n; log(f"render frame {n}/1000")
+        video = MMK.render(pdir, comp=str(pr.get("comp") or "DuAn"), audio=pr.get("audio"), log=lambda m: log(str(m)),
+                           progress=prog, cancel=lambda: job["cancel"])
+    except (ValueError, RuntimeError) as e:
+        if "cancelled" in str(e):
+            raise
+        f = pdir / "plan_ready.json"
+        if f.exists():
+            f.replace(pdir / "plan_ready.rejected.json")
+        item["pf_tries"] = item.get("pf_tries", 0) + 1
+        if item["pf_tries"] <= 3:
+            sess.send(f"App chưa xuất được video Motion Maps, sửa composition (chạy lại ảnh tĩnh cảnh lỗi) rồi ghi lại plan_ready.json:\n{str(e)[-1500:]}",
+                      show=False)
+        raise _self_fix(item, "Xuất Motion Maps có lỗi", str(e)[-600:])
+    item["pf_tries"] = 0
+    base = _final_path(item, export_dir(settings), False)
+    f = base.with_name(f"{base.stem}_9x16.mp4")
+    shutil.copy2(video, f)
+    job["done"].append("render"); job["percent"] = 100
+    item.update(status="done", output=str(f), outputs=[str(f)])
+    pr_f = pdir / "plan_ready.json"
+    if pr_f.exists():
+        pr_f.replace(pdir / "plan_ready.used.json")
     notify("ok", f"Xong {item['name']} → {f.name}")
     save_queue()
 
@@ -1703,8 +1800,9 @@ def t2v_add(b: T2VIn):
         raise HTTPException(400, "chọn giọng đọc")
     gt = (b.style or "").strip().lower() in ("gia-tri", "gia_tri", "giá trị")
     mh = (b.style or "").strip().lower() in ("minh-hoa", "minh_hoa", "minh họa", "isometric", "cartoon")
-    if b.style and not gt and not mh and b.style.strip().lower() not in ("text-to-video", "t2v"):
-        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"cartoon\" hoặc bỏ trống)")
+    mm = (b.style or "").strip().lower().replace("_", "-") in ("motion-maps", "motion maps", "motionmaps")
+    if b.style and not gt and not mh and not mm and b.style.strip().lower() not in ("text-to-video", "t2v"):
+        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"cartoon\", \"motion-maps\" hoặc bỏ trống)")
     if mh:
         b.look = "3d"
         if b.music_id and not re.fullmatch(r"(mixkit:)?\d{1,5}", b.music_id.strip()):
@@ -1756,9 +1854,11 @@ def t2v_add(b: T2VIn):
                       tone=b.tone, music_seed=b.music_seed, music_id=(b.music_id.strip() if b.music_id else None))
         if mh:
             it.update(style="minh-hoa", variant="minh-hoa", look=b.look, music_id=(b.music_id.strip() if b.music_id else None))
+        if mm:
+            it.update(style=MM, variant=MM)
         it.update(kind="t2v", path=f"t2v:{int(time.time() * 1000)}:{len(STATE['queue'])}", status="wait", project=None,
                   voice=b.voice, speed=(_gt_speed(b.voice, b.speed) if gt else b.speed),
-                  formats=(["9x16"] if gt or mh else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
+                  formats=(["9x16"] if gt or mh or mm else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
                   meta=(meta0 if it.get("article") else f"kịch bản {words} từ · ~{words / TV.WPS:.0f}s" if words
                         else f"yêu cầu · ~{it.get('seconds')}s") + " · giọng " +
                   next(v["name"] for v in V.voices() if v["id"] == b.voice))
@@ -1877,7 +1977,7 @@ def _run_queue(settings: dict):
                 pr_failed.replace(pr_failed.with_name("plan_ready.json"))
             except OSError:
                 pass
-        item.update(status="running", project=pid); save_queue()
+        item.update(status="running", project=pid, error=None); save_queue()
         from . import agent as A
         if pid in A.SESSIONS:                  # bấm chạy lại → đếm lại số lần giao lại việc từ 0
             A.SESSIONS[pid].restarts = 0
@@ -1894,9 +1994,17 @@ def _run_queue(settings: dict):
                     break
             continue
         if item.get("kind") == "t2v":
-            job["stages"] = {"gia-tri": STAGES_GT, "minh-hoa": STAGES_MH}.get(item.get("variant"), STAGES_T2V)
+            job["stages"] = {"gia-tri": STAGES_GT, "minh-hoa": STAGES_MH, MM: STAGES_MM}.get(item.get("variant"), STAGES_T2V)
             try:
                 _run_t2v(item, pid, job, settings, log)
+            except Exception as e:
+                if _item_failed(item, job, e):
+                    break
+            continue
+        if settings.get("style") == MM and not multi:     # Motion Maps từ file voice / video (chỉ lấy tiếng)
+            job["stages"] = STAGES_MM_V
+            try:
+                _run_mm_voice(item, pid, job, settings, log)
             except Exception as e:
                 if _item_failed(item, job, e):
                     break

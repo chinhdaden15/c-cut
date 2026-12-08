@@ -2,7 +2,8 @@
 
     python .claude/skills/motion-maps/scripts/setup.py            # cài / bổ sung phần còn thiếu
     python .claude/skills/motion-maps/scripts/setup.py --check    # chỉ báo trạng thái (JSON), không tải gì
-    python .claude/skills/motion-maps/scripts/setup.py --selftest # cài xong thì dựng thử 1 ảnh bản đồ
+    python .claude/skills/motion-maps/scripts/setup.py --no-selftest  # bỏ bước dựng thử (mặc định: cài xong dựng thử 1 ảnh bản đồ,
+                                                                  # lỗi → KHÔNG ghi ready.json — máy này chưa dựng được)
 
 Các bước:
  1. Chép kit Remotion ghim phiên bản (assets/motion_maps/kit, đi kèm bộ cài) → <ROOT>/tools/motion_maps/kit (thư mục ghi được).
@@ -158,6 +159,13 @@ def selftest(n: str) -> Path:
     r = remotion(n, "still", "SelfTest", str(out), "--frame=45", "--scale=0.5", "--log=error", timeout=600)
     if r.returncode or not out.exists():
         raise SystemExit("dựng thử lỗi:\n" + (r.stderr or r.stdout)[-3000:])
+    try:                                                   # bản đồ nền phải lên hình (ảnh tối đen = ô ảnh / WebGL hỏng)
+        from PIL import Image, ImageStat
+        lum = ImageStat.Stat(Image.open(out).convert("L")).mean[0]
+        if lum < 25:
+            raise SystemExit(f"dựng thử ra ảnh gần như đen (độ sáng {lum:.0f}) — bản đồ nền không lên: {out}")
+    except ImportError:
+        pass
     return out
 
 
@@ -184,7 +192,8 @@ def main():
         raise SystemExit("remotion browser ensure lỗi:\n" + (r.stderr or r.stdout)[-3000:])
     build_plates()
     info = {"kit_hash": h, "node": n, "base_maps": plates_ok(), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-    if "--selftest" in sys.argv:
+    if "--no-selftest" not in sys.argv:
+        log("dựng thử 1 ảnh bản đồ…")
         info["selftest"] = str(selftest(n))
     READY.write_text(json.dumps(info, ensure_ascii=False, indent=1))
     log("sẵn sàng (%.0fs)" % (time.time() - t0), json.dumps(info, ensure_ascii=False))

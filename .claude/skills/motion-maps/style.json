@@ -26,5 +26,5 @@
   },
   "video": true,
   "hidden": false,
-  "note": "Cần tools/motion_maps (scripts/setup.py — app nên chạy nền lúc cài / mở app, giống HyperFrames autoinstall). Text to Video và Voice to Motion chuyển sang skill này khi chủ đề là một dự án BĐS cụ thể."
+  "note": "App chọn style này → nhận kịch bản (đọc giọng) hoặc file voice / video (chép lời), Claude dựng <pdir>/rmap, app xuất bằng thagent.motion_maps. Bộ dựng tools/motion_maps cài nền lúc mở app (scripts/setup.py, có dựng thử). Text to Video / Voice to Motion gặp chủ đề là một dự án BĐS cụ thể cũng chuyển sang đây."
 }
