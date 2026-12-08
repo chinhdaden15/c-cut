@@ -16,6 +16,7 @@ timing.log
 v2m_test/
 .agents/
 tools/
+!assets/motion_maps/kit/tools/
 /license.json
 /models/vieneu/
 /voices/

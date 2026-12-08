@@ -12,6 +12,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from ..paths import ROOT
+
 SS = 4                      # vẽ to gấp 4 rồi thu nhỏ → nét mượt
 INK = (22, 20, 20, 255)
 SKIN = (248, 246, 240, 255)
@@ -365,7 +367,7 @@ def icon(kind: str, out: Path):
 def sign(text: str, out: Path, bg=(250, 246, 235), fg=(25, 25, 30), size=96) -> tuple[int, int]:
     """bảng chữ (tiếng Việt đủ dấu, phông Be Vietnam Pro) — giá tiền, tên quán, con số… Trả (rộng, cao) px"""
     from PIL import ImageFont
-    font = ImageFont.truetype(str(Path(__file__).resolve().parents[2] / "assets" / "fonts" / "BeVietnamPro-ExtraBold.ttf"), size * SS)
+    font = ImageFont.truetype(str(ROOT / "assets" / "fonts" / "BeVietnamPro-ExtraBold.ttf"), size * SS)   # ROOT: bản cài đã biên dịch không có __file__ cạnh assets
     lines = text.split("\n"); d0 = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
     ws = [d0.textbbox((0, 0), ln, font=font) for ln in lines]
     tw = max(b[2] - b[0] for b in ws); lh = int(size * SS * 1.22); pad = int(size * SS * .45)

@@ -108,6 +108,7 @@ linear-gradient(90deg,rgba(120,170,255,.10) 1px,transparent 1px);background-size
 
 CSS = """
 .fxroot{position:absolute;inset:0;overflow:hidden;font-family:Montserrat,sans-serif;color:#fff}
+.win,.lbl,.hc,.ph,.lp,.oc{color:#fff}   /* khối nền tối luôn chữ trắng — look nền sáng (Swiss, pastel…) đổi màu chữ cả cảnh sang mực tối */
 .glow{filter:drop-shadow(0 0 calc(10px*var(--s)) var(--a)) drop-shadow(0 0 calc(26px*var(--s)) var(--a))}
 .lbl{position:absolute;white-space:nowrap;font-weight:800;padding:calc(10px*var(--s)) calc(24px*var(--s));border-radius:999px;
  background:rgba(8,12,26,.72);border:2px solid var(--a);box-shadow:0 0 calc(22px*var(--s)) var(--a)}

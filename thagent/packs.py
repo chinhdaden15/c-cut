@@ -84,7 +84,7 @@ def sw_kinetic(sc, V, P):
         js.append(f"tl.from(q('.kl{i} .k{i}w'),{{yPercent:110,duration:.55,ease:'expo.out',stagger:.06}},{t});"
                   f"tl.from(q('.kl{i} .hlb'),{{scaleX:0,duration:.45,ease:'expo.inOut'}},{t + .25});")
         if i:
-            js.append(f"tl.to(q('.kl{i - 1}'),{{opacity:.28,duration:.4,ease:'power2.out'}},{t});")
+            js.append(f"tl.to(q('.kl{i - 1}'),{{opacity:.75,duration:.4,ease:'power2.out'}},{t});")
     bar = f'<div class="rule kr" style="position:absolute;left:{px(left)};top:{px(top - 70)};width:{px(180)};background:var(--acc)"></div>'
     tag = E(sc.get("tag", ""))
     tg = f'<div class="lab kt" style="position:absolute;left:{px(left)};top:{px(top - 140)};font-size:{px(34)}">{tag}</div>' if tag else ""
