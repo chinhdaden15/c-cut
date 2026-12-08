@@ -158,7 +158,7 @@ def _have(parts: Path) -> dict:
 
 def prepare(pdir: Path, log=print) -> Path:
     """plan.json → plan.full.json (đủ mặc định + nhịp giọng) + vẽ nhân vật nếu đổi + tải tài nguyên"""
-    pdir = Path(pdir); plan = _plan(pdir)
+    pdir = Path(pdir).resolve(); plan = _plan(pdir)
     plan.setdefault("fps", 24)
     plan["dur"] = float(plan.get("dur") or _duration(pdir))
     plan["out_dir"] = str(pdir / "render"); plan["parts_dir"] = str(pdir / "parts"); plan["assets"] = str(AS.ROOT)
@@ -182,7 +182,7 @@ def prepare(pdir: Path, log=print) -> Path:
 def check(pdir: Path) -> dict:
     """lỗi (phải sửa trước khi dựng) + gợi ý (nên sửa)"""
     from .chars import BROWS, EYES, HAIRS, HATS, ICONS, MOUTHS, TORSOS
-    pdir = Path(pdir); err, warn = [], []
+    pdir = Path(pdir).resolve(); err, warn = [], []
     try:
         plan = _plan(pdir)
     except Exception as e:
@@ -364,7 +364,7 @@ def default_times(pdir: Path) -> list[float]:
 
 def stills(pdir: Path, times: str | None = None, log=print) -> Path:
     from PIL import Image, ImageDraw
-    pdir = Path(pdir); prepare(pdir, log)
+    pdir = Path(pdir).resolve(); prepare(pdir, log)
     ts = [float(x) for x in times.split(",")] if times else default_times(pdir)
     _run_engine(pdir, "--stills", ",".join(f"{t:.2f}" for t in ts), log=log)
     ims = [pdir / "render" / f"still_{t:06.2f}.jpg" for t in ts]
@@ -382,7 +382,7 @@ def stills(pdir: Path, times: str | None = None, log=print) -> Path:
 
 
 def render(pdir: Path, log=print, progress=None) -> Path:
-    pdir = Path(pdir)
+    pdir = Path(pdir).resolve()
     c = check(pdir)
     if not c["ok"]:
         raise ValueError("plan.json còn lỗi:\n- " + "\n- ".join(c["errors"]))

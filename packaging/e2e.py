@@ -32,7 +32,7 @@ if "--only" in args:
     i = args.index("--only"); ONLY = set(args[i + 1].split(",")); del args[i:i + 2]
 NO_HYPER = "--no-hyper" in args
 args = [a for a in args if a != "--no-hyper"]
-WORK = Path(args[0]) if args else Path(tempfile.mkdtemp(prefix="ccut_e2e_"))
+WORK = Path(args[0]).resolve() if args else Path(tempfile.mkdtemp(prefix="ccut_e2e_"))
 WORK.mkdir(parents=True, exist_ok=True)
 os.environ["CCUT_PROJECTS"] = str(WORK / "projects")
 (WORK / "projects").mkdir(exist_ok=True)

@@ -98,6 +98,7 @@ def audio_duration(f: Path) -> float:
 def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path | None = None,
            log=print, progress=None, cancel=None, frames: tuple[int, int] | None = None) -> Path:
     """<pdir>/rmap → <pdir>/out.mp4 (chuỗi JPEG → H.264 + tiếng). progress(u) theo số khung đã dựng."""
+    pdir = Path(pdir).resolve()                               # tiến trình con (node, ffmpeg) chạy ở thư mục khác
     kit = pdir / "rmap"
     if not (kit / "package.json").exists() and not (kit / "src").exists():
         raise ValueError(f"chưa có dự án Remotion {kit} — chạy scripts/new_project.py {pdir} rồi dựng composition")
