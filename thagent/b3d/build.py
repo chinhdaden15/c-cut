@@ -1,5 +1,6 @@
-"""Style Cartoon (Hoạt hình 3D · Blender): plan.json → (tự tải tài nguyên CC0, vẽ nhân vật, đo nhịp giọng) → ảnh tĩnh / khung hình
-(Blender EEVEE) → video 9:16 có giọng đọc + phụ đề 1–3 chữ (+ nhạc nền nếu có assets_web/m_iso.mp3).
+"""Style Cartoon (Hoạt hình 3D · Three.js): plan.json → (tự tải tài nguyên CC0, vẽ nhân vật, đo nhịp giọng) → ảnh tĩnh / khung hình
+(WebGL trong Chrome headless — Node + Chrome của bộ HyperFrames đi kèm app, không cần cài thêm) → video 9:16 có giọng đọc
++ phụ đề 1–3 chữ (+ nhạc nền nếu có assets_web/m_iso.mp3). Bộ dựng: assets/b3d/ (scene.js, render.mjs, vendor/three).
 
   python -m thagent.b3d.build check  <dự-án>              soát plan.json (lỗi phải sửa + gợi ý)
   python -m thagent.b3d.build stills <dự-án> [t1,t2,…]    ảnh tĩnh (mặc định: giữa mỗi shot) → <dự-án>/b3d_stills.jpg
@@ -20,27 +21,29 @@ from pathlib import Path
 from . import assets as AS
 from .kinds import ANGLES, MOVES, POSES, SET_KINDS, SIZES, SKIES
 
-ROOT = Path(__file__).resolve().parents[2]
-SCENE = Path(__file__).with_name("scene.py")
+from ..paths import ROOT                                        # bản cài: thư mục dữ liệu app (assets đã chép ra đây)
+
+ENGINE = ROOT / "assets" / "b3d"
 FONT_DIR = ROOT / "assets" / "fonts"
 FONT = "Be Vietnam Pro"
-BLENDER_HINT = ("Style Cartoon cần Blender 4.5 LTS (miễn phí): tải ở https://www.blender.org/download/lts/4-5/ rồi kéo Blender.app vào "
-                "thư mục Applications (hoặc đặt biến CCUT_BLENDER = đường dẫn tới Blender).")
+ENGINE_HINT = ("Style Cartoon dựng 3D bằng Node + Chrome của bộ HyperFrames (đi kèm app) nhưng bộ này chưa cài xong — "
+               "mở Cài đặt → HyperFrames → Cài đặt (hoặc chờ app tự cài xong) rồi thử lại.")
 
 
-def blender() -> str:
-    for p in (os.environ.get("CCUT_BLENDER"), str(Path.home() / "Applications/Blender.app/Contents/MacOS/Blender"),
-              "/Applications/Blender.app/Contents/MacOS/Blender", r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe",
-              shutil.which("blender")):
-        if p and Path(p).exists():
-            return p
-    raise RuntimeError(BLENDER_HINT)
+def engine() -> dict:
+    """node, chrome-headless-shell, puppeteer-core (bộ HyperFrames) + mã dựng assets/b3d"""
+    from ..hyper import runtime as RT
+    node, chrome = RT.node_exe(), RT.managed_chrome()
+    pp = RT.TOOL_DIR / "node_modules" / "puppeteer-core"
+    if not (node and chrome and pp.exists() and (ENGINE / "render.mjs").exists()):
+        raise RuntimeError(ENGINE_HINT)
+    return {"node": node, "chrome": chrome, "puppeteer": str(pp)}
 
 
-def has_blender() -> bool:
+def has_engine() -> bool:
     try:
-        blender(); return True
-    except RuntimeError:
+        engine(); return True
+    except Exception:
         return False
 
 
@@ -139,6 +142,20 @@ def fetch_assets(plan: dict, log=print) -> list[str]:
     return errs
 
 
+def _have(parts: Path) -> dict:
+    """tài nguyên đang có trên máy (bộ dựng chỉ nạp cái có — thiếu thì thay màu trơn, không dừng cả phim)"""
+    root = Path(AS.ROOT); tex, maps, model = [], {}, {}
+    for d in sorted((root / "tex").glob("*")) if (root / "tex").exists() else []:
+        if (d / "diff.jpg").exists():
+            tex.append(d.name); maps[d.name] = [m for m in ("diff", "rough", "nor") if (d / f"{m}.jpg").exists()]
+    for d in sorted((root / "model").glob("*")) if (root / "model").exists() else []:
+        g = sorted(d.glob("*.gltf"))
+        if g:
+            model[d.name] = str(g[0])
+    hdri = sorted(p.stem for p in (root / "hdri").glob("*.hdr")) if (root / "hdri").exists() else []
+    return {"tex": tex, "texmaps": maps, "model": model, "hdri": hdri, "parts": sorted(p.stem for p in parts.glob("*.png"))}
+
+
 def prepare(pdir: Path, log=print) -> Path:
     """plan.json → plan.full.json (đủ mặc định + nhịp giọng) + vẽ nhân vật nếu đổi + tải tài nguyên"""
     pdir = Path(pdir); plan = _plan(pdir)
@@ -154,6 +171,8 @@ def prepare(pdir: Path, log=print) -> Path:
         man = build_parts(pdir / "parts", plan.get("outfits", {}), plan.get("signs", []))
         man["key"] = key; pj.write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")
     fetch_assets(plan, log)
+    plan["_kinds"] = {"SET_KINDS": SET_KINDS, "SKIES": SKIES, "SIZES": SIZES, "ANGLES": ANGLES}
+    plan["_have"] = _have(pdir / "parts")
     full = pdir / "plan.full.json"
     full.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
     return full
@@ -275,14 +294,18 @@ def check(pdir: Path) -> dict:
     return {"ok": not err, "errors": err, "warnings": warn, "duration": dur}
 
 
-# ---------------- chạy Blender ----------------
-def _run_blender(pdir: Path, *args, log=print, progress=None, nf: int = 0):
-    cmd = [blender(), "-b", "--factory-startup", "-P", str(SCENE), "--", str(pdir / "plan.full.json"), *args]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+# ---------------- chạy bộ dựng (Three.js trong Chrome headless) ----------------
+def _run_engine(pdir: Path, *args, log=print, progress=None, nf: int = 0):
+    e = engine()
+    from ..hyper import runtime as RT
+    env = dict(RT.env(), CCUT_CHROME=e["chrome"], CCUT_PUPPETEER=e["puppeteer"])
+    cmd = [e["node"], str(ENGINE / "render.mjs"), str(pdir / "plan.full.json"), *args]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
+                         **({"creationflags": 0x08000000} if os.name == "nt" else {}))
     tail, last = [], -1
     for ln in p.stdout:
         tail = (tail + [ln])[-40:]
-        if ln.startswith(("STILL", "DONE", "BUDGET", "WARN", "SIGNFIT")) or "Traceback" in ln or ("Error:" in ln and "Shadow buffer" not in ln):
+        if ln.startswith(("STILL", "DONE", "BUDGET", "WARN", "SIGNFIT", "INFO")) or "Error:" in ln:
             log(ln.rstrip())
         m = re.match(r"Fra:(\d+)", ln)
         if m and int(m.group(1)) != last:
@@ -290,7 +313,7 @@ def _run_blender(pdir: Path, *args, log=print, progress=None, nf: int = 0):
             if progress and nf:
                 progress(last / nf)
     if p.wait():
-        raise RuntimeError("Blender lỗi:\n" + "".join(tail))
+        raise RuntimeError("Bộ dựng 3D lỗi:\n" + "".join(tail))
 
 
 # ---------------- phụ đề ----------------
@@ -343,7 +366,7 @@ def stills(pdir: Path, times: str | None = None, log=print) -> Path:
     from PIL import Image, ImageDraw
     pdir = Path(pdir); prepare(pdir, log)
     ts = [float(x) for x in times.split(",")] if times else default_times(pdir)
-    _run_blender(pdir, "--stills", ",".join(f"{t:.2f}" for t in ts), log=log)
+    _run_engine(pdir, "--stills", ",".join(f"{t:.2f}" for t in ts), log=log)
     ims = [pdir / "render" / f"still_{t:06.2f}.jpg" for t in ts]
     cols = min(6, len(ims)); rows = (len(ims) + cols - 1) // cols; tw, th = 300, 533
     sheet = Image.new("RGB", (cols * tw, rows * th), (0, 0, 0)); d = ImageDraw.Draw(sheet)
@@ -365,10 +388,10 @@ def render(pdir: Path, log=print, progress=None) -> Path:
         raise ValueError("plan.json còn lỗi:\n- " + "\n- ".join(c["errors"]))
     full = prepare(pdir, log); plan = json.loads(full.read_text(encoding="utf-8"))
     rd = Path(plan["out_dir"]); rd.mkdir(parents=True, exist_ok=True)
-    for f in rd.glob("f_*.jpg"):
-        f.unlink()
+    for f in [*rd.glob("f_*.jpg"), rd / "video.h264"]:
+        f.unlink(missing_ok=True)
     nf = int(round(plan["dur"] * plan["fps"]))
-    _run_blender(pdir, log=log, progress=(lambda u: progress(.95 * u)) if progress else None, nf=nf)
+    _run_engine(pdir, log=log, progress=(lambda u: progress(.95 * u)) if progress else None, nf=nf)
     words = json.loads((pdir / "transcript.json").read_text(encoding="utf-8"))["words"]
     ass = pdir / "b3d_captions.ass"; captions_ass(words, ass)
     out = pdir / "b3d_9x16.mp4"
@@ -376,7 +399,9 @@ def render(pdir: Path, log=print, progress=None) -> Path:
     esc = lambda p: str(p).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
     vf = f"scale={w}:{h}:flags=lanczos,subtitles=filename='{esc(ass)}':fontsdir='{esc(FONT_DIR)}'"   # khung dựng nhỏ → phóng về cỡ thật, phụ đề vẽ sau cho nét
     music = pdir / "assets_web" / "m_iso.mp3"
-    cmd = [ffmpeg(), "-y", "-loglevel", "error", "-framerate", str(plan["fps"]), "-start_number", "0", "-i", str(rd / "f_%04d.jpg"),
+    h264 = rd / "video.h264"                                  # bộ dựng nén sẵn H.264 (WebCodecs) — máy không hỗ trợ thì ra JPEG từng khung
+    src = ["-r", str(plan["fps"]), "-i", str(h264)] if h264.exists() else ["-framerate", str(plan["fps"]), "-start_number", "0", "-i", str(rd / "f_%04d.jpg")]
+    cmd = [ffmpeg(), "-y", "-loglevel", "error", *src,
            "-i", str(pdir / "voice.wav")]
     if music.exists():
         cmd += ["-i", str(music), "-filter_complex", f"[0:v]{vf}[v];[2:a]volume=0.16[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]",

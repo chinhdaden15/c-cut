@@ -1,0 +1,98 @@
+---
+name: motion-maps
+version: 1.0.0
+description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu) xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
+---
+
+# Motion Maps — bản đồ vệ tinh + motion graphic (dự án BĐS)
+
+**Trước tiên:** đọc `<ROOT>/tools/motion_maps/ready.json`. Chưa có → chạy `python .claude/skills/motion-maps/scripts/setup.py`
+(cài Remotion ghim phiên bản + Chrome dựng hình + tải bản đồ nền Việt Nam / TP.HCM / Hà Nội / Đà Nẵng; app thường đã chạy sẵn lúc cài).
+Lỗi mạng → báo người dùng, chạy lại sau (phần đã tải được giữ lại).
+
+Mẫu đã duyệt: Palm River – Palm City (12/2026), Vinhomes Green Paradise, đất nền Cần Giờ.
+Ví dụ đầy đủ, chạy được: `references/vi-du-palm-river/` (lời, dữ liệu, composition, phụ đề, SFX).
+
+## 1. Đầu vào — nhận MỌI kiểu, quy về cùng một bộ `loi.txt` + `voice.wav` + `transcript.json`
+| Người dùng gửi | Làm |
+|---|---|
+| **File voice** (mp3/wav/m4a…) — app chuyển qua Voice to Motion | Dùng nguyên giọng. Chép lời: `thagent.transcribe.transcribe(wav16, vocab=[tên riêng], language="vi")` → transcript.json (words: text/start/end). Lời = bản chép lời đã soát tên riêng. |
+| **Kịch bản** (txt/docx/pdf/md) | App (Text to Video) đã đọc sẵn `voice.wav`, `transcript.json`, `script.txt` → dùng thẳng. Chạy tay: `scripts/make_voice.py loi.txt <voice_id> 1.1 "Tên1,Tên2"`. |
+| **Link bài báo** | `.venv/bin/python -m thagent.article fetch <link>` (hoặc `prepare <dự-án> <link>` để lấy ảnh). Viết lời 70–95 giây từ bài, ghi nguồn. Trang chặn / trả phí → báo người dùng dán nội dung, không vượt tường phí. |
+| **Link trang dự án** | Đọc trang (article fetch / WebFetch) lấy tên, vị trí, quy mô, chủ đầu tư, tiến độ; ĐỐI CHIẾU ít nhất 1 nguồn báo chí (trang chủ đầu tư hay phóng đại). Viết lời như trên. |
+| **Text gõ tay / yêu cầu ngắn** ("làm video Palm River") | Tự nghiên cứu (báo chí chính thống: VnExpress, Tuổi Trẻ, Thanh Niên, VIR, Tiền Phong, cổng thông tin nhà nước) → viết lời → đọc giọng. |
+
+Viết lời: KHÔNG nói giá bán (trừ khi người dùng yêu cầu); nói hạ tầng, tiền (vốn, thương vụ), dự án xung quanh, tiến độ. Số liệu một nguồn → "khoảng", "dự kiến";
+tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết trong `[ ]` để đọc giọng Anh; viết "héc-ta", "ki-lô-mét".
+
+## 2. Chia cảnh: BẢN ĐỒ ~60–70% · MOTION GRAPHIC ~30–40%
+- **Bản đồ** chỉ khi câu nói về VỊ TRÍ / khoảng cách / hạ tầng trên mặt đất: ranh dự án, "nằm trong khúc sông", "sát cao tốc", nút giao, ga metro,
+  cầu, dự án lân cận. Trên bản đồ phải CÓ CHUYỆN XẢY RA: trim đường (cao tốc, lộ trình OSM), khoanh vùng (ranh + fill gradient dọc), zoom camera,
+  nhãn pill trên điểm. Bản đồ đứng yên với vài chữ = hỏng.
+- **Motion graphic toàn màn** (nền xanh tím than + lưới mảnh + quầng sáng nhấn, KHÔNG đen tuyền) cho thông tin không cần bản đồ: thương vụ / vốn
+  (vòng %, số đếm, hộp "chủ cũ → chủ mới"), thông số (cột tháp mọc lên × số tầng, lịch ngày khởi công, ô vuông so sánh diện tích),
+  đội tư vấn / đối tác (hàng thẻ trượt vào từng cái), câu chốt cuối.
+- **Flycam / video thật** mở đầu và đoạn "tiến độ" (ưu tiên video công trường thật → ảnh thật → không có thì không bịa).
+
+## 3. Thẻ thông tin — TO, TỪNG CÁI MỘT (lỗi bị chê: popup nhỏ, nhiều cái cùng lúc, sát nhau → rối mắt)
+- Trên bản đồ: MỘT khe thẻ duy nhất ngay dưới tiêu đề — `GlassPops` (src/kit/popup.tsx): thẻ KÍNH MỜ (nhìn xuyên bản đồ, viền sáng mảnh,
+  huy hiệu icon tròn màu dự án xoay vào, kicker có gạch chân chạy, vệt sáng lướt khi hiện), chữ 50 px; thẻ mới THAY thẻ cũ đúng lúc chữ
+  được đọc. Không xếp hàng chip. (Thẻ phẳng viền phát sáng kiểu cũ bị chê "không đẹp".)
+- **Callout ảnh** `PinPhoto` (popup.tsx): ghim giọt nước thả xuống + bóng + sóng toả dẹt trên mặt đất → dây dẫn mọc lên → ẢNH THẬT viền trắng
+  kiểu sticker (nghiêng nhẹ) bật ra → tag kicker màu dự án góc trên + tên trong viên thuốc đè mép dưới ảnh. Đủ chỗ thì thẻ nằm thẳng trên ghim,
+  không thì tự đặt sang bên; `minTop` mặc định chừa khe thẻ thông tin. Mỗi điểm hạ tầng / dự án lân cận / phân khu đã có (vd Palm Residence,
+  Palm Heights) đều có callout; hai callout gần nhau thì cho hiện LẦN LƯỢT, không chồng. Ảnh: Wikimedia Commons
+  (ghi tác giả / giấy phép) → ảnh báo chí (og:image, ghi tên báo ở chân video). Không dùng ảnh phối cảnh 3D cho công trình đã / đang xây.
+- Nhãn pill ngắn chỉ cho điểm phụ; không lặp lại con số đã có trên thẻ.
+- MG: mỗi pha một ý lớn ở giữa, cách nhau ≥ 80 px; pha sau thay pha trước.
+- Chữ KHÔNG tràn khung (dùng `fitSize`); mọi chữ / thẻ / phụ đề trong vùng an toàn x 60–960, y 210–1480; phụ đề ở dải 1305–1475.
+
+## 3b. Màu & nền bản đồ
+- **Màu dự án = màu nhận diện của chủ đầu tư** (logo, website: Palm City = xanh lá `#4ade80`, hằng `BRAND`) CHỈ cho pop-up, callout,
+  đường khoanh vị trí dự án. KHÔNG vàng / cam cho thẻ. Chữ tiêu đề / số nhấn gradient vàng thì được, nhưng đồng bộ.
+- **Tuyến đường** (cao tốc, metro, đường nối tới dự án lân cận) = DẢI ĐƯỜNG MÀU VÀNG `ROAD #fbbf24` bằng `road()` trong DuAn.tsx: vẽ theo
+  hình học OSM thật (không nét thẳng), có viền màu + quầng, lòng đường tối, vạch giữa đứt, chấm sáng chạy dọc tuyến; bề rộng theo mét thật.
+- Đoạn bản đồ có thẻ → `mapFx` chỉ giảm màu + tối nhẹ (saturate 0.85→0.45, brightness 1.02→0.86). KHÔNG làm mờ (blur) bản đồ — bị chê
+  "mờ, chất lượng thấp". Lớp khoanh vùng, đường giữ màu sáng.
+
+## 3c. Footage
+- Ưu tiên VIDEO DỌC thật (Shorts 1080×1920 của chủ đầu tư / kênh tiến độ). Không có → bản NGANG 4K (`yt-dlp -f 313` hoặc cao nhất,
+  `--download-sections "*a-b"` chỉ tải đoạn cần) rồi cắt `crop=1215:2160:(iw-1215)*x:0,scale=1080:1920:flags=lanczos` — KHÔNG phóng bản 1080p
+  ngang lên khung dọc (mờ, nhiễu). Video phối cảnh 3D có chữ / logo in sẵn không phải cảnh thật → không dùng làm "flycam".
+
+## 4. Bản đồ phải ĐÚNG (dự án thật)
+- Ảnh vệ tinh Esri: `rmap/tools/plate.py <vùng>_<lớp> <lat> <lon> <nửa_rộng_km> <nửa_cao_km> <zoom>`. Tên kết thúc bằng lớp:
+  base | wide | city | mid | near | lot | fine (thứ tự vẽ dưới → trên; lớp trên mờ viền hoà vào lớp dưới).
+  **Độ nét: mét/px của ảnh phải ≤ mét/px trên màn** ở mọi cỡ camera, nếu không ảnh bị phóng → mờ. Mét/px trên màn ≈ `d × 0.00028`
+  (d = khoảng cách camera); mét/px ảnh ≈ 156543·cos(lat)/2^zoom (z13 19 m · z15 4.7 m · z16 2.4 m · z17 1.2 m · z18 0.6 m · z19 0.3 m).
+  Vd Palm River: city z15 (toàn khu Đông, d≈33 000), near z17 ±3 km (d 4 000–13 000), lot z18, fine z19 ±0,55 km (d≈1 400) — làm nét
+  `UnsharpMask(1.4, 70, 2)` sau khi tải (`references/vi-du-palm-river/hd_plates.py`). Bản đồ nền đã cài sẵn: vn_base (z8), hcm_wide,
+  hanoi_wide, danang_wide (z13) — dùng cho cảnh toàn quốc / toàn thành phố, không cần tải.
+- Toạ độ: OSM (geocode / Overpass `scripts/osm.py`), KHÔNG tự nhớ toạ độ. Nút giao, cầu, cao tốc lấy hình học OSM.
+- **Ranh dự án dò tay trên tấm lot**: vẽ lên ảnh phóng to 2–4× có lưới (cách làm trong `vi-du-palm-river/prep_pr2.py`), dò SÁT MÉP ĐẤT:
+  mép nước sông, mép đường — không bo tròn cả khối, KHÔNG lấn lên đường chung. Phân khu con (vd Palm River) dò phía TRONG mép đường nội khu
+  và kiểm diện tích (shoelace) khớp số công bố ±10%. Đối chiếu flycam để chọn đúng lô (ghim bản đồ của chủ đầu tư có thể sai).
+- Có mặt bằng quy hoạch 2D công bố → dán lên đất bằng homography (khớp đường bờ OSM, như dự án Cần Giờ); chỉ có phối cảnh 3D → không dán.
+- Nét ranh: viền 7 px + quầng 26 px; phân khu con 5 px + quầng 14 px (nét mảnh bị chê "nhỏ").
+
+## 5. Quy trình dựng
+1. `python .claude/skills/motion-maps/scripts/new_project.py <pdir>` → `<pdir>/rmap` (src, tools, public riêng; node_modules, bản đồ nền,
+   kho ô ảnh dùng chung — KHÔNG npm ci lại). Khuôn `rmap/src/DuAn.tsx` + `duan.json` / `duan_t.json` = bản Palm River đã duyệt (thay dữ liệu).
+2. Lời + giọng (§1) → `scripts/make_captions.py transcript.json cues.json rmap/src/duan_t.json` (mốc từ khoá cho từng thẻ / pha MG).
+3. Dữ liệu: plate.py ×3, osm.py, script prep riêng (khuôn: `vi-du-palm-river/prep_pr2.py`) → `rmap/src/duan.json`
+   (outline, pr_area, places, routes, hw, plates). Footage: yt-dlp `--js-runtimes node`, cắt 1080×1920 → chuỗi JPEG `public/<dự án>/v_*/0001.jpg`
+   (KHÔNG dùng OffthreadVideo: compositor lỗi trên macOS < 15). Ghi nguồn flycam ở chân video.
+4. Sửa `rmap/src/DuAn.tsx` (khuôn = bản Palm River đã duyệt): CAM (camera từng đoạn), `SEG` (đoạn MG), `GlassPops` từng đoạn bản đồ, `photo()` (PinPhoto) cho từng điểm,
+   cảnh MG (DealScene / SpecScene / TeamScene — viết lại cho nội dung mới), Punch mở / kết, chân trang nguồn.
+5. **Ảnh tĩnh mọi cảnh trước khi render** (`scripts/render.py <pdir>/rmap DuAn --still <frame> x.jpg`), Read từng ảnh (xem cả bản 100%
+   một vùng để soát độ nét bản đồ), sửa hết rồi mới render 1 lần. Kiểm kiểu: `node rmap/node_modules/typescript/bin/tsc --noEmit -p rmap`.
+6. SFX MỀM (`rmap/public/sfx_soft`, tự tổng hợp bằng `scripts/sfx_soft.py`): `scripts/mix_sfx.py voice.wav sfx.json voice_sfx.wav`.
+   whoosh_0/1 khi đổi cảnh, air_0/1/2 (gió lướt) khi thẻ hiện — XOAY VÒNG biến thể, bỏ tiếng thẻ nếu trùng chuyển cảnh ±0.6 s;
+   tap_0..3 (gõ gỗ trầm, ngũ cung) cho khối MG; glass_0/1 khi số / vòng % chạy xong; end_0 cảnh kết. Âm lượng 0.16–0.3.
+   KHÔNG dùng tiếng "pop" chói (bị chê), KHÔNG để một tiếng lặp liên tục, KHÔNG nhạc nền.
+7. `python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn voice_sfx.wav <pdir>/out.mp4` (chạy nền, ~10 phút / 80 giây).
+8. result.json: outputs, checked (đã xem ảnh tĩnh nào, đã đo diện tích ranh), blocked (nguồn thiếu, số liệu chưa kiểm chứng).
+
+## 6. Không làm
+- Không radar, không hiệu ứng thừa không hợp lời. Không toà nhà / 3D giả. Không nhạc. Không giá bán (trừ khi được yêu cầu).
+- Không dùng giọng nhân bản người thật khi chưa được phép (giọng nội bộ chỉ cho demo).

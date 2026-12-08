@@ -6,6 +6,8 @@ description: Dựng video từ kịch bản hoặc yêu cầu ngắn của ngư�
 
 # Text to Video
 
+> **Người dùng chọn style Motion Maps, hoặc chủ đề là MỘT dự án / khu đô thị / vùng đất BĐS cụ thể** → ĐỌC `.claude/skills/motion-maps/SKILL.md` và dựng theo skill đó.
+
 Bộ dựng dùng chung với Voice to Motion: ĐỌC `.claude/skills/voice-to-motion/SKILL.md` + các reference nó chỉ định (kit, khối, bản đồ,
 ảnh/b-roll, âm thanh, QA). File này chỉ ghi những điểm KHÁC / THÊM.
 

@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "2.5.46"
+APP_VERSION = "2.5.47"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -40,7 +40,7 @@ STAGES = [("ingest", "Nhập", 8), ("transcribe", "Chép lời", 22), ("matting"
 STAGES_REVIEW = [("analyze", "Phân tích", 22), ("select", "Chọn cảnh", 28), ("build", "Dựng", 22), ("finish", "Hoàn thiện", 20),
                  ("check", "Kiểm tra", 4), ("export", "Xuất", 4)]
 STAGES_GT = [("script", "Kịch bản", 8), ("voice", "Giọng + nhạc", 25), ("plan", "Chọn hình", 25), ("render", "Xuất dọc", 42)]
-STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 12), ("plan", "Dựng cảnh 3D", 30), ("render", "Xuất dọc (Blender)", 50)]
+STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 12), ("plan", "Dựng cảnh 3D", 30), ("render", "Xuất dọc (3D)", 50)]
 STAGES_T2V = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Kế hoạch", 32), ("render", "Xuất dọc + ngang", 45)]
 STAGES_V2M = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 20), ("clean", "Làm sạch voice", 5),
               ("plan", "Kế hoạch", 25), ("render", "Xuất dọc + ngang", 47)]
@@ -1440,12 +1440,15 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     Voice to Motion (video minh hoạ thật + motion graphic) → xuất dọc + ngang."""
     from . import agent as A, t2v as TV
     gt = item.get("variant") == "gia-tri"
-    mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hoạt hình 3D dựng bằng Blender (thagent.b3d), bản quyền riêng
+    mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hoạt hình 3D dựng bằng Three.js (thagent.b3d + assets/b3d), bản quyền riêng
     L.can_start("minh-hoa" if mh else T2V, pid)
-    if mh:                                           # báo sớm khi máy chưa có Blender — trước khi tốn giọng đọc / lượt Claude
+    if mh:                                           # bộ dựng 3D = Node + Chrome của HyperFrames: chưa cài xong thì cài ngay — trước khi tốn giọng đọc / lượt Claude
         from .b3d import build as B3
-        if not B3.has_blender():
-            raise RuntimeError(B3.BLENDER_HINT)
+        if not B3.has_engine():
+            from .hyper import autoinstall
+            autoinstall.run(log=lambda m: log(str(m)))
+            if not B3.has_engine():
+                raise RuntimeError(B3.ENGINE_HINT)
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
     sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
@@ -1559,7 +1562,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
         except Exception as e:
             log(f"Không tải được nhạc ({type(e).__name__}) — dựng không nhạc")
     if mh and not sess.plan_ready():
-        sess.send(f"Dựng PHIM HOẠT HÌNH 3D (style Cartoon, Blender) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill minh-hoa. "
+        sess.send(f"Dựng PHIM HOẠT HÌNH 3D (style Cartoon, 3D Three.js) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill minh-hoa. "
                   f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json, transcript.json có mốc từng chữ). "
                   + (f"VIDEO DÀI ({meta['duration_s']:.0f}s): dùng lại ≤ 4 bối cảnh, mỗi shot 2–5 giây. " if meta["duration_s"] > 90 else "")
                   + "Bối cảnh, nhân vật, trang phục, đồ vật, giờ trong ngày rút ĐÚNG từ kịch bản này (không bê hầm mỏ / thợ mỏ của phim mẫu). "
@@ -1588,7 +1591,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
 
 
 def _b3d_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
-    """style Cartoon: plan.json → Blender dựng từng khung → mp4 dọc (giọng + phụ đề + nhạc nếu có)."""
+    """style Cartoon: plan.json → Three.js dựng từng khung (Chrome headless, nén H.264 phần cứng) → mp4 dọc (giọng + phụ đề + nhạc nếu có)."""
     from .b3d import build as B3
     from .license import require
     pdir = P.PROJECTS / pid
@@ -1604,8 +1607,8 @@ def _b3d_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
             if n - last[0] >= 24 or u >= 1:
                 last[0] = n; log(f"render frame {n}/{nf}")
         video = B3.render(pdir, log=lambda m: log(str(m)), progress=prog)
-    except (ValueError, RuntimeError) as e:       # kế hoạch lỗi / Blender lỗi → giao Claude sửa (tối đa 3 lần)
-        if "Blender 4.5" in str(e):
+    except (ValueError, RuntimeError) as e:       # kế hoạch lỗi / bộ dựng lỗi → giao Claude sửa (tối đa 3 lần)
+        if B3.ENGINE_HINT in str(e):
             raise
         pr = pdir / "plan_ready.json"
         if pr.exists():
@@ -1640,7 +1643,7 @@ class T2VIn(BaseModel):
     speed: float = 1.1
     formats: list[str] = ["9x16", "16x9"]
     look: str | None = None          # (cũ) Cartoon giờ chỉ có MỘT phong cách Hoạt hình 3D — trường này được bỏ qua
-    style: str | None = None         # "cartoon" / "minh-hoa" = style Cartoon (hoạt hình 3D Blender) · "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
+    style: str | None = None         # "cartoon" / "minh-hoa" = style Cartoon (hoạt hình 3D) · "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
     music_ref: str | None = None     # gia-tri: nhạc mẫu (đường dẫn) — C-Cut chỉ lấy giọng / nhịp / cảm xúc rồi tự sáng tác bản mới
     tone: str | None = None          # gia-tri: tông kênh khi không có nhạc mẫu: thien-nhien | pho-dem | doi-thuong-am
     music_seed: int | None = None    # gia-tri: cùng seed = cùng chủ đề nhạc (kênh nghe quen tai)
@@ -1679,12 +1682,12 @@ def _article_item(text: str, forced: bool) -> dict | None:
 
 @router.get("/t2v/looks")
 def t2v_looks():
-    """style Cartoon chỉ còn MỘT phong cách: Hoạt hình 3D (Blender). Giữ đường dẫn cho app / tích hợp cũ."""
-    from .b3d.build import has_blender
+    """style Cartoon chỉ còn MỘT phong cách: Hoạt hình 3D (Three.js). Giữ đường dẫn cho app / tích hợp cũ."""
+    from .b3d.build import has_engine
     return {"main": [{"id": "3d", "name": "Hoạt hình 3D", "name_en": "3D Cartoon",
                       "desc": "Nhân vật 2D nét đen đầu tròn sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên…), camera đẩy / lia / quay có chiều sâu, cắt theo câu, phụ đề chữ to.",
                       "desc_en": "Flat 2D characters living in real 3D sets, moving camera with depth of field, cut on every sentence, big bold captions."}],
-            "groups": [], "blender": has_blender()}
+            "groups": [], "engine": has_engine()}
 
 
 @router.post("/t2v/add")

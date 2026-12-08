@@ -1,5 +1,5 @@
 """Nhân vật 2D (thiết kế riêng C-Cut) cho style Hoạt hình 3D: vẽ từng LỚP thành PNG trong suốt bằng PIL,
-Blender dán lên tấm phẳng đứng trong cảnh 3D (có bóng đổ), cử động bằng xoay / ẩn hiện lớp.
+bộ dựng 3D (assets/b3d/scene.js) dán lên tấm phẳng đứng trong cảnh 3D (có bóng đổ), cử động bằng xoay / ẩn hiện lớp.
 
 Đầu tròn trắng viền đen; mọi lớp mặt (mắt, mày, miệng) cùng khung với đầu → xếp chồng là khớp.
 Toạ độ vẽ: khung vuông S×S, tâm (0.5, 0.5), đơn vị = tỉ lệ cạnh.

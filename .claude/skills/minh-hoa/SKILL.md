@@ -1,11 +1,11 @@
 ---
 name: minh-hoa
-description: Style Cartoon (skill minh-hoa) — PHIM HOẠT HÌNH 3D dựng bằng Blender theo giọng đọc. Một phong cách duy nhất - nhân vật 2D nét đen đầu tròn (thiết kế C-Cut) sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên, phông trơn, hầm mỏ…) với vân / đồ đạc CC0 Poly Haven; camera đẩy / lia / quay quanh có mờ hậu cảnh, cắt theo từng câu, biểu tượng cảm xúc nảy trên đầu, bảng chữ / con số hiện đúng chữ đang đọc, phụ đề 1–3 chữ to viền đen; xuất dọc 9:16. Bối cảnh, nhân vật, đồ vật rút đúng từ kịch bản. Dùng khi người dùng chọn style Cartoon hoặc việc Text to Video có style "minh-hoa" / "cartoon".
+description: Style Cartoon (skill minh-hoa) — PHIM HOẠT HÌNH 3D (Three.js, dựng trong Chrome của app) theo giọng đọc. Một phong cách duy nhất - nhân vật 2D nét đen đầu tròn (thiết kế C-Cut) sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên, phông trơn, hầm mỏ…) với vân / đồ đạc CC0 Poly Haven; camera đẩy / lia / quay quanh có mờ hậu cảnh, cắt theo từng câu, biểu tượng cảm xúc nảy trên đầu, bảng chữ / con số hiện đúng chữ đang đọc, phụ đề 1–3 chữ to viền đen; xuất dọc 9:16. Bối cảnh, nhân vật, đồ vật rút đúng từ kịch bản. Dùng khi người dùng chọn style Cartoon hoặc việc Text to Video có style "minh-hoa" / "cartoon".
 ---
-# Style Cartoon — Hoạt hình 3D (Blender)
+# Style Cartoon — Hoạt hình 3D (Three.js)
 
 Gửi qua `POST /api/ccut/t2v/add` với `"style": "cartoon"` (hoặc `"minh-hoa"`), tuỳ chọn `music_id` = "mixkit:<mã>". Trường `look` cũ được bỏ qua.
-Máy cần **Blender 4.5 LTS** (app báo sớm nếu chưa có). Agent CHỈ viết `<dự-án>/plan.json`; app tự tải tài nguyên, vẽ nhân vật, dựng, ghép giọng + phụ đề.
+Không cần cài gì thêm: bộ dựng chạy bằng Node + Chrome của HyperFrames đi kèm app. Agent CHỈ viết `<dự-án>/plan.json`; app tự tải tài nguyên, vẽ nhân vật, dựng, ghép giọng + phụ đề.
 
 > **NỘI DUNG LÀ KỊCH BẢN.** Ai, ở đâu, làm gì, lúc nào — rút từ lời đọc. Phong cách chỉ là cách kể bằng hình (nhân vật 2D trong cảnh 3D, máy động, cắt theo câu). Không bê thợ mỏ / chim / hầm của phim mẫu vào chuyện không nói tới.
 
@@ -75,6 +75,6 @@ Khoá chung: `"show": [t0, t1]` (bật ra / thu lại — t1 bỏ trống = gi�
 2. Viết `plan.json`.
 3. `.venv/bin/python -m thagent.b3d.build check <dự-án>` → hết `errors`; xem `warnings` (shot dài, ít cỡ cảnh, cắt giữa chữ).
 4. `.venv/bin/python -m thagent.b3d.build stills <dự-án>` → Read `<dự-án>/b3d_stills.jpg` MỘT lần (ảnh giữa mỗi shot, đánh số). Soát: nhân vật chính lọt khung và đủ lớn · bảng chữ đọc được, không tràn mép / che mặt · đúng ý câu · không lộ khoảng trống ngoài bối cảnh · đủ sáng. Sửa → stills lại (tối đa 2 vòng; xem riêng vài mốc: thêm `t1,t2,…` sau tên dự án).
-5. Ghi `plan_ready.json` = `{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}`. App tự `render` (~0,4 giây / khung ở máy Intel i9).
+5. Ghi `plan_ready.json` = `{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}`. App tự `render` (~0,05 giây / khung — video 20 giây dựng ~35 giây ở máy Intel i9).
 
-Lệnh tay khi cần: `.venv/bin/python -m thagent.b3d.build render <dự-án>` → `<dự-án>/b3d_9x16.mp4`. Mã nguồn: `thagent/b3d/` (kinds.py bảng loại cảnh / trời / cỡ cảnh · chars.py vẽ nhân vật · scene.py dựng trong Blender · build.py soát / chuẩn bị / ghép · assets.py tải Poly Haven).
+Lệnh tay khi cần: `.venv/bin/python -m thagent.b3d.build render <dự-án>` → `<dự-án>/b3d_9x16.mp4`. Mã nguồn: `thagent/b3d/` (kinds.py bảng loại cảnh / trời / cỡ cảnh · chars.py vẽ nhân vật · build.py soát / chuẩn bị / ghép · assets.py tải Poly Haven) + `assets/b3d/` (scene.js dựng cảnh Three.js · render.mjs chạy Chrome, nén H.264 · vendor/three = Three.js 0.187).

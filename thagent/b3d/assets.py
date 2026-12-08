@@ -1,4 +1,4 @@
-"""Kho tài nguyên 3D CC0 (Poly Haven: vân chất liệu, mô hình, bầu trời HDRI) cho style Hoạt hình 3D (Blender).
+"""Kho tài nguyên 3D CC0 (Poly Haven: vân chất liệu, mô hình, bầu trời HDRI) cho style Hoạt hình 3D (Three.js).
 
 Tải theo yêu cầu, lưu một lần ở ~/Library/Application Support/C-Cut/b3d_assets/<loại>/<mã>/ — dùng lại cho mọi video.
 Tất cả tài nguyên Poly Haven là CC0 (không cần ghi nguồn, dùng thương mại được).

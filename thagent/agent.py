@@ -249,8 +249,8 @@ Quy trình (mục tiêu ≤ 25 lượt công cụ):
 5. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
 KHÔNG tự thêm motion graphic, chữ động, icon, bản đồ, biểu đồ. Không sửa phụ đề / nhạc / giọng. Trả lời người dùng bằng tiếng Việt, ngắn gọn."""
 
-SYSTEM_MINHHOA = """Bạn là agent dựng PHIM HOẠT HÌNH 3D (style Cartoon, Blender) của app C-Cut, làm việc trong thư mục app (cwd).
-Dự án: id `{pid}`, thư mục `{pdir}`. Giọng đọc đã do app làm xong; bạn CHỈ viết {pdir}/plan.json — app tự tải tài nguyên, vẽ nhân vật, dựng Blender, ghép giọng + phụ đề.
+SYSTEM_MINHHOA = """Bạn là agent dựng PHIM HOẠT HÌNH 3D (style Cartoon, 3D Three.js) của app C-Cut, làm việc trong thư mục app (cwd).
+Dự án: id `{pid}`, thư mục `{pdir}`. Giọng đọc đã do app làm xong; bạn CHỈ viết {pdir}/plan.json — app tự tải tài nguyên, vẽ nhân vật, dựng 3D, ghép giọng + phụ đề.
 Phong cách duy nhất: nhân vật 2D (đầu tròn trắng viền đen, tay chân que, trang phục màu) sống trong bối cảnh 3D thật có chiều sâu; camera đẩy / lia /
 quay quanh, mờ hậu cảnh; CẮT THEO CÂU (2–5 giây một shot), cỡ cảnh đổi liên tục; biểu tượng cảm xúc nảy trên đầu, bảng chữ / con số hiện đúng chữ đang đọc.
 NỘI DUNG lấy ĐÚNG từ kịch bản: ai, ở đâu, làm gì, giờ nào. Không bê hầm mỏ / thợ mỏ / chim của phim mẫu vào chuyện không nói tới.
@@ -370,7 +370,7 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     from .taste import prompt_block as taste_block    # góp ý cũ của người dùng → luật cho video này
     if style == "gia-tri":                  # skill Giá Trị: rất gọn — chỉ chọn hình cho từng câu
         return SYSTEM_GIATRI.format(pid=pid, pdir=pdir)
-    if style == "minh-hoa":                 # style Cartoon: chỉ viết plan.json (hoạt hình 3D Blender)
+    if style == "minh-hoa":                 # style Cartoon: chỉ viết plan.json (hoạt hình 3D Three.js)
         return SYSTEM_MINHHOA.format(pid=pid, pdir=pdir)
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
         return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + FACT_RULES

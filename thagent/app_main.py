@@ -156,6 +156,39 @@ def _hide_consoles():
 _LOCK_FH = None
 
 
+def _motion_maps_setup(home: Path):
+    """skill Motion Maps: chưa sẵn sàng → cài nền (kit Remotion + Chrome dựng + bản đồ nền vệ tinh, lần đầu ~700 MB).
+    Chạy sau HyperFrames autoinstall (dùng chung Node portable); chạy lại nhiều lần không sao — phần đã có thì bỏ qua."""
+    if os.environ.get("CCUT_NO_AUTO_HF"):
+        return
+    try:
+        from thagent.paths import ROOT, FROZEN
+        from thagent.hyper import autoinstall as ai
+        script = ROOT / ".claude" / "skills" / "motion-maps" / "scripts" / "setup.py"
+        if not script.exists():
+            return
+        time.sleep(3)
+        with ai._LOCK:                          # chờ HyperFrames cài xong Node
+            pass
+        exe = Path(sys.executable).with_name("ccut-py.exe" if IS_WIN else "ccut-py") if FROZEN else Path(sys.executable)
+        env = {**os.environ, "CCUT_HOME": str(ROOT)}
+        kw = {"creationflags": 0x08000000} if IS_WIN else {}
+        import subprocess
+        r = subprocess.run([str(exe), str(script), "--check"], env=env, cwd=ROOT, capture_output=True, text=True, timeout=120, **kw)
+        try:
+            if json.loads(r.stdout[r.stdout.index("{"):]).get("ready"):
+                return
+        except Exception:
+            pass
+        _applog(home, "Motion Maps: cài nền bộ dựng + bản đồ nền")
+        (home / "logs").mkdir(exist_ok=True)
+        with open(home / "logs" / "motion_maps_setup.log", "a", encoding="utf-8") as lf:
+            r = subprocess.run([str(exe), str(script)], env=env, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT, **kw)
+        _applog(home, f"Motion Maps: cài xong (mã {r.returncode})")
+    except Exception as e:
+        _applog(home, f"Motion Maps: lỗi cài nền {e!r}")
+
+
 def _applog(home: Path, msg: str):
     """nhật ký mở/tắt app (Application Support/C-Cut/app.log) — để biết vì sao app tắt giữa phiên."""
     try:
@@ -272,6 +305,7 @@ def run_app():
         start_background()
     except Exception:
         pass
+    threading.Thread(target=_motion_maps_setup, args=(home,), daemon=True, name="motion-maps-setup").start()
     from thagent import agent
     # không đo giới hạn Claude nền: chỉ đo sau khi xong 1 video hoặc khi bấm làm mới (tiết kiệm token)
     try:

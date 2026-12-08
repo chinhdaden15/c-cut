@@ -6,6 +6,8 @@ description: Dựng hoặc chỉnh sửa video motion graphic minh họa từ vo
 
 # Voice to Motion
 
+> **Người dùng chọn style Motion Maps, hoặc chủ đề là MỘT dự án / khu đô thị / vùng đất BĐS cụ thể** → ĐỌC `.claude/skills/motion-maps/SKILL.md` và dựng theo skill đó.
+
 ## Mục tiêu và phạm vi
 
 Biến voice có sẵn thành video motion graphic diễn giải đúng nội dung. Dùng cách tổ chức thông tin của Người Quan Sát làm nền, phối typography và biến đổi shape theo các mẫu Rehman/Danush đã phân tích. Giữ nguyên nội dung và thứ tự lời nói; mặc định làm sạch voice như Talking Head (cắt vấp, lắp bắp, từ đệm, khoảng lặng thừa), tăng tốc khi được yêu cầu. Tự chạy đến final; không dừng duyệt transcript, storyboard hoặc đoạn thử.

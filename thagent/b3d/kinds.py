@@ -1,4 +1,4 @@
-"""Bảng dùng chung (Python thuần — cả build.py lẫn scene.py trong Blender đều nạp): loại bối cảnh, bầu trời, cỡ cảnh, chuyển động máy.
+"""Bảng dùng chung (build.py soát plan + chép vào plan.full.json cho bộ dựng assets/b3d/scene.js): loại bối cảnh, bầu trời, cỡ cảnh, chuyển động máy.
 Mọi mã vân / mô hình / bầu trời là tài nguyên CC0 Poly Haven (thagent.b3d.assets tự tải lần đầu)."""
 
 # loại bối cảnh → vân / mô hình mặc định (plan có thể ghi đè từng khoá)

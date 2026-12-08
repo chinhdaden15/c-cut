@@ -210,7 +210,7 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
         <div class="row" id="tvKindRow" style="gap:6px;margin-top:6px"><select id="tvKind" style="flex:1"><option value="">Kiểu video: Thường (motion graphic)</option><option value="gia-tri">Kiểu video: Giá Trị (câu ngẫm, hình thiên nhiên, nhạc piano)</option></select></div>
         <div id="tvMhBox" hidden>
           <div class="small dim" style="margin-top:8px"><b>Hoạt hình 3D</b> — <span id="tvLookDesc">nhân vật 2D nét đen sống trong bối cảnh 3D thật, camera chuyển động có chiều sâu, cắt theo từng câu, phụ đề chữ to. Bối cảnh, nhân vật dựng theo đúng kịch bản.</span></div>
-          <div class="small" id="tvBlenderWarn" hidden style="margin-top:6px;color:#e07a30">Máy chưa có Blender 4.5 LTS (miễn phí) — cần cài trước khi dựng: <a href="https://www.blender.org/download/lts/4-5/" target="_blank" style="color:inherit;text-decoration:underline">blender.org/download/lts/4-5</a>, kéo Blender.app vào Applications.</div>
+          <div class="small" id="tvBlenderWarn" hidden style="margin-top:6px;color:#e07a30">Bộ dựng 3D (Node + Chrome đi kèm app) đang cài — app tự cài xong khi bắt đầu dựng, hoặc mở Cài đặt → HyperFrames.</div>
         </div>
         <div id="tvGtBox" hidden>
           <div class="row" style="gap:6px;margin-top:6px"><select id="tvTone" style="flex:1"><option value="">Tông nhạc: tự chọn</option><option value="thien-nhien">Tông nhạc: thiên nhiên (bình yên)</option><option value="pho-dem">Tông nhạc: phố đêm (buồn nhẹ)</option><option value="doi-thuong-am">Tông nhạc: đời thường ấm</option></select></div>
@@ -536,12 +536,12 @@ $('#tvFile').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'script
 $('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v){openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};
 $('#tvClone').onclick=()=>openVoice();
 let tvMusicPoll=null;
-let TV_LOOKS=null;                      // style Cartoon: một phong cách Hoạt hình 3D (Blender) — /api/ccut/t2v/looks báo máy đã có Blender chưa
+let TV_LOOKS=null;                      // style Cartoon: một phong cách Hoạt hình 3D (Three.js) — /api/ccut/t2v/looks báo bộ dựng (Node + Chrome) đã sẵn chưa
 const tvEN=()=>window.CCUT_LANG==='en';
 async function tvLooksRender(){
   try{TV_LOOKS=await (await fetch('/api/ccut/t2v/looks')).json()}catch(e){return}
   const L=TV_LOOKS.main[0];if(L)$('#tvLookDesc').textContent=tvEN()?L.desc_en:L.desc;
-  $('#tvBlenderWarn').hidden=TV_LOOKS.blender!==false}
+  $('#tvBlenderWarn').hidden=TV_LOOKS.engine!==false}
 function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='minh-hoa';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mh;$('#tvMhBox').hidden=!mh;if(mh)tvLooksRender();
   document.querySelector('.tvm[data-m="article"]').hidden=gt||mh;if((gt||mh)&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click();
   if(gt)tvMusicLoad()}

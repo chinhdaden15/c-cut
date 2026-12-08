@@ -1,0 +1,9 @@
+{
+ "note": "Bản đồ nền tải sẵn lúc cài (scripts/setup.py). Tên <vùng>_<lớp>: lớp base | wide | city | mid | near | lot | fine (thứ tự vẽ trong kit/src/kit/MapStage.tsx).",
+ "plates": [
+  {"name": "vn_base",     "lat": 15.9,   "lon": 106.0,   "hw_km": 480, "hh_km": 900, "zoom": 8,  "note": "toàn Việt Nam"},
+  {"name": "hcm_wide",    "lat": 10.785, "lon": 106.70,  "hw_km": 30,  "hh_km": 34,  "zoom": 13, "note": "TP.HCM"},
+  {"name": "hanoi_wide",  "lat": 21.02,  "lon": 105.83,  "hw_km": 30,  "hh_km": 34,  "zoom": 13, "note": "Hà Nội"},
+  {"name": "danang_wide", "lat": 16.05,  "lon": 108.20,  "hw_km": 20,  "hh_km": 24,  "zoom": 13, "note": "Đà Nẵng"}
+ ]
+}
