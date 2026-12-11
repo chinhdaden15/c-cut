@@ -9,6 +9,19 @@ Nền ("bg") — chỉ 6 kiểu đã duyệt (đơn giản, chữ dễ đọc; c
   dots      lưới chấm mờ dần ra mép                               spot      một màu chủ đạo + đèn rọi mềm sau nội dung
   none      không nền — CHỒNG lên người nói (chỉ cho iconrow, chips, custom kiểu chồng)
 
+PHONG CÁCH TỐI GIẢN (mặc định từ 2026-12, thagent/minimal.py): cảnh phủ khung (bg ≠ none) của chart / money / compare / checklist /
+kinetic / headline / drum / flipstack / doc / pipeline / spring tự dựng bằng bộ tối giản (nền than + đèn rọi / giấy trắng ngà, MỘT màu đỏ,
+chữ khít hai tầng, vào / ra tăng tốc có nhoè). "style": "classic" để giữ mẫu cũ. Ưu tiên dùng thẳng các kind tối giản:
+  m_title    lead, word, sub, style underline|red|box|serif|glow, image (PNG vật tách nền: tools cutout), circle, slash, at [lead, word, sub, ảnh]
+  m_words    lines [{text, at, hl}] (≤4) — câu nhỏ hiện từng từ; style serif; size big
+  m_object   image, lead, word, labels [{text, at}] (≤4, chú thích nét mảnh chỉ vào vật), circle, at [vật]
+  m_nodes    mode fan|venn|people, n, items, hl, top, bottom, at — sơ đồ chấm / nét mảnh
+  m_compare  a {label, value|image, sub}, b {…}, title, verdict, at [a, b, kết]
+  m_number   value_to, decimals, prefix, unit, title, sub, hit_at
+  m_steps    title, items (≤5), at
+  m_chart    value_from, value_to, suffix, title, label, sub, hit_at
+  Chung: theme dark|paper, accent, label (chữ nhỏ dưới mã vạch), over true (trong suốt + dải tối trên, chồng lên người nói / b-roll).
+
 Kind (tham số):
   chart      value_from, value_to, suffix "%", hit_at (như money; "money": true → tiếng tiền), label, title, sub, icon        — đồ thị tự vẽ, số chạy
   money      value_from, value_to, decimals, unit "tỷ" | prefix "$", locale "en" (2,000), hit_at (GIÂY từ đầu cảnh lúc NÓI số cuối — số chạy chạm đúng lúc đó + khung phóng lên + loé sáng + tiếng tiền), title, sub, badge, icon — số tiền chạy + thẻ phụ
@@ -41,6 +54,10 @@ Kind (tham số):
              camera đẩy vào đúng mục đó (zoom tự tính) rồi khoanh + làm tối phần còn lại
   paper      image (p_x.png), name, role, side left|center|right, at [sticker, nhãn] — nhân vật dạng sticker giấy + băng nhãn tên
   clip       src (ĐƯỜNG DẪN TUYỆT ĐỐI tới mp4 dựng sẵn, vd clip bản đồ `python -m thagent.v2m mapclip …`), in — video phủ khung
+             (dự án BĐS / hướng / vị trí trên ảnh vệ tinh: `python -m thagent.motion_maps clip <pdir> spec.json out.mp4`)
+  pip_cards  (đi cùng plan.layouts pip) pip square|circle, side {kick, name, role}, heading, cards [{icon, title, sub, at, hot}] —
+             thẻ to cạnh / dưới ô người nói, hiện lần lượt (thagent/thpanel.py; icon: eye infinity river stadium home key clock check
+             pin chart star tree road money people shield plus)
 Icon: "3d:<id>" từ kho chung, hoặc đường dẫn ảnh logo thật (nói tên phần mềm / app / hãng → BẮT BUỘC logo đúng, CHỈ dùng biểu tượng / icon app của hãng, không dùng bản có chữ — python -m thagent.tools logo <dự-án> "<tên>", lưu assets_web) (tra: python -m thagent.tools icon3d <từ khoá>) — chọn icon NHẬN RA NGAY đúng vật (giá nhà → nhà /
 tiền giấy, không dùng túi tiền premium nhìn như quả bom). Ảnh: assets_web/ (luật ảnh như cảnh MG: đúng vật, nhãn minh hoạ, ≥1.8s).
 Nhịp: video KHÔNG phải trình diễn vật → có MG khoảng mỗi 10s (preflight lỗi nếu nói > 12s không có MG, trừ đoạn trình diễn);
@@ -58,9 +75,11 @@ import numpy as np
 
 KINDS = {"chart", "money", "notif", "question", "photos", "doc", "iconrow", "chips", "compare", "checklist", "custom",
          "mapdraw", "tech", "prompt", "devices", "pipeline", "kinetic",
-         "headline", "scramble", "drum", "flipstack", "spring", "brand", "webpage", "paper", "clip"}   # 5 kind cuối: chữ động (thagent/textfx.py, học từ ghost-editor)          # 6 kind cuối: cảnh hoạt hình toàn khung (thagent/fx.py)
+         "headline", "scramble", "drum", "flipstack", "spring", "brand", "webpage", "paper", "clip",
+         "m_title", "m_words", "m_object", "m_nodes", "m_compare", "m_number", "m_steps", "m_chart"}   # 5 kind cuối: chữ động (thagent/textfx.py, học từ ghost-editor)          # 6 kind cuối: cảnh hoạt hình toàn khung (thagent/fx.py)
+DEFAULT_PACK = "minimal"     # 2026-12: mọi cảnh MG phủ khung dựng theo phong cách tối giản (style "classic" để giữ mẫu cũ)
 BGS = {"blur", "gradient", "cream", "charcoal", "dots", "spot", "none"}
-OVERLAY_KINDS = {"iconrow", "chips", "headline", "scramble", "drum", "flipstack", "spring", "brand", "webpage", "paper"}   # chồng lên hình (textfx: chữ động)
+OVERLAY_KINDS = {"pip_cards", "iconrow", "chips", "headline", "scramble", "drum", "flipstack", "spring", "brand", "webpage", "paper"}   # chồng lên hình (textfx: chữ động)
 TONES = {"gold": ("#FFE47A", "#FF9A1F", "#FFB000"), "blue": ("#A6EEFF", "#1E86FF", "#1E86FF"), "red": ("#FF9A86", "#FF2B3A", "#FF2B3A")}
 GAP_S = 12.0
 
@@ -421,7 +440,8 @@ def _t_custom(sc, V, tone):
 
 
 T = {"chart": _t_chart, "money": _t_money, "notif": _t_notif, "question": _t_question, "photos": _t_photos, "doc": _t_doc,
-     "iconrow": _t_iconrow, "chips": _t_chips, "compare": _t_compare, "checklist": _t_checklist, "custom": _t_custom}
+     "iconrow": _t_iconrow, "chips": _t_chips, "compare": _t_compare, "checklist": _t_checklist, "custom": _t_custom,
+     "pip_cards": lambda sc, V, tone: __import__("thagent.thpanel", fromlist=["layer"]).layer(sc, V, tone)}
 
 
 def beats(sc: dict, D: float) -> list[float]:
@@ -524,6 +544,10 @@ def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dic
     if sc.get("at"):
         sc = dict(sc, at=at_seconds(sc, fps))
     from . import packs as PK
+    if (not sc.get("_pack") and DEFAULT_PACK and sc.get("style") != "classic" and PK.has(DEFAULT_PACK, sc.get("kind"))
+            and bg_of(sc) != "none"):                  # cảnh MG phủ khung (Talking Head…) không có look → phong cách tối giản mặc định
+        sc = dict(sc, _pack=DEFAULT_PACK, _pal={"ink": "#F4F4F1", "acc": sc.get("accent") or "#FF3B30", "acc2": "#FFFFFF",
+                                               "paper": "#121212", "theme": sc.get("theme", "dark")})
     if PK.has(sc.get("_pack"), sc.get("kind")):        # phong cách kênh có bộ chuyển động riêng cho kind này
         return PK.layer(sc["_pack"], sc, W, H, D, sc["_pal"])
     V = H > W
@@ -546,6 +570,8 @@ def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dic
     elif sc["kind"] in BF.KINDS:
         html, js = BF.layer(sc, V, tone, D)[:2]
     else:
+        if sc["kind"] == "pip_cards":
+            sc = dict(sc, _D=D)
         fn = T.get(sc["kind"]) or FX.T[sc["kind"]]
         html, js = fn(sc, V, tone, face) if sc["kind"] in ("iconrow", "chips") else fn(sc, V, tone)
     bg = bg_of(sc)
@@ -567,7 +593,7 @@ def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dic
     fade = (f"tl.from(q('.root'),{{opacity:0,duration:.25}},0);" if bgcss else "") + \
            (f"tl.to(q('{'.root' if bgcss else '.content'}'),{{opacity:0,duration:.3}},{max(0.5, D - 0.3)});" if sc.get("fade_out", True) else "")
     return {"id": "mg", "type": "html", "start": 0, "duration": D, "x": 0, "y": 0, "anchor": "top-left", "w": W, "h": H,
-            "html": root, "css": BASE_CSS + ((sc.get("css") or "") if sc["kind"] == "custom" else "") + (TX.CSS if sc["kind"] in TX.KINDS else "") + (BF.CSS if sc["kind"] in BF.KINDS else ""), "js": pre + drift + js + ";\n" + fade}
+            "html": root, "css": BASE_CSS + ((sc.get("css") or "") if sc["kind"] == "custom" else "") + (TX.CSS if sc["kind"] in TX.KINDS else "") + (BF.CSS if sc["kind"] in BF.KINDS else "") + (__import__("thagent.thpanel", fromlist=["CSS"]).CSS if sc["kind"] == "pip_cards" else ""), "js": pre + drift + js + ";\n" + fade}
 
 
 def spec(plan, sc: dict, out: Path, face=None) -> dict:

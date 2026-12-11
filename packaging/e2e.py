@@ -38,6 +38,7 @@ os.environ["CCUT_PROJECTS"] = str(WORK / "projects")
 (WORK / "projects").mkdir(exist_ok=True)
 os.environ["CCUT_LICENSE_STORE"] = str(WORK / "license.json")      # bản quyền thử của bộ kiểm — không đụng dữ liệu thật
 os.environ["CCUT_LICENSE_URL"] = "http://127.0.0.1:9"              # không gọi máy chủ thật (cổng đóng)
+os.environ["CCUT_MOTION_HIST"] = str(WORK / "motion_hist.json")     # lịch sử mẫu hình của bộ kiểm — không đụng video thật
 
 
 def _signing_seed() -> bytes | None:
@@ -790,6 +791,7 @@ def _v2m_mg():
         s2.mg("checklist", D / 2 + 0.1, D - 0.1, title="ĐÚNG VỊ", items=["Rau thơm", "Bánh mềm"], at=[D / 2 + 1.5, D / 2 + 3])
         K.save()
     shutil.copy2(P / "timeline_9x16.json", P / "timeline.json")
+    (P / "y_tuong.md").write_text("Motif: tô phở bốc khói, chữ viết tay bảng giá quán.\n", encoding="utf-8")
     for fmt in ("9x16", "16x9"):
         chk = run("thagent.v2m", "check", P, fmt, timeout=900, ok_codes=(0, 1))
         assert "0 lỗi" in chk, chk[-1200:]
@@ -1022,7 +1024,11 @@ def _cartoon():
     c = B3.check(pdir)
     assert c["ok"], "check lỗi: " + "; ".join(c["errors"])
     st = B3.stills(pdir, log=lambda m: None)
-    assert Path(st).exists() and Path(st).stat().st_size > 20_000, f"không có ảnh tĩnh {st}"
+    assert Path(st).exists(), f"không có ảnh tĩnh {st}"
+    from PIL import Image, ImageStat
+    lum = [round(ImageStat.Stat(Image.open(p).convert("L")).mean[0], 1) for p in sorted((pdir / "render").glob("still_*.jpg"))]
+    assert Path(st).stat().st_size > 20_000 and min(lum or [0]) > 12, \
+        f"ảnh tĩnh trống / quá tối: {Path(st).stat().st_size // 1000}KB · độ sáng từng ảnh {lum}"
     out = B3.render(pdir, log=lambda m: None)
     q = probe(out)
     assert (q["w"], q["h"]) == (1080, 1920), f"kích thước {q['w']}x{q['h']}"

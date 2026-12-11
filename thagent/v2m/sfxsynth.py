@@ -98,6 +98,41 @@ def blip(f=1700, f2=2550, dur=0.16):
     return _norm(x, -4)
 
 
+def pluck(f=660, dur=0.22, bright=0.18):
+    """tiếng bật êm (gỗ / bong bóng): sin trầm-vừa, tụt cao độ nhẹ, tắt nhanh, gần như không hài cao — thay blip chói."""
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    fr = f * (1 + 0.18 * np.exp(-t * 60))                       # trượt nhẹ xuống như giọt nước
+    ph = 2 * np.pi * np.cumsum(fr) / SR
+    x = np.sin(ph) * np.exp(-t * 22) + bright * np.sin(2 * ph) * np.exp(-t * 45)
+    x += 0.35 * np.sin(np.pi * np.cumsum(fr) / SR) * np.exp(-t * 16)   # nửa cao độ cho ấm
+    a = int(SR * 0.004)
+    x[:a] *= np.linspace(0, 1, a)
+    from scipy.signal import butter, sosfilt
+    x = sosfilt(butter(2, 3200, "low", fs=SR, output="sos"), x)
+    return _norm(x, -4)
+
+
+def arp(notes=(523, 659, 784), gap=0.06):
+    """số liệu / biểu đồ hiện ra: ba tiếng bật êm đi lên (thay tiếng xử lý dữ liệu rít)."""
+    n = int(SR * (gap * len(notes) + 0.25))
+    x = np.zeros(n)
+    for i, f in enumerate(notes):
+        y = pluck(f, 0.22, 0.08) * (0.7 + 0.15 * i)
+        a = int(SR * gap * i)
+        x[a:a + len(y)] += y[: n - a]
+    return _norm(x, -4)
+
+
+def air(dur=0.5, f0=260, f1=1500, peak=0.5):
+    """gió lướt mềm (chuyển cảnh): dải tần thấp-vừa, không rít cao."""
+    n = int(SR * dur)
+    x = _bp_sweep(RNG.standard_normal(n), f0, f1, 0.9, curve=lambda k: np.sin(k * np.pi))
+    from scipy.signal import butter, sosfilt
+    x = sosfilt(butter(3, 2600, "low", fs=SR, output="sos"), x)
+    return _norm(x * _env(n, 0, 2.0, peak), -4)
+
+
 def glitch(dur=0.42, seed=1):
     r = np.random.default_rng(seed)
     n = int(SR * dur)
@@ -147,10 +182,10 @@ def _lib(name, rel, maxlen):
 MODERN = {
     "boom":   ("hook, chữ lớn, thẻ kết — sub drop có lực", -12),
     "riser":  ("dâng lên trước cú đập (đỉnh ở cuối âm)", -20),
-    "swoosh": ("chuyển cảnh, khối lớn vào — gió lướt sạch", -18),
-    "blip":   ("thẻ / mục / nhãn bật ra — tiếng số ngắn", -22),
+    "swoosh": ("chuyển cảnh, khối lớn vào — gió lướt mềm", -21),
+    "blip":   ("thẻ / mục / nhãn bật ra — tiếng bật êm (gỗ / giọt nước)", -24),
     "glitch": ("cảnh công nghệ, đổi cảnh mạnh — nhiễu số", -21),
-    "data":   ("bản đồ, mạch, tiến trình — xử lý dữ liệu", -22),
+    "data":   ("bản đồ, mạch, tiến trình — xử lý dữ liệu", -26),
 }
 
 
@@ -160,18 +195,20 @@ def build(log=print) -> dict:
     items = {
         "boom": [_write("boom_00.wav", boom()), _write("boom_01.wav", boom(1.1, 110, 42, 1.3)), _write("boom_02.wav", boom(1.5, 80, 32, 0.8))],
         "riser": [_write("riser_00.wav", riser(1.2)), _write("riser_01.wav", riser(0.8))],
-        "swoosh": [_write("swoosh_00.wav", swoosh()), _write("swoosh_01.wav", swoosh(0.45, 700, 5200, 0.5)),
-                   _write("swoosh_02.wav", swoosh(0.6, 380, 2600, 0.6)), _write("swoosh_03.wav", swoosh(0.4, 900, 6000, 0.45))],
-        "blip": [_write("blip_00.wav", blip()), _write("blip_01.wav", blip(1400, 2100)), _write("blip_02.wav", blip(2000, 3000, 0.12)),
-                 _write("blip_03.wav", blip(1200, 1800))],
+        # chuyển cảnh + thẻ bật: âm ÊM (dải thấp-vừa, không rít), nhiều biến thể để không nghe lặp
+        "swoosh": [_write("swoosh_00.wav", air()), _write("swoosh_01.wav", air(0.42, 320, 1800, 0.45)),
+                   _write("swoosh_02.wav", air(0.6, 200, 1200, 0.55)), _write("swoosh_03.wav", air(0.36, 380, 2000, 0.4)),
+                   _write("swoosh_04.wav", air(0.5, 240, 1400, 0.6))],
+        "blip": [_write("blip_00.wav", pluck(523)), _write("blip_01.wav", pluck(659, 0.2)), _write("blip_02.wav", pluck(587, 0.24, 0.1)),
+                 _write("blip_03.wav", pluck(784, 0.18, 0.08)), _write("blip_04.wav", pluck(440, 0.26, 0.2)),
+                 _write("blip_05.wav", pluck(698, 0.2, 0.12))],
         "glitch": [_write("glitch_00.wav", glitch(0.4, 1)), _write("glitch_01.wav", glitch(0.3, 5))],
-        "data": [],
+        "data": [_write("data_00.wav", arp((523, 659, 784))), _write("data_01.wav", arp((440, 554, 659))),
+                 _write("data_02.wav", arp((587, 740, 880), 0.07))],
     }
     for nm, rel, ml in (("glitch_02.wav", "User Interface/Glitch Hit Noise Burst and Metallic Tone.mp3", 0.8),
                         ("glitch_03.wav", "User Interface/Hitech GUI, Scifi, Interact, Digital, Glitch 05.mp3", 0.8),
-                        ("data_01.wav", "User Interface/Computer, Futuristic, Data Processing, Loading 06.mp3", 1.4),
-                        ("data_02.wav", "User Interface/Computer, Futuristic, Data Processing, Loading 13.mp3", 1.4),
-                        ("blip_04.wav", "User Interface/Sci Fi Games, UI Menu, Very Short, Open 10.mp3", 0.4)):
+                        ):
         it = _lib(nm, rel, ml)
         if it:
             items[nm.split("_")[0]].append(it)

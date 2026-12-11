@@ -165,7 +165,7 @@ def step_plan(c: Ctx, force=False):
     c.save()
 
 
-def denoise_voice(src: str, out: str, log=print, sr=48000):
+def denoise_voice(src: str, out: str, log=print, sr=48000, strength: float = 0.9):
     """khử ồn theo CHÍNH clip: lấy mẫu ồn từ 15% khung yên nhất → noisereduce (stationary) → nâng giọng về ~−20 dB
     → gate nhẹ ở chỗ nghỉ. Bộ lọc cố định cũ (afftdn nf=−46) gần như không ăn với clip thu nhỏ / ồn phòng."""
     import wave
@@ -180,12 +180,15 @@ def denoise_voice(src: str, out: str, log=print, sr=48000):
     fr = x[:n * h].reshape(n, h)
     lv = 20 * np.log10(np.sqrt((fr ** 2).mean(1)) + 1e-9)
     speech, noise = float(np.percentile(lv, 90)), float(np.percentile(lv, 10))
+    heavy = speech - noise < 18                     # ồn nặng (giọng cách nền < 18 dB, vd quay điện thoại trong phòng trống)
     y = nr.reduce_noise(y=x, sr=sr, y_noise=fr[lv <= np.percentile(lv, 15)].ravel(), stationary=True,
-                        prop_decrease=0.9, n_fft=2048)
+                        prop_decrease=1.0 if heavy else strength, n_fft=2048)
+    if heavy:                                       # tầng 2: ồn biến thiên còn sót (tiếng vang, xe, quạt đổi nhịp)
+        y = nr.reduce_noise(y=y, sr=sr, stationary=False, prop_decrease=0.8, n_fft=2048)
     ly = 20 * np.log10(np.sqrt((y[:n * h].reshape(n, h) ** 2).mean(1)) + 1e-9)
     gain = max(0.0, min(24.0, -20.0 - float(np.percentile(ly, 90))))
     thr = min(-36.0, float(np.percentile(ly, 10)) + gain + 8)
-    log(f"Khử tạp âm giọng theo clip (giọng {speech:.0f} dB, ồn nền {noise:.0f} dB → nâng {gain:.0f} dB)")
+    log(f"Khử tạp âm giọng theo clip{' (ồn nặng → lọc 2 tầng)' if heavy else ''} (giọng {speech:.0f} dB, ồn nền {noise:.0f} dB → nâng {gain:.0f} dB)")
     tmp = out + ".nr.wav"
     with wave.open(tmp, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
@@ -248,12 +251,10 @@ def step_render(c: Ctx, frame_range=None, label="full", plan: Plan | None = None
     c.project.status = "rendering"; c.save()
     t0 = time.time()
     c.log("Dựng thô (ghép đoạn giữ, alpha và voice cùng mapping)")
-    clean = c.path("work", "voice_clean2.wav")
-    if c.project.style.get("voice_preprocessed"):
-        c.log("Giọng đã được người dùng lọc sẵn — giữ nguyên, không khử tạp âm thêm")
-        clean = Path(c.project.proxy)
-    elif not clean.exists():
-        denoise_voice(c.project.proxy, str(clean), c.log)
+    pre = bool(c.project.style.get("voice_preprocessed"))     # chỉ nghĩa là "đã cắt thô"; vẫn khử ồn (người dùng chốt 2026-12-10: còn ồn)
+    clean = c.path("work", "voice_clean3_pre.wav" if pre else "voice_clean2.wav")
+    if not clean.exists():
+        denoise_voice(c.project.proxy, str(clean), c.log, strength=0.8 if pre else 0.9)
     rc = R.rough_cut(plan, c.project.proxy, str(c.path("work", "alpha.mp4")), vdir, str(clean))
     landscape = plan.width > plan.height
     fmts = list(c.project.style.get("formats") or ["9x16"])

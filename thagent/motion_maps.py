@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -139,3 +140,53 @@ def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path |
         progress(1.0)
     log(f"Motion Maps: xong {out.name}")
     return out
+
+
+# ---------------- clip bản đồ vệ tinh NGẮN chèn vào video khác (Talking Head: plan.mg2 kind "clip") ----------------
+def clip(pdir, spec: dict, out, still: list[int] | None = None, log=print) -> list[str]:
+    """dựng composition MapClip (kit/src/MapClip.tsx, tông tối giản) từ spec → mp4 không tiếng (hoặc ảnh tĩnh nếu still=[frame…]).
+    spec = {"dur", "plates": [{file, x0, y0, x1, y1, layer}], "plate_dirs": [thư mục ảnh vệ tinh cần link vào public/plates],
+            "cam": [{t, x, y, d, pitch, bearing}], "areas": [{pts, at, label, label_at}], "arrows": [{from, to, at, label, label_at}],
+            "pins": [{p, at, label}], "title": {kick, big, at, until}, "credit"} — toạ độ mét cục bộ (x Đông, y Bắc) cùng gốc với plates."""
+    pdir = Path(pdir).resolve()
+    rmap = pdir / "rmap"
+    subprocess.run([py(), str(SKILL / "scripts" / "new_project.py"), str(pdir)], check=True, env=_env(), **_kw())
+    kit_src = ROOT / "tools" / "motion_maps" / "kit" / "src"
+    # phần dùng chung của kit (MapClip, lib, kit/ — chữ, nhãn bám bản đồ) luôn lấy bản mới nhất; DuAn.tsx của dự án giữ nguyên
+    for f in ("MapClip.tsx", "lib.tsx"):
+        shutil.copy2(kit_src / f, rmap / "src" / f)
+    shutil.copytree(kit_src / "kit", rmap / "src" / "kit", dirs_exist_ok=True)
+    for fnt in (kit_src.parent / "public" / "fonts").glob("*.ttf"):
+        dst = rmap / "public" / "fonts" / fnt.name
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(fnt, dst)
+    if "MapClip" not in (rmap / "src" / "Root.tsx").read_text(encoding="utf-8"):
+        shutil.copy2(kit_src / "Root.tsx", rmap / "src" / "Root.tsx")
+    sp = {k: v for k, v in spec.items() if k != "plate_dirs"}
+    (rmap / "src" / "mapclip.json").write_text(json.dumps(sp, ensure_ascii=False), encoding="utf-8")
+    for d in spec.get("plate_dirs") or []:
+        d = Path(d)
+        dst = rmap / "public" / "plates" / d.name
+        if not dst.exists():
+            shutil.copytree(d, dst)
+    outs = []
+    if still:
+        for fr in still:
+            o = Path(out).with_name(f"{Path(out).stem}_{fr:04d}.jpg")
+            subprocess.run([py(), str(RENDER), str(rmap), "MapClip", "--still", str(fr), str(o), "--scale=0.5"], check=True, env=_env(), **_kw())
+            outs.append(str(o))
+        return outs
+    subprocess.run([py(), str(RENDER), str(rmap), "MapClip", "-", str(Path(out).resolve())], check=True, env=_env(), **_kw())
+    return [str(Path(out).resolve())]
+
+
+if __name__ == "__main__":
+    # python -m thagent.motion_maps clip <pdir> <spec.json> <out.mp4> [--still=f1,f2]
+    a = sys.argv[1:]
+    if a[:1] == ["clip"]:
+        st = next((x.split("=", 1)[1] for x in a if x.startswith("--still=")), None)
+        print(json.dumps(clip(a[1], json.loads(Path(a[2]).read_text(encoding="utf-8")), a[3],
+                              [int(v) for v in st.split(",")] if st else None), ensure_ascii=False))
+    else:
+        sys.exit("python -m thagent.motion_maps clip <pdir> <spec.json> <out.mp4> [--still=f1,f2]")

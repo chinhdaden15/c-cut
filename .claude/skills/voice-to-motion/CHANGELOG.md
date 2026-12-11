@@ -1,5 +1,43 @@
 # Changelog — voice-to-motion
 
+## 1.9.1 — 2026-12-11
+- Bản đồ `mapdraw`: Hoàng Sa, Trường Sa hiện THEO TỶ LỆ (Việt Nam cao ≥ 25% vùng vẽ → chấm đảo, ≥ 40% → thêm nhãn; châu lục / thế giới → không vẽ; `islands=` để ép). Trước đây đảo KHÔNG hiện (thuộc tính SVG `stroke-linejoin=round/>` thiếu ngoặc kép làm thẻ viền không đóng, chấm đảo bị lồng vào trong) — đã sửa cả 4 chỗ trong `thagent/fx.py`; chấm đảo to hơn, nhãn rõ hơn, tự lật sang trái khi gần mép phải; đảo hiện bằng độ mờ (không `scale` trên SVG).
+- Chữ dẫn đứng SÁT chữ chính trong `m_title` / `m_object` (bù `margin-top` âm cho khoảng đệm chừa dấu chồng; chữ dẫn nằm lớp trên).
+- Lớp nền dựng sẵn (`hfbake`): id phần tử có tiền tố theo clip — trước đây trùng id giữa các clip làm chữ nhấn kiểu gạch chân / thẻ mất chữ (còn khung rỗng).
+- `kit.mg`: `hit_at` truyền nhầm giây tuyệt đối tự đổi sang giây trong cảnh; `labels` của `m_object` nhận mốc giây voice như `pins` / `lines`.
+- Mẫu tối giản: ảnh `3d:<id>` dùng được trong `m_object` / `m_title` (giữ màu); chữ gradient chừa đủ chỗ dấu tiếng Việt (Ả, Ặ) và không còn bị tối do bóng kế thừa; nhãn `m_object` xuống hàng dưới khi có chữ chính.
+- Tài liệu mới `references/custom-scenes.md`: chữ hai tầng, cảnh custom đúng cả 9:16 lẫn 16:9 (flex theo `K.V`), luật SVG/GSAP (ngoặc kép, đường vẽ dần đo `getTotalLength`), Hoàng Sa – Trường Sa theo tỷ lệ, mapdraw một ghim → bản đồ đường phố, lỗi đã biết (`m_object` có ảnh ở 16:9).
+
+## 1.9.0 — 2026-12-09
+- Ngôn ngữ hình TỐI GIẢN (kiểu các kênh "minimalism edit" TikTok) thay toàn bộ kiểu cũ: bộ cảnh HyperFrames mới `thagent/minimal.py` — `m_title` (chữ hai tầng: chữ nhỏ dẫn tách hai đầu dòng → chữ chính khít đập vào, gạch chân / khối / serif nghiêng đỏ, vật cắt nền đen trắng, đĩa tròn, nét cọ chéo), `m_words` (câu hiện từng từ mờ → nét), `m_object` (vật + chú thích nét mảnh), `m_nodes` (sơ đồ chấm / quạt / Venn / người), `m_compare` (hai thẻ bo góc chồng lệch + nhãn viên thuốc), `m_number`, `m_steps`, `m_chart`. Theme than (đèn rọi + hạt phim) hoặc giấy trắng ngà; thước vạch + mã vạch nhỏ ở mép; vào / ra tăng tốc có nhoè.
+- Pack "minimal": kinetic / headline / money / chart / compare / checklist / drum / flipstack / doc / pipeline / spring tự dựng bằng bộ mới; Talking Head (cảnh MG phủ khung) cũng dùng kiểu này.
+- Chuyển cảnh "whip" (lia dọc tăng tốc + nhoè) xen "zoom" cho look tối giản; chữ kit vào mờ → nét (không nảy); phụ đề mực đen trên cảnh giấy.
+- `python -m thagent.tools cutout <dự-án> <ảnh>`: tách nền vật thật → PNG trong suốt cho m_title / m_object.
+- Nền look tối giản: than gần đen + đèn rọi mềm / vệt sáng chéo / hạt phim, lưới / chấm chỉ quanh giữa khung (bỏ hình trang trí rải khắp khung).
+- Bố cục tối giản an toàn: cỡ chữ đo bằng font thật, khối chữ 9:16 trong vùng 120–960 px; gạch chân đỏ nằm dưới dấu nặng; chữ dẫn đi liền thành cụm; bỏ mã vạch đầu khung; chú thích vật xếp hàng trên / dưới (không đè vật); chữ hiện xong và đứng yên đủ đọc trước khi chuyển cảnh.
+- `m_nodes` fan / people: một con trỏ đỏ dưới nhãn quét trái → phải, quay ngược, chậm dần rồi khoá vào mục nhấn (nét gốc đỏ, chấm nảy, vòng gợn) — chỉ một mục sáng mỗi lúc.
+- Nền cảnh tối giản không còn một kiểu: 9 kiểu chỉ đen / trắng / xanh đen (studio, flat, grid, dots, navy, navy_grid, paper, paper_grid, clear — không nền màu chói); mỗi video tự chọn bộ 3 kiểu khác các video gần nhất, xoay theo cảnh không trùng liền (Voice/Text to Motion qua `variety.json`, Talking Head qua công thức nhịp); Talking Head `bg: blur` lại lộ người nói phía sau (trước đó bị nền than đè).
+- Talking Head: chữ kiểu Motion Maps (chữ chính IN HOA gradient dọc vàng / xanh ngọc, chữ dẫn nghiêng cùng hàng, phụ đề từ khoá gradient vàng, thẻ pip kính xanh đen + ô icon vàng); không còn tự đổi cỡ cảnh (khung "đột nhiên zoom"); luôn khử ồn giọng, ồn nặng lọc 2 tầng; chữ nhấn đi kèm phụ đề tự đứng đủ lâu để đọc và không nhảy chỗ; nhóm có `anchor_y` đứng đúng chỗ đặt.
+- MapClip: tô xanh mặt nước sông / rạch thật (`waters`), tiêu đề kiểu TopicTitle gradient, màu nhấn vàng.
+- Talking Head theo mẫu talking head Remotion người dùng duyệt — MỘT phong cách, bỏ tách classic / tối giản:
+  - Chữ nhấn trắng ngà phẳng, đỏ là màu nhấn duy nhất; nhóm hai dòng → chữ dẫn + chữ chính có gạch đỏ; vào mờ → nét, không nảy.
+  - Viên nhãn đặc, icon nét trắng, thẻ callout than đặc, chữ khổng lồ sau lưng đặc, thẳng.
+  - Khung mới `pip` (`thagent/layouts.py`): người nói thu vào ô vuông / tròn góc trên (tự canh theo mặt), nền xanh đen / than có lưới mảnh trôi.
+  - Cảnh MG mới `pip_cards` (`thagent/thpanel.py`): khối tên cạnh ô, tiêu đề nhỏ, thẻ icon to hiện lần lượt đúng lúc nói.
+  - Phụ đề theo mẫu: chữ vừa nói bật vào, từ khoá `*…*` trong phude.json nằm trên miếng nền đỏ; dải cố định ~72% chiều cao trong khung pip / clip bản đồ.
+  - Bản đồ vệ tinh cho Talking Head: composition `MapClip` trong kit Motion Maps + `python -m thagent.motion_maps clip`.
+    Gồm ranh lô, đường vẽ dần, mũi tên hướng, nhãn, tiêu đề tối giản; chèn bằng mg2 `clip`.
+  - `render.py` của Motion Maps nhận `-` thay file giọng → xuất clip không tiếng.
+  - Ảnh duyệt (stills) áp cả khung bố cục như lúc dựng.
+- Dựng HyperFrames chịu máy bận: giới hạn thời gian theo độ dài cảnh (≥ 900 s), bước check quá giờ không làm hỏng lượt dựng.
+
+## 1.8.0 — 2026-12-09
+- Chống nhàm giữa các video: `y_tuong.md` bắt buộc (motif + ≥ 3 cảnh tự thiết kế), nhớ mẫu 5 video gần nhất, `s.keyword` ≤ 1/4 số cảnh và tự đổi 6 kiểu chữ nhấn, `python -m thagent.hyper blocks` (kho HyperFrames ~450 mẫu làm nguồn thiết kế cho cảnh custom).
+- SFX êm: tiếng bật gỗ / giọt nước, gió mềm, lọc chói khi trộn, ≤ 0,4 âm/giây, xoay vòng không lặp liền.
+- Khung ngang: cảnh không có hình cạnh chữ → căn giữa cả khung.
+- Bỏ lối vẽ chữ / thẻ bằng Python: lúc xuất, chữ, thẻ, icon, số đếm, đường nối được dựng lại bằng HyperFrames (GSAP — vào mờ/nảy/che, nhấn gradient dọc, thẻ kính), bố cục giữ nguyên như kit đo.
+- Look mới Aurora (tím / xanh / hồng): nền tối một màu + lưới / chấm / vạch kẻ và vài hình viền mảnh chuyển động nhẹ (không quầng gradient, không hai màu chéo); các look neon cũ chỉ còn cho dự án đã có look.json.
+
 ## 1.7.0 — 2026-11-09
 - Ý tưởng theo lời: vật ẩn dụ có diễn biến neo theo từ (`.claude/shared/editatlas/y-tuong-theo-loi.md`), thông số chuyển động, luật dựng chung — học từ thư viện EditAtlas.
 - Text to Video dùng chung (mục 5d).

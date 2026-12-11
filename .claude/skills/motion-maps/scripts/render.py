@@ -1,6 +1,7 @@
 """Render composition → chuỗi JPEG (tránh lỗi compositor video của Remotion trên macOS < 15) → ghép tiếng bằng ffmpeg của app.
 
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn <voice_sfx.wav> <out.mp4> [--concurrency=4]
+    python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap MapClip - <out.mp4>      # "-" = không tiếng (clip chèn vào video khác)
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn --still <frame> <out.jpg> [--scale=0.5]
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck      # kiểm kiểu TypeScript (tsc --noEmit)
 Chạy nền khi render cả video (~10 phút / 80 giây)."""
@@ -58,7 +59,7 @@ def main():
     if a[2] == "--still":
         remotion(kit, "still", comp, str(Path(a[4]).resolve()), f"--frame={a[3]}", "--log=error", *(opts or ["--scale=0.5"]))
         return
-    wav, out = Path(a[2]).resolve(), Path(a[3]).resolve()
+    wav, out = (None if a[2] == "-" else Path(a[2]).resolve()), Path(a[3]).resolve()
     seq = kit / f"_seq_{comp}"
     shutil.rmtree(seq, ignore_errors=True)
     remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *(opts or [f"--concurrency={max(1, min(4, os.cpu_count() or 1))}"]))   # không vượt số nhân máy
@@ -66,10 +67,13 @@ def main():
     if not fr:
         sys.exit("không có khung nào được dựng")
     num = fr[0].stem.split("-")[-1]
-    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-framerate", "30", "-start_number", str(int(num)),
-                    "-i", str(seq / f"element-%0{len(num)}d.jpeg"), "-i", str(wav),
-                    "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
-                    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-shortest", str(out)], check=True)
+    vin = [ffmpeg(), "-y", "-loglevel", "error", "-framerate", "30", "-start_number", str(int(num)),
+           "-i", str(seq / f"element-%0{len(num)}d.jpeg")]
+    if wav is None:
+        subprocess.run(vin + ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", str(out)], check=True)
+    else:
+        subprocess.run(vin + ["-i", str(wav), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                              "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-shortest", str(out)], check=True)
     shutil.rmtree(seq, ignore_errors=True)
     print(json.dumps({"out": str(out)}))
 

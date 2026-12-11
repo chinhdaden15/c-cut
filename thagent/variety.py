@@ -85,7 +85,8 @@ def fingerprint(plan) -> dict:
     on = lambda xs: [x for x in xs or [] if x.get("enabled", True)]
     return {"recipe": getattr(plan, "recipe", ""), "pack": getattr(plan, "sfx_pack", ""), "orient": orient(plan),
             "stage": sorted({s.get("kind") for s in on(plan.stage)}), "callouts": sorted({c.get("kind") for c in on(plan.callouts)}),
-            "mg": sorted({m.get("kind") for m in on(plan.mg2)}), "bg": sorted({m.get("bg") or "" for m in on(plan.mg2)} - {""})}
+            "mg": sorted({m.get("kind") for m in on(plan.mg2)}), "bg": sorted({m.get("bg") or "" for m in on(plan.mg2)} - {""}),
+            "bgv": sorted({m.get("bgv") or "" for m in on(plan.mg2)} - {""})}
 
 
 def _feat(fp: dict) -> set:
@@ -125,6 +126,7 @@ def apply(plan, fps: int, pid: str | None = None) -> list[str]:
         plan.notes = [n for n in plan.notes if n != "recipe:auto"] + ["recipe:auto"]
         msg.append(f"công thức nhịp: {RECIPES[orient(plan)][plan.recipe]['name']}" + (f" (không có '{old}' cho khổ này)" if old else " (tự chọn, ít dùng gần đây)"))
     r = recipe(plan)
+    msg += _mz_bgs(plan, pid)
     if getattr(plan, "sfx_pack", "") not in PACKS:
         plan.sfx_pack = r["pack"]
     if orient(plan) == "portrait" and "recipe:auto" in plan.notes:
@@ -140,6 +142,25 @@ def apply(plan, fps: int, pid: str | None = None) -> list[str]:
             continue
         last = int(st["start"])
     return msg
+
+
+def _mz_bgs(plan, pid) -> list[str]:
+    """cảnh MG tối giản phủ khung: nền xoay vòng trong bộ 3 kiểu RIÊNG của video (khác các video gần nhất), không hai cảnh liền nhau trùng.
+    Giữ nền người dùng / Claude chọn có chủ đích: blur (lộ người nói làm mờ), cream (giấy), bgv đặt sẵn, style classic."""
+    from . import minimal as MZ, mg2 as M2
+    scs = sorted([s for s in getattr(plan, "mg2", None) or [] if s.get("enabled", True) and s.get("style") != "classic"
+                  and (str(s.get("kind", "")).startswith("m_") or M2.bg_of(s) != "none")], key=lambda s: int(s.get("start", 0)))
+    if not scs:
+        return []
+    avoid = [b for x in history(2) if x.get("pid") != pid for b in x.get("bgv") or []]
+    bset = MZ.bg_set(pid or "th", avoid)
+    n = 0
+    for i, s in enumerate(scs):
+        if s.get("bgv") or s.get("bg") in ("blur", "cream") or s.get("theme"):
+            continue
+        s["bgv"] = MZ.bg_at(bset, i)
+        n += 1
+    return [f"nền MG tối giản: {' / '.join(bset)} (xoay {n} cảnh)"] if n else []
 
 
 def check(plan, pid: str | None = None) -> list[tuple[str, str]]:

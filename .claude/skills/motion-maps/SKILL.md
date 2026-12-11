@@ -47,6 +47,11 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết tr
 - MG: mỗi pha một ý lớn ở giữa, cách nhau ≥ 80 px; pha sau thay pha trước.
 - Chữ KHÔNG tràn khung (dùng `fitSize`); mọi chữ / thẻ / phụ đề trong vùng an toàn x 60–960, y 210–1480; phụ đề ở dải 1305–1475.
 
+## 3a. Chữ tiêu đề / nhãn
+- Bộ chữ chung mọi skill: `gradText(grad)` + `leadText` + `fitDisplay` trong `lib.tsx` (Anton IN HOA gradient dọc + glow, Playfair nghiêng, không vạch). Màu gradient chọn theo dự án.
+- Chữ dẫn cùng hàng chữ chính (canh chân chữ) là mặc định; khi phải xếp chữ dẫn lên trên thì đứng SÁT chữ chính (hở ≈ 0,1 cỡ chữ dẫn) — giữ `paddingTop .26em` chừa dấu chồng, bù bằng `marginTop` âm trên khối chữ chính.
+- Nhãn / thẻ bám bản đồ phải DÍNH CỨNG vào điểm mặt đất: truyền `p0` (vị trí lúc hiện, `makeProjector(camAt(CAM, a))`) cho `PinPhoto` / `MapLabel` — bố cục (trên ghim / sang bên, kẹp vùng an toàn) chốt một lần, không quyết lại mỗi khung (lỗi "chữ chạy lung tung"). Neo nhãn vùng / tuyến là một điểm mặt đất cố định, không phải đỉnh / phần tử giữa của điểm đã chiếu.
+
 ## 3b. Màu & nền bản đồ
 - **Màu dự án = màu nhận diện của chủ đầu tư** (logo, website: Palm City = xanh lá `#4ade80`, hằng `BRAND`) CHỈ cho pop-up, callout,
   đường khoanh vị trí dự án. KHÔNG vàng / cam cho thẻ. Chữ tiêu đề / số nhấn gradient vàng thì được, nhưng đồng bộ.
@@ -61,6 +66,7 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết tr
   ngang lên khung dọc (mờ, nhiễu). Video phối cảnh 3D có chữ / logo in sẵn không phải cảnh thật → không dùng làm "flycam".
 
 ## 4. Bản đồ phải ĐÚNG (dự án thật)
+- Khung bản đồ ra tới cấp vùng / cả nước (thấy Biển Đông) → BẮT BUỘC thấy Hoàng Sa, Trường Sa (lớp vector Việt Nam đã kèm, không tắt lớp này, soát ảnh tĩnh). Cảnh custom / SVG tự viết theo `../voice-to-motion/references/custom-scenes.md`.
 - Ảnh vệ tinh Esri: `rmap/tools/plate.py <vùng>_<lớp> <lat> <lon> <nửa_rộng_km> <nửa_cao_km> <zoom>`. Tên kết thúc bằng lớp:
   base | wide | city | mid | near | lot | fine (thứ tự vẽ dưới → trên; lớp trên mờ viền hoà vào lớp dưới).
   **Độ nét: mét/px của ảnh phải ≤ mét/px trên màn** ở mọi cỡ camera, nếu không ảnh bị phóng → mờ. Mét/px trên màn ≈ `d × 0.00028`
@@ -99,6 +105,22 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết tr
   `{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1 câu>"}` → app tự xuất (~10 phút / 80 giây)
   rồi chép ra thư mục xuất của người dùng. App báo lỗi xuất → sửa đúng cảnh lỗi, ảnh tĩnh lại, ghi lại plan_ready.json.
 - Góp ý sau khi xuất: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại).
+
+## 5b. Clip bản đồ NGẮN chèn vào video khác (Talking Head / Voice to Motion)
+Lệnh: `.venv/bin/python -m thagent.motion_maps clip <pdir> spec.json <pdir>/assets_web/map_x.mp4 [--still=f1,f2]`.
+Composition `MapClip` (kit/src/MapClip.tsx), tông tối giản hợp Talking Head: ảnh vệ tinh hạ màu, nét trắng, MỘT màu nhấn đỏ, nhãn viên than.
+- **spec.json:**
+  - `dur`, `plates` (+ `plate_dirs` để link ảnh đã tải), `cam` [{t, x, y, d, pitch, bearing}];
+  - `areas` [{pts, at, label, label_at, label_until}] — ranh lô;
+  - `lines` [{pts, at, label}] — bờ sông / tuyến, vẽ từ giữa toả ra;
+  - `arrows` [{from, to, at, label, label_at, label_pos tip|mid, label_dx}] — hướng view / hướng đi;
+  - `waters` [{pts, at, from, label, label_p}] — MẶT NƯỚC sông / rạch tô xanh (polygon OSM natural=water đổi sang mét; gộp một mảng, loang từ `from`). Sông phải tô mặt nước như đường được vẽ, không chỉ kẻ bờ;
+  - `pins` [{p, at, label}], `title` {script, big, sub, grad, at} (chữ dẫn Playfair nghiêng + chữ chính ANTON IN HOA gradient + glow, dòng phụ giãn chữ — không vạch; grad: gold|red|teal|violet|blue|green theo nội dung), `credit`.
+- Toạ độ mét cục bộ cùng gốc với plates (`kit/tools/mapdata.py` `Frame`).
+- Không phụ đề trong clip: video chủ tự chạy phụ đề.
+- Công trình còn quy hoạch, không có trên OSM → không ghim vị trí đoán; chỉ mũi tên hướng theo lời.
+- Xem ảnh tĩnh từng pha (nhãn không che mũi tên / tiêu đề) rồi mới dựng.
+- Dựng clip không tiếng: `scripts/render.py <rmap> MapClip - out.mp4`.
 
 ## 6. Không làm
 - Không radar, không hiệu ứng thừa không hợp lời. Không toà nhà / 3D giả. Không nhạc. Không giá bán (trừ khi được yêu cầu).

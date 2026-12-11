@@ -54,10 +54,8 @@ def choose(pdir, want: str | None = None) -> str:
         except Exception:
             hist = []
         if want not in LOOKS:
-            recent = [h for h in hist[-3:]]
-            used = {LOOKS[h].get("skin", "neon") for h in recent if h in LOOKS}
-            cands = [k for k in LOOKS if k not in recent and LOOKS[k].get("skin", "neon") not in used] \
-                or [k for k in LOOKS if k not in recent] or list(LOOKS)
+            recent = [h for h in hist[-2:]]
+            cands = [k for k in MINIMAL if k not in recent] or list(MINIMAL)   # không kênh → tối giản (aurora chỉ còn cho dự án cũ)
             name = random.Random(str(pdir)).choice(cands)
         try:
             HIST.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +80,7 @@ def apply_theme(th: dict, name: str) -> dict:
     if L.get("light"):
         th["text"] = L.get("ink_text", "#1B2F5B")
     th.update(accent=L["accent"], alt=L["alt"], ink_on_accent=L["ink"], caption_active=L["accent"], panel=L["panel"],
-              border=L["border"], glow=L["glow"], bg=c2, bg2=c2, look=name, mg_tone=L["tone"])
+              border=L["border"], glow=L["glow"], bg=c2, bg2=c2, look=name, mg_tone=L["tone"], glass=bool(L.get("glass")))
     return th
 
 
@@ -91,7 +89,7 @@ def scene_bg(name: str, bg: dict | None, idx: int) -> dict | None:
     (mỗi ~3 cảnh) để video không một nền suốt. Nền sáng (cream) / ảnh / bản đồ giữ nguyên."""
     if bg and bg.get("keep"):
         return bg
-    if bg and bg.get("style") == "cream" and not LOOKS[name].get("skin"):
+    if bg and bg.get("style") == "cream" and not LOOKS[name].get("skin") and name not in AURORA + MINIMAL:
         return bg
     L = LOOKS[name]["bgs"]
     st, c1, c2 = L[(idx // 3) % len(L)]
@@ -123,7 +121,7 @@ LOOKS.update({
                                  active_color="#FF6A5C")),
     "ban_tin": dict(name="Bản tin", skin="ban_tin", pack="news", pal=dict(ink="#FFFFFF", paper="#0E1A2B", strip="#18294A"), tone="gold", accent="#E8B04B", alt="#4FA3FF", ink="#0E1A2B",
                     font="Oswald-Bold.ttf",
-                    bgs=[("solid", "#0E1A2B", None), ("solid", "#122036", None), ("solid", "#0B1522", None)],
+                    bgs=[("grid", "#4F7FBF", "#0E1A2B"), ("lines", "#4F7FBF", "#122036"), ("dotgrid", "#5A8AC8", "#0B1522")],
                     panel="#132338", border="#E8B04B", glow="#0E1A2B",
                     caption=dict(upper=True, plate="#E8B04B", plate_pad=14, color="#12306B", stroke=0, shadow=0,
                                  active_color="#8A1C00")),
@@ -139,12 +137,12 @@ LOOKS.update({
                         caption=dict(plate="#FFFFFF", plate_pad=16, color="#5B1646", stroke=0, shadow=0.15, active_color="#D6457A")),
     "pop_cam": dict(name="Pop cam", skin="pop", pack="pop", pal=dict(acc="#FF3D7F", ink="#2A1B7A"), light=True, tone="red", accent="#E0206A", alt="#FFFFFF", ink="#FFE600",
                     font="Anton-Regular.ttf", ink_text="#2A1B7A", p1="#FFC83D", p2="#FF7A2F",
-                    bgs=[("diag", "#FFC83D", "#FF7A2F"), ("diag", "#FFD95A", "#FF5A3C"), ("diag", "#FFE07A", "#FF8A1F")],
+                    bgs=[("grid", None, "#FFC83D"), ("dotgrid", None, "#FFD95A"), ("lines", None, "#FFB84D")],
                     panel="#FFFFFF", border="#2A1B7A", glow="#FFC83D",
                     caption=dict(upper=True, color="#FFFFFF", stroke=9, stroke_color="#2A1B7A", shadow=0, active_color="#FFE600")),
     "pop_xanh": dict(name="Pop xanh", skin="pop", pack="pop", pal=dict(acc="#FFE600", ink="#2A1B7A"), light=True, tone="blue", accent="#E0206A", alt="#FFFFFF", ink="#FFE600",
                      font="Anton-Regular.ttf", ink_text="#2A1B7A", p1="#7FD8FF", p2="#3D6BFF",
-                     bgs=[("diag", "#7FD8FF", "#3D6BFF"), ("diag", "#9BE8D8", "#2E8BFF"), ("diag", "#8FD0FF", "#5A4DFF")],
+                     bgs=[("grid", None, "#7FD8FF"), ("dotgrid", None, "#9BE8D8"), ("lines", None, "#8FD0FF")],
                      panel="#FFFFFF", border="#2A1B7A", glow="#7FD8FF",
                      caption=dict(upper=True, color="#FFFFFF", stroke=9, stroke_color="#2A1B7A", shadow=0, active_color="#FFE600")),
 })
@@ -154,9 +152,41 @@ LOOKS["swiss"] = dict(name="Swiss", skin="bao_chi", pack="swiss", light=True, to
                      panel="#FFFFFF", border="#10235E", glow="#F2F0EB",
                      caption=dict(font="body_bold", color="#10235E", stroke=0, shadow=0, active_color="#FF4D1F"),
                      caption_media=dict(font="body_bold", color="#FFFFFF", stroke=6, stroke_color="#10235E", shadow=0.4, active_color="#FFB199"))
-NEON = ["dem_vang", "dai_duong", "hoang_hon", "than_cam", "cham_tim", "luc_bao"]
+NEON = ["dem_vang", "dai_duong", "hoang_hon", "than_cam", "cham_tim", "luc_bao"]   # look cũ: chỉ giữ cho dự án đã có look.json
+
+# AURORA (mặc định từ 2.5.52 — giữ tên khoá cho dự án đã có look.json): nền TỐI một màu + lưới / chấm / vạch chuyển động nhẹ (không quả
+# cầu gradient, không hai màu chéo — người dùng không thích), chữ Be Vietnam
+# Pro, cụm nhấn đổ màu dọc, thẻ kính mờ (glass), phụ đề trắng bóng mềm. Video không gắn kênh tự xoay vòng giữa các biến thể này.
+_AU_CAP = dict(font="body_bold", color="#FFFFFF", stroke=0, shadow=0.7)
+LOOKS.update({
+    "aurora_tim": dict(name="Aurora tím", tone="gold", accent="#FFC94D", alt="#FF6FD8", ink="#1A1033", font="BeVietnamPro-ExtraBold.ttf",
+                       glass=True, bgs=[("grid", "#8B6BFF", "#0B0A1C"), ("floor", "#9A7BFF", "#0A091A"), ("dotgrid", "#9A7BFF", "#0C0A1D"), ("lines", "#8B6BFF", "#0B0A1C")],
+                       panel="#1C1640", border="#4B3F8A", glow="#2A1F5C", caption=dict(_AU_CAP, active_color="#FFC94D")),
+    "aurora_xanh": dict(name="Aurora xanh", tone="blue", accent="#5EE7FF", alt="#FFB547", ink="#04202A", font="BeVietnamPro-ExtraBold.ttf",
+                        glass=True, bgs=[("grid", "#4FA8FF", "#070E18"), ("floor", "#5EC8FF", "#060D16"), ("dotgrid", "#5EC8FF", "#060D17"), ("lines", "#4FA8FF", "#070F1A")],
+                        panel="#0F1D3A", border="#2C4A7A", glow="#112A4A", caption=dict(_AU_CAP, active_color="#5EE7FF")),
+    "aurora_hong": dict(name="Aurora hồng", tone="red", accent="#FF8A5B", alt="#7FD4FF", ink="#2A0C12", font="BeVietnamPro-ExtraBold.ttf",
+                        glass=True, bgs=[("grid", "#FF6FA8", "#120811"), ("floor", "#FF7FB0", "#110710"), ("dotgrid", "#FF7FB0", "#110811"), ("lines", "#FF6FA8", "#130912")],
+                        panel="#2A1226", border="#5A2A4A", glow="#3A1630", caption=dict(_AU_CAP, active_color="#FF8A5B")),
+})
+AURORA = ["aurora_tim", "aurora_xanh", "aurora_hong"]
 CHANNEL = {"bat-dong-san": "ban_tin", "chia-se": "swiss", "suc-khoe": "pastel_xanh", "lam-dep": "pastel_hong",
            "giao-duc": "pop_xanh", "fnb": "pop_cam"}
+
+
+# TỐI GIẢN (mặc định từ 2026-12, theo các kênh "minimalism edit" trên TikTok / kiểu Kallaway): nền XÁM TỐI trung tính có chấm /
+# lưới mờ + vignette, đúng MỘT màu đỏ nhấn đặt vào vật cần nhìn, chữ trắng một font, từ khoá gạch chân đỏ. Ba biến thể chỉ khác hoa văn
+# nền (chấm / lưới / vạch kẻ) để các video liền nhau không giống hệt nhau.
+_MIN_CAP = dict(font="body_bold", color="#FFFFFF", stroke=0, shadow=0.6, active_color="#FF4136")
+_MIN = dict(tone="red", accent="#FF3B30", alt="#FFFFFF", ink="#FFFFFF", font="BeVietnamPro-ExtraBold.ttf", glass=True,
+            panel="#1C1C1E", border="#3A3A3C", glow="#1A1A1A", caption=_MIN_CAP, kw_main="underline",
+            pack="minimal", pal=dict(theme="dark"))
+LOOKS.update({
+    "toi_gian_cham": dict(_MIN, name="Tối giản chấm", bgs=[("studio_dots", "#9A9A9A", "#0E0E0E"), ("studio", "#9A9A9A", "#0D0D0D"), ("studio_beam", "#9A9A9A", "#0E0E0E")]),
+    "toi_gian_luoi": dict(_MIN, name="Tối giản lưới", bgs=[("studio_grid", "#9A9A9A", "#0E0E0E"), ("studio_beam", "#9A9A9A", "#0D0D0D"), ("studio", "#9A9A9A", "#0E0E0E")]),
+    "toi_gian_vach": dict(_MIN, name="Tối giản vạch", bgs=[("studio_beam", "#9A9A9A", "#0E0E0E"), ("studio_grid", "#9A9A9A", "#0D0D0D"), ("studio_dots", "#9A9A9A", "#0E0E0E")]),
+})
+MINIMAL = ["toi_gian_cham", "toi_gian_luoi", "toi_gian_vach"]
 
 
 def for_channel(pdir) -> str | None:
@@ -204,8 +234,12 @@ SKIN_CSS = {
 def skin_css(name: str | None) -> str:
     L = LOOKS.get(name or "") or {}
     css = SKIN_CSS.get(L.get("skin", ""), "")
+    motif = any(b[0] in ("grid", "dotgrid", "lines", "floor") or b[0].startswith("studio") for b in L.get("bgs") or ())
+    clear = ".fxbg,.fxgrid{display:none!important}"      # nền lưới của video lộ ra sau khối MG toàn khung (bỏ quầng tròn / hai màu chéo riêng)
     if not css:
-        return ""
+        return f"<style>{clear}</style>" if motif else ""
+    if motif:
+        css += "\n" + clear
     v = (f"--sk-acc:{L['accent']};--sk-ink:{L.get('ink_text', '#FFFFFF')};--sk-p1:{L.get('p1', L['bgs'][0][1])};"
          f"--sk-p2:{L.get('p2', L['bgs'][0][2] or L['bgs'][0][1])}")
     return f"<style>.root,.fxroot{{{v}}}\n{css}</style>"

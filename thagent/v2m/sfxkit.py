@@ -109,7 +109,10 @@ def pick(role: str, k: int) -> dict | None:
     m = manifest().get(role)
     if not m or not m["items"]:
         return None
-    it = m["items"][k % len(m["items"])]
+    import math as _m
+    n = len(m["items"])
+    step = next((s for s in range(n - 1, 0, -1) if _m.gcd(s, n) == 1 and s != 1), 1) if n > 2 else 1
+    it = m["items"][(k * step) % n]          # nhảy bước nguyên tố cùng nhau: đi hết kho, không hai lần liền cùng âm, không lên/xuống đều
     return {"path": str(KIT_DIR / it["file"]), "peak_ms": it["peak_ms"], "gain_db": m["gain_db"]}
 
 
@@ -118,7 +121,7 @@ def auto_events(tl) -> list[dict]:
     """SFX hiện đại sinh từ chính chuyển động của timeline (đỉnh âm = thời điểm hành động), ÍT mà có lực:
     chuyển cảnh → swoosh · chữ lớn mở đầu / câu kết / chữ lớn giữa cảnh → boom (+ riser dâng trước nếu có chỗ) ·
     thẻ, nhãn, mục, icon → blip (thưa) · số liệu → data · ảnh/clip khung nhỏ, tuyến vẽ, camera đi xa → swoosh.
-    Không thay SFX khai báo tay (bỏ sự kiện tự động trong ±0,3s quanh SFX tay). Mật độ ≤ 0,7/giây."""
+    Không thay SFX khai báo tay (bỏ sự kiện tự động trong ±0,3s quanh SFX tay). Mật độ ≤ 0,45/giây, swoosh chuyển cảnh cách nhau ≥ 2,5s."""
     from .render import camera_at
     have = set(manifest())
     R = lambda modern, old: modern if modern in have else old          # kho chưa có bộ hiện đại → vai trò cũ
@@ -202,8 +205,17 @@ def auto_events(tl) -> list[dict]:
         if e.get("riser") and e["role"] == "boom" and e["t"] > 1.3 and "riser" in have and \
                 not any(o is not e and e["t"] - 1.2 < o["t"] < e["t"] - 0.05 and prio.get(o["role"], 9) < 5 for o in out):
             out.append({"t": e["t"] - 0.02, "role": "riser", "why": f"dâng trước {e['why']}"})
-    if tl.duration > 0:                                                  # trần mật độ 0,7/giây: bỏ bớt âm nhẹ nhất
-        cap = int(tl.duration * 0.7)
+    out.sort(key=lambda e: e["t"])                                      # chuyển cảnh dồn dập: swoosh cách nhau ≥ 2,5s (cảnh ngắn cắt im)
+    keep, last_sw = [], -9.0
+    for e in out:
+        if e["role"] in ("swoosh", "whoosh") and e["t"] - last_sw < 2.5:
+            continue
+        if e["role"] in ("swoosh", "whoosh"):
+            last_sw = e["t"]
+        keep.append(e)
+    out = keep
+    if tl.duration > 0:                                                  # trần mật độ 0,45/giây: bỏ bớt âm nhẹ nhất (nghe dễ chịu, không dồn)
+        cap = max(1, int(tl.duration * 0.45))
         if len(out) > cap:
             out.sort(key=lambda e: (prio.get(e["role"], 9), e["t"]))
             out = out[:cap]
@@ -215,3 +227,40 @@ def auto_events(tl) -> list[dict]:
         counters[e["role"]] = k + 1
         e.pop("riser", None)
     return out
+
+
+LIGHT = {"blip", "pop", "click", "tick", "data", "camera", "typing", "swish"}
+SWEEP = {"swoosh", "whoosh", "glitch", "transition"}
+HEAVY = {"boom", "impact", "flash"}
+
+
+def events(tl) -> list[dict]:
+    """MỌI SFX của bản dựng (khai báo trong cảnh + tự động theo chuyển động) sau khi lọc thưa — nghe dễ chịu, không dồn:
+    âm nhẹ (thẻ / mục / số) cách nhau ≥ 1,2s · gió chuyển cảnh ≥ 4s · cú đập ≥ 5s · tổng ≤ 0,4/giây (bỏ âm nhẹ trước).
+    SFX chỉ đích danh file (sfx: "...") của người dùng / Claude giữ nguyên."""
+    ev = [dict(e) for sc in tl.scenes for e in sc.get("audio_events", [])]
+    if tl.theme.get("sfx_auto", True):
+        ev += auto_events(tl)
+    ev.sort(key=lambda e: float(e["t"]))
+
+    def role(e):
+        return e.get("role") or (e["sfx"][5:] if str(e.get("sfx", "")).startswith("role:") else None)
+    keep, last = [], {}
+    for e in ev:
+        r, t = role(e), float(e["t"])
+        if r is None or r == "riser":
+            keep.append(e); continue
+        g = "light" if r in LIGHT else "sweep" if r in SWEEP else "heavy" if r in HEAVY else r
+        gap = {"light": 1.2, "sweep": 4.0, "heavy": 5.0}.get(g, 1.0)
+        if t - last.get(g, -99) < gap or any(abs(t - float(o["t"])) < 0.25 for o in keep):
+            continue
+        last[g] = t
+        keep.append(e)
+    cap = max(2, int(tl.duration * 0.4))
+    if len(keep) > cap:
+        order = sorted(keep, key=lambda e: (role(e) in LIGHT, role(e) in SWEEP, float(e["t"])))
+        drop = {id(e) for e in order[cap:]}
+        keep = [e for e in keep if id(e) not in drop]
+    for e in keep:
+        e.pop("k", None)
+    return keep

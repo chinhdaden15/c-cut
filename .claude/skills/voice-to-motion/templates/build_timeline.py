@@ -17,11 +17,12 @@ Khối có sẵn (s = K.scene(...)):
   ảnh      s.photo(src, t, nhãn, real=False) · s.photos([(src, nhãn, t)…]) · s.before_after(a, b, t_a, t_b) · s.photo_bg(src)
            s.photo_pin(photo_id, rx, ry, "chi tiết", t) — src .jpg/.png = ảnh (zoom chậm); .mp4/.mov = b-roll bo góc, thu nhỏ
            ẢNH PHẢI ĐÚNG CHÍNH XÁC nội dung (references/images-and-broll.md) — tải: python -m thagent.tools img <dự-án> <url> i_ten.jpg "<nguồn>"
-  nhịp     s.spotlight([id…], [t…]) mục đang nói to lên, mục khác lùi · s.keyword("VỊ TRÍ", t) từ khóa bật lên · s.pulse(id, t)
+  nhịp     s.spotlight([id…], [t…]) mục đang nói to lên, mục khác lùi · s.keyword("VỊ TRÍ", t) từ khóa (≤ 1/4 số cảnh; kiểu tự đổi) · s.pulse(id, t)
+           mẫu thiết kế mới cho s.mg("custom"): python -m thagent.hyper blocks <từ khoá> → blocks --src <tên> (đọc mã, dựng lại)
            s.checklist([(chữ, t)…]) dòng hiện + dấu tích · s.steps([(icon, nhãn, t)…]) các bước nối tiếp
            s.mg(kind, t0, t1, …) MG bố cục + chuyển động (chart/money/notif/question/photos/doc/iconrow/chips/compare/checklist/custom;
              at=[giây…] từng mục theo lời) — xem .claude/shared/schemas/talking-head-mg2.md
-           Nền cảnh: K.scene(t0, t1, "…", bg={"style": "gradient"|"charcoal"|"dots"|"spot"|"cream", "color": "#…", "color2": "#…"})
+           Ý TƯỞNG HÌNH: ghi y_tuong.md trước (motif + ≥ 3 cảnh custom) — app chặn xuất nếu thiếu; nền + màu do app chọn (look).
            Icon 3D: "3d:<id>" (tra: python -m thagent.tools icon3d <từ khoá>)
            s.street(("house-chimney", "Căn nhà"), [(icon, nhãn, t)…], t0) sơ đồ mặt đường + tiện ích quanh nhà (BĐS)
            K.beats(t0, t1) gợi ý mốc từ khóa ≈ 2,5s/lần · phụ đề chạy theo lời: kit tự thêm (tắt cảnh: s.captions = False)

@@ -9,7 +9,7 @@ import { CamKey, H, Pt, W, camAt, makeProjector, measure, pathOf, subPath } from
 import { MapStage, Plate, usePlateTextures } from "./kit/MapStage";
 import { MapLabel } from "./kit/callout";
 import { GlassPops, PinPhoto } from "./kit/popup";
-import { BACK, FONT, INOUT, OUT, SAFE, fitSize, prog, textW, win } from "./lib";
+import { BACK, FONT, INOUT, OUT, SAFE, fitDisplay, fitSize, gradText, leadText, prog, textW, win } from "./lib";
 
 // Demo "Palm River – Palm City": ranh KĐT dò theo mép bờ sông / đường trên ảnh vệ tinh Esri, vị trí công trường Palm River theo flycam 2026;
 // lộ trình theo OpenStreetMap; không nói giá bán. Mỗi element chỉ hiện đúng lúc lời đọc nhắc tới.
@@ -55,7 +55,6 @@ const CAM: CamKey[] = [
   k(TT.dur + 0.6, "c_city", 34000, 26, -4),
 ];
 
-const GRAD: Record<string, string> = { gold: "linear-gradient(180deg, #fffbe6 0%, #ffe066 35%, #ffb300 70%, #ff7a00 100%)", red: "linear-gradient(180deg, #fff1f2 0%, #ff8fa3 35%, #ff3b5c 70%, #e0003c 100%)", teal: "linear-gradient(180deg, #f0fdfa 0%, #7ff5e0 35%, #22d3c5 70%, #0ea5a0 100%)", violet: "linear-gradient(180deg, #f5f3ff 0%, #c4b5fd 40%, #8b5cf6 100%)" };
 
 /** chữ nhấn giữa màn hình: từng chữ bật lên, dòng nhấn đổi màu + vạch sáng */
 const Punch: React.FC<{ t: number; a: number; b: number; lines: { text: string; accent?: string; size?: number }[]; y?: number }> = ({ t, a, b, lines, y = 1180 }) => {
@@ -65,14 +64,14 @@ const Punch: React.FC<{ t: number; a: number; b: number; lines: { text: string; 
   return (
     <div style={{ position: "absolute", left: SAFE.l, width: SAFE.r - SAFE.l, top: y - 260, height: 520, opacity: o, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: FONT }}>
       {lines.map((L, li) => {
-        const size = Math.min(L.size ?? 88, fitSize(L.text, SAFE.r - SAFE.l - 30, L.size ?? 88, "800"));
+        const size = L.accent ? Math.min((L.size ?? 88) * 1.25, fitDisplay(L.text, SAFE.r - SAFE.l - 30, (L.size ?? 88) * 1.25)) : Math.min((L.size ?? 88) * 0.7, fitSize(L.text, SAFE.r - SAFE.l - 30, (L.size ?? 88) * 0.7, "800"));
         const words = L.text.split(" ");
         return (
           <div key={li} style={{ position: "relative", display: "flex", gap: size * 0.26, marginTop: li ? 6 : 0 }}>
             {words.map((w, k) => {
               const p = prog(t, a + 0.07 * wi++, 0.45, BACK);
               return (
-                <span key={k} style={{ position: "relative", fontSize: size, fontWeight: 800, lineHeight: 1.15, opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 40}px) scale(${0.85 + 0.15 * p})`, display: "inline-block", whiteSpace: "nowrap", paddingTop: size * 0.28, marginTop: -size * 0.28, paddingBottom: size * 0.2, marginBottom: -size * 0.14, ...(L.accent ? { backgroundImage: GRAD[L.accent], WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 0 1.5px rgba(0,0,0,0.9)) drop-shadow(0 8px 24px rgba(0,0,0,0.75))" } : { color: "#fff", textShadow: "0 4px 18px rgba(0,0,0,0.7)" }) }}>
+                <span key={k} style={{ position: "relative", fontSize: size, fontWeight: 800, lineHeight: 1.15, opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 40}px) scale(${0.85 + 0.15 * p})`, display: "inline-block", whiteSpace: "nowrap", paddingTop: size * 0.28, marginTop: -size * 0.28, paddingBottom: size * 0.2, marginBottom: -size * 0.14, ...(L.accent ? { ...gradText(L.accent), lineHeight: 1.04 } : { ...leadText, fontWeight: 600 }) }}>
                   {w}
                 </span>
               );
@@ -151,19 +150,19 @@ const Caption: React.FC<{ text: string; o: number }> = ({ text, o }) => {
 const TopicTitle: React.FC<{ t: number; a: number; b: number; script: string; big: string; sub: string; grad: string; accent: string }> = ({ t, a, b, script, big, sub, grad, accent }) => {
   const o = win(t, a, b, 0.3, 0.4);
   if (o <= 0) return null;
-  const sW = textW(script, 44, "500") + 18;
-  const bs = Math.min(108, fitSize(big, (SAFE.r - SAFE.l - 30 - sW) * 0.9, 108, "800"));
+  const sW = textW(script, 46, "500") + 18;
+  const bs = Math.min(140, fitDisplay(big, (SAFE.r - SAFE.l - 30 - sW) * 0.92, 140));
   const p1 = prog(t, a, 0.5, OUT);
-  const p2 = prog(t, a + 0.12, 0.6, BACK);
+  const p2 = prog(t, a + 0.12, 0.6, OUT);
   const p3 = prog(t, a + 0.3, 0.6, OUT);
+  void accent;
   return (
-    <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 40, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 18 }}>
-        <span style={{ fontSize: 44, fontWeight: 500, fontStyle: "italic", color: "rgba(255,255,255,0.92)", whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1, textShadow: "0 3px 14px rgba(0,0,0,0.8)" }}>{script}</span>
-        <span style={{ fontSize: bs, fontWeight: 800, lineHeight: 1.0, paddingTop: bs * 0.3, marginTop: -bs * 0.3, marginBottom: -bs * 0.22, whiteSpace: "nowrap", display: "inline-block", transform: `scale(${0.7 + 0.3 * p2})`, transformOrigin: "0% 80%", opacity: Math.min(1, p2 * 1.5), backgroundImage: GRAD[grad], WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 0 1.5px rgba(0,0,0,0.9)) drop-shadow(0 8px 24px rgba(0,0,0,0.7))", paddingBottom: bs * 0.24 }}>{big}</span>
+    <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 30, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 20 }}>
+        <span style={{ ...leadText, fontSize: 50, whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1 }}>{script}</span>
+        <span style={{ ...gradText(grad), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * bs * 0.22}px) scale(${1.08 - 0.08 * p2})`, transformOrigin: "0% 80%", opacity: Math.min(1, p2 * 2.5) }}>{big}</span>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 6, clipPath: `inset(-10px ${(1 - p3) * 100}% -10px 0)` }}>
-        <div style={{ width: 46, height: 4, borderRadius: 2, background: accent }} />
+      <div style={{ marginTop: 2, clipPath: `inset(-10px ${(1 - p3) * 100}% -10px 0)` }}>
         <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "0.16em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 3px 12px rgba(0,0,0,0.85)" }}>{sub}</span>
       </div>
     </div>
@@ -204,10 +203,10 @@ const Kicker: React.FC<{ text: string; o: number; y: number; accent: string }> =
   );
 const BigText: React.FC<{ text: string; o: number; s: number; y: number; size: number; grad?: string; color?: string; sub?: string }> = ({ text, o, s, y, size, grad, color = "#fff", sub }) => {
   if (o <= 0) return null;
-  const fs = fitSize(text, SAFE.r - SAFE.l - 120, size, "800");
+  const fs = grad ? fitDisplay(text, SAFE.r - SAFE.l - 120, size * 1.15) : fitSize(text, SAFE.r - SAFE.l - 120, size, "800");
   return (
     <div style={{ position: "absolute", left: 0, width: W, top: y, textAlign: "center", fontFamily: FONT, opacity: o, transform: `translateY(${(1 - s) * 40}px) scale(${0.85 + 0.15 * s})` }}>
-      <div style={{ fontSize: fs, fontWeight: 800, lineHeight: 1.1, paddingTop: fs * 0.2, ...(grad ? { backgroundImage: GRAD[grad], WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" } : { color }) }}>{text}</div>
+      <div style={{ fontSize: fs, fontWeight: 800, ...(grad ? { ...gradText(grad), lineHeight: 1.04, paddingTop: fs * 0.26, marginTop: -fs * 0.12, paddingBottom: fs * 0.12, marginBottom: -fs * 0.12 } : { color, lineHeight: 1.1, paddingTop: fs * 0.2 }) }}>{text}</div>
       {sub ? <div style={{ marginTop: 10, fontSize: 32, fontWeight: 700, letterSpacing: "0.16em", color: "rgba(255,255,255,0.75)" }}>{sub}</div> : null}
     </div>
   );
@@ -383,11 +382,12 @@ export const DuAn: React.FC = () => {
   /** callout có ảnh thật + đường chỉ về đúng điểm (kiểu đã duyệt ở các demo trước) */
   const photo = (q: Pt, key: string, kicker: string, name: string, a: number, b: number, accent = BRAND) => {
     const p = HAVE.has(`duan/img/${key}.jpg`) ? P(q) : null;
-    return p ? <PinPhoto key={key + a} p={p} src={staticFile(`duan/img/${key}.jpg`)} title={name} kicker={kicker} accent={accent} t={t} a={a} b={b} /> : null;
+    const p0 = makeProjector(camAt(CAM, a))(q[0], q[1]);      // vị trí lúc thẻ hiện → chốt bố cục, sau đó dính theo ghim
+    return p ? <PinPhoto key={key + a} p={p} p0={p0} src={staticFile(`duan/img/${key}.jpg`)} title={name} kicker={kicker} accent={accent} t={t} a={a} b={b} /> : null;
   };
   const pill = (q: Pt, text: string, a: number, b: number, color: string, size = 26) => {
     const p = P(q);
-    return p ? <MapLabel p={p} text={text} accent={color} size={size} o={win(t, a, b, 0.3, 0.4)} /> : null;
+    return p ? <MapLabel p={p} p0={makeProjector(camAt(CAM, a))(q[0], q[1])} text={text} accent={color} size={size} o={win(t, a, b, 0.3, 0.4)} /> : null;
   };
 
   // các đoạn bản đồ có thẻ thông tin → nền bản đồ mất màu, mờ nhẹ

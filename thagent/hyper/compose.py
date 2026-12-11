@@ -23,6 +23,8 @@ DEFAULT_FONTS = [
     {"family": "Be Vietnam Pro", "file": str(FONT_DIR / "BeVietnamPro-Medium.ttf"), "weight": "500"},
     {"family": "Be Vietnam Pro", "file": str(FONT_DIR / "BeVietnamPro-Bold.ttf"), "weight": "700"},
     {"family": "Be Vietnam Pro", "file": str(FONT_DIR / "BeVietnamPro-ExtraBold.ttf"), "weight": "800"},
+    {"family": "Playfair Display", "file": str(FONT_DIR / "PlayfairDisplay-Italic-VF.ttf"), "weight": "400 900", "style": "italic"},
+    {"family": "Anton", "file": str(FONT_DIR / "Anton-Regular.ttf"), "weight": "400"},
 ]
 ROLE = {"black": ("Montserrat", 900), "display": ("Montserrat", 800), "bold": ("Montserrat", 700), "semi": ("Montserrat", 600),
         "medium": ("Montserrat", 500), "light": ("Montserrat", 400), "body": ("Be Vietnam Pro", 500), "body_bold": ("Be Vietnam Pro", 700)}
@@ -366,7 +368,7 @@ def build(s: dict, proj: Path) -> Path:
         dst.parent.mkdir(exist_ok=True)
         if not dst.exists():
             shutil.copy2(p, dst)
-        faces.append(f"@font-face{{font-family:'{f['family']}';src:url('assets/fonts/{p.name}');font-weight:{f.get('weight', '400')};font-display:block}}")
+        faces.append(f"@font-face{{font-family:'{f['family']}';src:url('assets/fonts/{p.name}');font-weight:{f.get('weight', '400')};font-style:{f.get('style', 'normal')};font-display:block}}")
     from .. import fonts as FT
     if FT.display() and FT.current() not in FT.SCRIPT:
         src = Path(FT.display())

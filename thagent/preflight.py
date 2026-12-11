@@ -97,6 +97,8 @@ def check(pid: str, stills: bool = False) -> list[tuple[str, str]]:
     trimmed = trim_tail_gaze(c)
     pl = c.project.plan
     T.build_mapping(pl)
+    from . import neon as _NE
+    _NE.set_style(pl)                                   # đo cỡ chữ theo đúng phong cách sẽ dựng
     from . import th_rules as TR
     for m in TR.apply(pl, c.project.words, c.dir):     # công thức đã chốt: app tự đưa kế hoạch về đúng
         print("[tự chỉnh]", m)

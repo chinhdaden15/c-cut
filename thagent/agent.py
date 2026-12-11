@@ -219,8 +219,8 @@ Nhiệm vụ (KHÔNG render — app tự xuất cả dọc lẫn ngang sau khi b
    MOTION GRAPHICS BỐ CỤC + CHUYỂN ĐỘNG (ưu tiên cho số liệu / liệt kê / so sánh / câu hỏi / tài liệu / thông báo): s.mg(kind, t0, t1, …)
    — chart · money · notif · question · photos · doc · iconrow · chips · compare · checklist · custom (tự thiết kế html/css/GSAP theo chủ đề);
    at=[giây voice…] để từng mục hiện đúng lúc nói. Định dạng: .claude/shared/schemas/talking-head-mg2.md. ≥ 3 mẫu khác nhau mỗi video.
-   NỀN ĐƠN GIẢN (bắt buộc): K.scene(..., bg={{"style": "gradient"|"charcoal"|"dots"|"spot"|"cream", "color": "#…", "color2": "#…"}}) — 1–2 kiểu
-   cho cả video, màu theo chủ đề; không nền rối. ICON 3D: "3d:<id>" (tra: .venv/bin/python -m thagent.tools icon3d <từ khoá>), nhận ra ngay đúng vật.
+   NỀN + MÀU DO APP CHỌN (look TỐI GIẢN: nền gần đen + ánh sáng mềm chuyển động chậm, lưới / chấm chỉ quanh giữa khung, MỘT màu đỏ nhấn, chữ trắng một font, từ khoá gạch chân đỏ — theo 5 nguyên tắc tối giản trong skill — chữ / thẻ / icon / số
+   tự dựng bằng HyperFrames lúc xuất): KHÔNG tự đặt mã màu nền / tone / bg style; không nền rối. XƯƠNG SỐNG video = bộ cảnh tối giản s.mg("m_title"|"m_object"|"m_words"|"m_nodes"|"m_compare"|"m_number"|"m_steps"|"m_chart") (≥ 60% cảnh, ≥ 5 kiểu, xen theme="paper"; vật thật tách nền: tools cutout) — không icon phát sáng / thẻ kính / chữ gradient. ICON 3D: "3d:<id>" (tra: .venv/bin/python -m thagent.tools icon3d <từ khoá>), nhận ra ngay đúng vật.
    check báo “hình đứng im” / “khung trống” là LỖI — phải thêm nhịp cho hết.
    CHỈ thay phần giữa “THAY TỪ ĐÂY” và “HẾT phần nội dung” theo lời của file: chia cảnh bằng mốc K.find("cụm từ"), chọn khối hợp nội dung,
    chọn theme (dark | warm | map) theo lĩnh vực. KHÔNG tự đặt toạ độ/cỡ chữ — kit tự bố cục cả dọc lẫn ngang.
@@ -388,7 +388,8 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     if style == "motion-maps":              # Motion Maps: dựng dự án Remotion <pdir>/rmap, app xuất
         return SYSTEM_MOTIONMAPS.format(pid=pid, pdir=pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
-        return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + FACT_RULES
+        from .v2m.variety import prompt_block as fresh
+        return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + fresh(pdir) + FACT_RULES
                 + prompt_block("voice-to-motion") + taste_block(style) + WAIT_RULE)
     base = STYLE_PROMPTS.get(style)
     if base is None:
@@ -397,6 +398,9 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     if style == "talking-head-style":
         from .variety import prompt_block as vb
         extra = vb()                                   # công thức nhịp + video gần đây (tránh lặp)
+    if style == "voice-to-motion":
+        from .v2m.variety import prompt_block as fresh
+        extra = fresh(pdir)                            # ý tưởng hình riêng + mẫu các video gần đây cần tránh
     return base.format(pid=pid, pdir=pdir, style=style) + FACT_RULES + extra + prompt_block(style) + taste_block(style) + WAIT_RULE
 
 class Session:

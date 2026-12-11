@@ -65,6 +65,8 @@ def _tone(t: str) -> str:
 
 
 def _col(t: str) -> np.ndarray:
+    if N.minimal():
+        return _hex(N._min_fill(_tone(t)))
     return _hex(N.PALETTES[_tone(t)][2])
 
 
@@ -166,6 +168,12 @@ def glow_layer(h: int, w: int, draw, color: str, width: int = 6, blur: float = 1
     m = np.zeros((h, w), np.uint8)
     draw(m, width)
     m = m.astype(np.float32) / 255.0
+    if N.minimal():                                   # tối giản: nét gọn màu nhấn đỏ, không quầng sáng
+        m = cv2.GaussianBlur(m, (0, 0), 0.7)
+        out = blank(h, w)
+        out[..., :3] = _hex(N.MIN_ACC) * m[..., None]
+        out[..., 3] = m
+        return out
     g = np.clip(cv2.GaussianBlur(m, (0, 0), blur) * 0.9, 0, 1)
     a = np.clip(m + g, 0, 1)
     out = blank(h, w)
@@ -184,6 +192,8 @@ def _kind(a: np.ndarray, kind: str, **kw) -> np.ndarray:
 
 def T(text: str, size: int, tone: str = "white", role: str = "display", glow: float = 0.9) -> np.ndarray:
     t = N.text_sprite(str(text), role, int(size), tone, glow_k=glow)
+    if N.minimal():
+        return t                                                            # tối giản: không vệt sáng lướt qua
     return _kind(t, "main") if size >= 90 and tone != "white" else t       # chữ nhấn → vệt sáng lướt qua
 
 
@@ -335,6 +345,30 @@ def glass_panel(content: np.ndarray, tint: str, accent: str, padx: int = 46, pad
     y0, y1, x0, x1 = _ink(content, 0.3)
     cw, ch = x1 - x0, y1 - y0
     w, h, sp = cw + 2 * padx, ch + 2 * pady, 34
+    if N.minimal():                                   # tối giản: thẻ ĐẶC than tối (giấy ngà nếu tint light), viền mảnh, bóng mềm — không kính / vệt sáng
+        r = min(r, 30)
+        m = _rrect(h, w, r)
+        panel = blank(h + 2 * sp, w + 2 * sp)
+        panel[..., 3] = np.roll(cv2.GaussianBlur(np.pad(m, sp), (0, 0), 18) * 0.45, 12, 0)
+        core = blank(h, w)
+        light = tint == "light"
+        col = np.array([0.95, 0.94, 0.92] if light else [0.075, 0.075, 0.075], np.float32)
+        core[..., :3] = col * 0.94 * m[..., None]
+        core[..., 3] = 0.94 * m
+        edge = np.clip(m - cv2.erode(m, np.ones((3, 3), np.uint8)), 0, 1) * (0.1 if light else 0.16)
+        ec = np.zeros(3, np.float32) if light else np.ones(3, np.float32)
+        core[..., :3] = core[..., :3] * (1 - edge[..., None]) + ec * edge[..., None]
+        core[..., 3] = np.clip(core[..., 3] + edge, 0, 1)
+        over(panel, core, sp, sp)
+        gm = np.zeros(panel.shape[:2], np.float32)
+        gm[sp:sp + h, sp:sp + w] = m
+        panel = _kind(panel, "glass", gmask=gm)
+        out = blank(*panel.shape[:2]).view(Lay)
+        ox, oy = sp + padx - x0, sp + pady - y0
+        over(out, panel, 0, 0)
+        over(out, content, ox, oy)
+        out.parts = [(0, 0, panel, 0)] + [(ox + x, oy + y, p_, None if t is None else t + 4) for x, y, p_, t in leaves(content)]
+        return out
     m = _rrect(h, w, r)
     tc = np.array([1, 1, 1], np.float32) if tint == "light" else np.array([0.02, 0.03, 0.06], np.float32)
     ta = 0.16 if tint == "light" else 0.36
@@ -678,6 +712,8 @@ def _ease(x: float) -> float:
 def _back(x: float) -> float:
     """ease-out-back: vượt ~8% rồi về — kiểu pop của chữ Talking Head."""
     x = min(max(x, 0), 1)
+    if N.minimal():                                   # tối giản: vào nhanh rồi đậu êm (expo), không nảy vượt
+        return 1 - 2 ** (-10 * x) if x < 1 else 1.0
     c = 1.9
     return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
 

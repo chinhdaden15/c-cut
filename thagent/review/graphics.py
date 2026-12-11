@@ -340,12 +340,13 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
                 cy_ = seg_y.get(s["id"]) if seg_y else None
                 band = (0, cy_ - cap_h / 2, W, cy_ + cap_h / 2) if cy_ else None
                 sub = int(size * SUB_RATIO) if t.get("sub") else 0
-                ex, cy, mw, sc = _emph_pos(edit, pdir, fmt, s, at, d, w_txt, size * 1.05 + sub * 1.55, band)
+                SG = 1.3     # dòng phụ đứng SÁT chữ nhấn (hở ≈ 0,2 cỡ dòng phụ, vẫn chừa dấu chồng) — luật chung mọi skill
+                ex, cy, mw, sc = _emph_pos(edit, pdir, fmt, s, at, d, w_txt, size * 1.05 + sub * SG, band)
                 k_ = sc * (max(0.6, mw / (w_txt * sc)) if w_txt * sc > mw else 1.0)
                 size, sub = int(size * k_), int(sub * max(k_, 0.85))
-                top = cy - (size * 1.05 + sub * 1.55) / 2
+                top = cy - (size * 1.05 + sub * SG) / 2
                 o = {"id": oid("emph"), "type": "text", "text": t["text"], "font": "black", "size": size, "color": "#FFFFFF",
-                     "space": "screen", "x": ex, "y": top + sub * 1.55 + size * 0.525, "max_w": mw, "stroke": 6,
+                     "space": "screen", "x": ex, "y": top + sub * SG + size * 0.525, "max_w": mw, "stroke": 6,
                      "stroke_color": "#000000", "shadow": 0.6, "line_h": 1.02, "layer": 25}
                 if t.get("hl"):
                     o["highlight"] = {"match": t["hl"], "color": acc}

@@ -181,6 +181,13 @@ def apply(plan, words, pdir=None) -> list[str]:
             done = start + max(s.delay_frames for s in mains) + 9
             nxt = tw[last + 1][0] if last + 1 < len(tw) else plan.duration_frames
             end = max(nxt + g.exit_frames, done + int(0.3 * fps) + g.exit_frames)   # preflight cần ≥ 0.25s (int(0.25*30)=7 frame = 0.23s → lỗi)
+            nw = sum(len(x.text.split()) for x in mains)          # đủ thời gian ĐỌC sau khi chữ hiện hết (người dùng chốt 2026-12)
+            hold = int(fps * min(2.4, max(1.1, 0.3 * nw)))
+            nxt_block = min([int(x.start) for x in plan.text_groups if x.enabled and x is not g and int(x.start) > start]
+                            + [int(m["start"]) for m in plan.mg2 if m.get("enabled", True) and int(m["start"]) > start]
+                            + [int(L["start"]) for L in (getattr(plan, "layouts", None) or []) if int(L["start"]) > start]
+                            + [plan.duration_frames])
+            end = max(end, min(done + hold + g.exit_frames, nxt_block))
             end = min(end, plan.duration_frames)
             if (g.start, g.end) != (start, end):
                 log.append(f"{g.id}: {g.start}–{g.end} → {start}–{end} (hiện đúng lúc nói, tắt khi sang lời mới)")

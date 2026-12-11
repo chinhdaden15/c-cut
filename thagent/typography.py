@@ -131,6 +131,16 @@ def ease_in_cubic(t):
     return t ** 3
 
 
+def _mz() -> bool:
+    from . import neon
+    return neon.minimal()
+
+
+def ease_out_expo(t):
+    t = clamp01(t)
+    return 1.0 if t >= 1 else 1 - 2 ** (-10 * t)
+
+
 def ease_out_back(t, s=1.7):
     t -= 1
     return t * t * ((s + 1) * t + s) + 1
@@ -149,8 +159,13 @@ def preset_state(g: TextGroup, si: int, f: int) -> dict | None:
     if span.motion:
         e2 = clamp01((f - start + 1) / max(_enter(g, span), 1))
         m = span.motion
-        if m == "pop":
+        if m == "pop" and _mz():                       # tối giản: đập vào (to → vừa) mờ → nét, không nảy
+            k = ease_out_expo(e2); st["s"] = 1.08 - 0.08 * k; st["o"] = clamp01(e2 * 2.5); st["b"] = (1 - k) * 12   # nhoè → nét, trồi lên nhẹ
+            st["dy"] = (1 - k) * span.size * 0.22
+        elif m == "pop":
             st["s"] = 0.6 + 0.4 * ease_out_back(e2, 2.0); st["o"] = clamp01(e2 * 2.5); st["b"] = (1 - e2) * 8
+        elif m == "icon" and _mz():
+            k = ease_out_expo(e2); st["s"] = 0.85 + 0.15 * k; st["o"] = clamp01(e2 * 3); st["b"] = (1 - k) * 8
         elif m == "icon":
             st["s"] = 0.2 + 0.8 * ease_out_back(e2, 2.6); st["o"] = clamp01(e2 * 3)
         elif m == "write":
@@ -168,6 +183,11 @@ def preset_state(g: TextGroup, si: int, f: int) -> dict | None:
     if p == "caption":
         st["o"] = e
         st["dy"] = (1 - ease_out_cubic(e)) * 14
+    elif (main_pop or (p == "staggered_phrase" and span.font_role in ("emphasis", "decorative"))) and _mz():
+        k = ease_out_expo(e)
+        st["s"] = 1.35 - 0.35 * k
+        st["o"] = clamp01(e * 2.5)
+        st["b"] = (1 - k) * 16
     elif main_pop or (p == "staggered_phrase" and span.font_role in ("emphasis", "decorative")):
         st["s"] = 0.55 + 0.45 * ease_out_back(e)
         st["o"] = clamp01(e * 2.2)
@@ -215,13 +235,15 @@ def hit_frame(g: TextGroup) -> int:
 def group_extent(g: TextGroup, skip_icons: bool = False) -> tuple[float, float, float, float]:
     """bbox (x0,y0,x1,y1) của nhóm quanh điểm neo (0,0) ở trạng thái nghỉ."""
     xs0, ys0, xs1, ys1 = [], [], [], []
-    for s in g.spans:
+    g = _two_tier(g)
+    mi = _main_idx(g) if _mz() else None
+    for k, s in enumerate(g.spans):
         if skip_icons and s.style == "icon":
             continue
         h, w = span_sprite(s).shape[:2]
         cx = s.dx + _align_offset(g, w)
         xs0.append(cx - w / 2); xs1.append(cx + w / 2)
-        ys0.append(s.dy - h / 2); ys1.append(s.dy + h / 2)
+        ys0.append(s.dy - h / 2); ys1.append(s.dy + h / 2 + (s.size * 0.13 if k == mi else 0))   # chừa gạch đỏ
     return min(xs0), min(ys0), max(xs1), max(ys1)
 
 
@@ -233,9 +255,98 @@ def _align_offset(g: TextGroup, w: float) -> float:
     return 0.0
 
 
+def _baseline(spr: np.ndarray) -> float:
+    """dòng chân chữ trong sprite: phần lớn cột có nét kết thúc ở đây (bỏ dấu nặng / chân g, y)."""
+    a = spr[..., 3] if spr.ndim == 3 else spr
+    cols = np.where(a.max(0) > 0.6)[0]
+    if not len(cols):
+        return a.shape[0] * 0.75
+    low = np.array([np.where(a[:, c] > 0.6)[0].max() for c in cols])
+    return float(np.percentile(low, 70)) + 1
+
+
+def _two_tier(g: TextGroup) -> TextGroup:
+    """tiêu đề kiểu Motion Maps (TopicTitle): nhóm 2 dòng chữ CÙNG cỡ ("Dự án / Palm River", "View / Vĩnh viễn") →
+    dòng đầu thành chữ dẫn NGHIÊNG mảnh trắng (~0.42 cỡ), dòng sau IN HOA đậm gradient; hai chữ chung chân chữ trên một hàng
+    (chữ dẫn bên trái). Hàng quá rộng (> 84% khung) → chữ dẫn nằm trên, căn trái theo chữ chính. Nhóm đã thiết kế cỡ khác giữ nguyên."""
+    if not _mz() or len(g.spans) != 2 or any(s.style != "neon" or s.motion == "words" for s in g.spans):
+        return g
+    a, b = g.spans
+    if a.size < b.size * 0.65 or a.dy >= b.dy:             # đã thiết kế chữ dẫn nhỏ / thứ tự khác → giữ
+        return g
+    from . import neon
+    pal = b.palette if b.palette in neon.GRADS else neon.ACCENT["v"]
+    b = b.model_copy(update=dict(text=b.text.upper(), neon_role="display", palette=pal, size=int(b.size * 1.22)))   # Anton hẹp → to hơn
+    lead = a.model_copy(update=dict(size=max(34, int(b.size * 0.40)), neon_role="script", palette="white"))
+    sb, sl = span_sprite(b), span_sprite(lead)
+    hb, wb = sb.shape[:2]
+    hl, wl = sl.shape[:2]
+    yb0, yb1, xb0, xb1 = _ink_box(sb)
+    yl0, yl1, xl0, xl1 = _ink_box(sl)
+    gap = b.size * 0.16
+    tot = (xl1 - xl0) + gap + (xb1 - xb0)
+    cx_b = b.dx + _align_offset(g, wb)                     # tâm sprite chữ chính hiện tại (so với neo nhóm)
+    if tot <= 1080 * 0.84:
+        left = cx_b - wb / 2 + xb0 + (xb1 - xb0) / 2 - tot / 2   # cả hàng căn giữa theo chữ chính cũ
+        bx = left + (xl1 - xl0) + gap - xb0 + wb / 2 - _align_offset(g, wb)
+        base = b.dy - hb / 2 + _baseline(sb)
+        ly = base - _baseline(sl) + hl / 2
+        lx = left - xl0 + wl / 2 - _align_offset(g, wl)
+        return g.model_copy(update=dict(spans=[lead.model_copy(update=dict(dx=lx, dy=ly)), b.model_copy(update=dict(dx=bx))]))
+    top_b = b.dy - hb / 2 + yb0
+    left_b = cx_b - wb / 2 + xb0
+    lead = lead.model_copy(update=dict(dy=top_b - b.size * 0.14 - (yl1 - hl / 2),
+                                       dx=left_b - xl0 + wl / 2 - _align_offset(g, wl)))
+    return g.model_copy(update=dict(spans=[lead, b]))
+
+
+def _ink_box(spr: np.ndarray, thr: float = 0.6) -> tuple[int, int, int, int]:
+    """khung NÉT chữ (bỏ bóng mờ): y0, y1, x0, x1 trong sprite."""
+    a = spr[..., 3] if spr.ndim == 3 else spr
+    ys, xs = np.where(a > thr)
+    if not len(ys):
+        return 0, a.shape[0], 0, a.shape[1]
+    return int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
+
+
+def _main_idx(g: TextGroup) -> int | None:
+    idx = [i for i, s in enumerate(g.spans) if s.style == "neon" and s.motion != "words"]
+    return max(idx, key=lambda i: g.spans[i].size) if idx else None
+
+
+def _underline(layer, g: TextGroup, f: int, ax: float, ay: float):
+    """vạch nhấn vàng ngắn dưới mép trái chữ chính, chạy ra ngay sau khi chữ đậu; nằm DƯỚI dấu nặng / chân chữ."""
+    i = _main_idx(g)
+    if i is None:
+        return
+    s = g.spans[i]
+    st = preset_state(g, i, f)
+    if st is None:
+        return
+    from . import neon
+    t0 = g.start + s.delay_frames + int(g.enter_frames * 0.7)
+    u = ease_out_expo((f - t0 + 1) / 9)
+    if u <= 0.01:
+        return
+    spr = span_sprite(s)
+    h, w = spr.shape[:2]
+    iy0, iy1, ix0, ix1 = _ink_box(spr)
+    bw, bh = max(8, int(s.size * 0.42 * u)), max(4, int(s.size * 0.045))   # vạch ngắn màu nhấn dưới mép trái (kiểu TopicTitle)
+    left = ax + s.dx + _align_offset(g, w) - w / 2
+    x0 = int(round(left + ix0))
+    y0 = int(round(ay + s.dy - h / 2 + iy1 + s.size * 0.12))   # khe dưới nét thấp nhất (dấu nặng, chân g/y)
+    c = np.array(hex_rgb(neon.MIN_ACC), np.float32) / 255.0
+    bar = np.zeros((bh, bw, 4), np.float32)
+    bar[..., :3] = c
+    bar[..., 3] = 1
+    _blend(layer, bar * st["o"], x0, y0)
+
+
 def draw_group(layer: np.ndarray, g: TextGroup, f: int, ax: float, ay: float):
     """Vẽ nhóm g vào layer RGBA premultiplied (float32), neo tại (ax, ay) px."""
     H, W = layer.shape[:2]
+    g = _two_tier(g)
+    # vạch ngắn dưới chữ chính: bỏ (người dùng chê 2026-12-10)
     for i, s in enumerate(g.spans):
         if s.motion == "words":
             _draw_words(layer, g, s, f, ax, ay)
@@ -253,7 +364,7 @@ def draw_group(layer: np.ndarray, g: TextGroup, f: int, ax: float, ay: float):
             pos = st["wipe"] * (w0 + edge)
             ramp = np.clip((pos - np.arange(w0)) / edge, 0, 1).astype(np.float32)
             spr = spr * ramp[None, :, None]
-        if s.echo:
+        if s.echo and not _mz():                      # tối giản: bỏ viền rỗng lan ra (echo)
             # viền rỗng lan ra từ điểm nhấn của span (≈ lúc chạm vị trí)
             t0 = g.start + s.delay_frames + int(_enter(g, s) * 0.5)
             k = (f - t0) / 16

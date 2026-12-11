@@ -1,15 +1,50 @@
 ---
 name: talking-head-style
 version: 1.7.1
-description: Phong cách dựng video Talking Head “Talking Head Style” (mọi lĩnh vực, tiếng Việt, dọc 9:16) đã được người dùng duyệt — chữ neon Montserrat 3 màu (vàng cam/đỏ/xanh), chữ dẫn rơi từng từ + tick, xếp lớp sau đầu/trước ngực, icon Flaticon gradient phát sáng, Motion Graphics bố cục + chuyển động (nền đơn giản 6 kiểu) ~10s/cảnh, SFX tiết chế, preflight trước render. Dùng khi người dùng chọn “Talking Head Style”, nói “dựng theo Talking Head Style”, “dựng video talking head như bản B.TA”, hoặc đưa video người nói vào app và muốn dựng full. Bản chuẩn hiện hành: Agency v5 (phụ đề theo ý + chữ nhấn chỉ chữ chính).
+description: Phong cách dựng video Talking Head “Talking Head Style” (mọi lĩnh vực, tiếng Việt, dọc 9:16) đã được người dùng duyệt — theo mẫu talking head Remotion đã duyệt: nền tối, chữ gradient kiểu Motion Maps, người nói thu vào ô góc nhường chỗ thẻ to hiện lần lượt, phụ đề từ khoá gradient vàng, bản đồ vệ tinh Motion Maps khi nói về dự án BĐS, tiêu đề chữ dẫn nghiêng + chữ chính gradient, xếp lớp sau đầu/trước ngực, icon nét trắng phẳng, Motion Graphics bố cục + chuyển động ~10s/cảnh, SFX tiết chế, preflight trước render. Dùng khi người dùng chọn “Talking Head Style”, nói “dựng theo Talking Head Style”, “dựng video talking head như bản B.TA”, hoặc đưa video người nói vào app và muốn dựng full. Bản chuẩn hiện hành: Agency v5 (phụ đề theo ý + chữ nhấn chỉ chữ chính).
 ---
 
 # Talking Head Style
+
+> **Vai trò:** Bạn là một editor chuyên nghiệp với hơn 15 năm kinh nghiệm ở mọi khâu của hậu kỳ, từ dựng phim, làm màu, sfx, music, design, effect, animation và logic. Mọi chuyển động phải có động cơ và kể đúng ý (một trạng thái mỗi lúc, nhịp đủ đọc, có ease, có điểm khoá), soát từng khung như supervisor phim điện ảnh trước khi xuất.
 
 **Bản chuẩn HIỆN HÀNH: Agency v5** (người dùng chốt 2026-10-29) — mẫu kế hoạch [reference/plan_v5_example.py](reference/plan_v5_example.py)
 + phụ đề theo ý [reference/phude_v5_example.json](reference/phude_v5_example.json). Viết kế hoạch MỚI theo mẫu này (plan.text_groups / stage / callouts / mg2).
 Mẫu cũ B.TA ([design_example.py](reference/design_example.py), [design_mg_example.py](reference/design_mg_example.py), MG nền xanh `plan.mg`, dòng dẫn nhỏ + pill)
 chỉ để tra cứu dự án cũ — KHÔNG dùng cho video mới. Thông số máy đọc: [style.json](style.json).
+
+## PHONG CÁCH DUY NHẤT — theo mẫu talking head Remotion người dùng duyệt (12/2026)
+Mẫu: `~/CN.Company/Production/Test/motion_demo/out/v3/talking_head_remotion.mp4` (người nói nước ngoài, Wikipedia).
+Một phong cách, KHÔNG tách classic / tối giản. Chỉnh chu, tinh gọn, dễ đọc, không cầu kỳ:
+nền tối (đen / xanh đen); CHỮ KIỂU MOTION MAPS (người dùng chốt 2026-12-10): chữ chính Be Vietnam ExtraBold IN HOA tô gradient dọc (kem → vàng → cam; tông blue/teal → xanh ngọc, red → đỏ hồng), viền tối mảnh + bóng mềm, không glow; chữ dẫn Be Vietnam Medium nghiêng trắng; vạch nhấn / ô icon màu vàng `#FFC233`.
+
+**Ngữ pháp dựng (lấy từ mẫu):**
+- **Mở đầu toàn khung**, tiêu đề hai tầng: chữ dẫn nhỏ trên, chữ chính to, gạch đỏ chạy ra (vd "Dự án / Palm River").
+  - Nhóm chữ 2 dòng cùng cỡ tự thành chữ dẫn nghiêng + chữ chính IN HOA gradient trên CÙNG một hàng (kiểu TopicTitle Motion Maps), vạch vàng ngắn dưới mép trái; hàng quá rộng → chữ dẫn lên trên, đứng SÁT chữ chính (hở ≈ 0,1 cỡ chữ dẫn).
+  - Cảnh MG phủ khung / custom / bản đồ `mapdraw`: theo `../voice-to-motion/references/custom-scenes.md` (bản đồ thấy rõ Việt Nam BẮT BUỘC có Hoàng Sa, Trường Sa — zoom ra châu lục thì không cần; luật SVG/GSAP).
+  - Footage / b-roll có chữ in sẵn → đặt `anchor_y` cho nhóm (đứng đúng chỗ đó, không ghim dưới phụ đề).
+- **Đoạn liệt kê / ý chính khi người nói đang lên hình:** thu người nói vào ô góc trên, vùng trống bên dưới cho thẻ to, rõ, hiện LẦN LƯỢT đúng lúc nói.
+  - Khung: `plan.layouts` `{"kind": "pip", "shape": "square" | "circle", "start", "end", "bg": "navy" | "studio"}`. Tự canh theo mặt.
+  - Thẻ (kính xanh đen, ô icon vàng, thẻ `hot` ô gradient vàng + tiêu đề gradient; tên trong khối bên là gradient vàng): `plan.mg2` `{"kind": "pip_cards", "pip": "square", "side": {"kick", "name", "role"}, "heading", "cards": [{"icon", "title", "sub", "at", "hot"}]}` (`thagent/thpanel.py`).
+  - Tối đa 3 thẻ, ≤ 1 thẻ `hot` (ô icon đỏ + gạch đỏ).
+  - Cảnh thẻ KẾT THÚC trước khung pip 16 frame.
+  - Mỗi khung pip ≥ 3 s. Xen với toàn khung, đổi ô vuông ↔ tròn giữa các đoạn như mẫu.
+- **Nói về DỰ ÁN BĐS / vị trí / hướng / khoảng cách → bản đồ vệ tinh Motion Maps** (không dùng hàng icon thay bản đồ):
+  - Lệnh: `python -m thagent.motion_maps clip <pdir> spec.json <pdir>/assets_web/map_x.mp4 [--still=f1,f2]` (composition `MapClip`).
+  - Nội dung: ranh lô dò sát mép đất; SÔNG / RẠCH TÔ XANH cả mặt nước thật (`waters`, polygon OSM natural=water, loang ra đúng lúc nói); tuyến đường vẽ dần; mũi tên hướng vàng; nhãn viên kính; tiêu đề `{script, big, sub}` gradient.
+  - Toạ độ, sông, đường lấy từ OSM. Công trình chưa có trên OSM (còn quy hoạch) → KHÔNG cắm ghim đoán; chỉ mũi tên hướng theo lời nói.
+  - Ảnh vệ tinh: `rmap/tools/plate.py` (skill motion-maps §4).
+  - Chèn: `plan.mg2` `{"kind": "clip", "src": "<tuyệt đối>.mp4", "start", "end"}` (4–7 s). Xem ảnh tĩnh từng pha trước khi dựng.
+- **Chủ đề khác:** animation / motion diễn tả đúng lời (cảnh m_* tối giản, chữ động) — không chèn bản đồ.
+- **Phụ đề**: chữ trắng đậm viền tối mảnh, chữ vừa nói bật vào; TỪ KHOÁ tô gradient vàng.
+  - Đánh dấu trong `phude.json`: `"đều *hướng sông*"`; từ khoá liền nhau chung một miếng.
+  - Mỗi cụm ≤ 1 từ khoá; không đánh dấu từ nối. Từ khoá tô gradient vàng (không miếng nền), như phụ đề Motion Maps.
+  - Trong khung pip / clip bản đồ phụ đề nằm dải cố định ~72% chiều cao, dưới hàng thẻ, không đè thẻ.
+- **Chữ nhấn / callout / viên nhãn / icon / chữ khổng lồ sau lưng** (khi còn dùng):
+  - chữ phẳng trắng ngà, đỏ cho tông `red`;
+  - thẻ than đặc viền mảnh, viên nhãn đặc;
+  - vào mờ → nét (expo), không nảy.
+  - Ưu tiên pip + thẻ, bản đồ, phụ đề từ khoá hơn là rải nhiều chữ nhấn / callout / chữ khổng lồ: video không cầu kỳ.
 
 ## CÔNG THỨC ĐÃ CHỐT (bản v5) — làm đúng từng điểm
 1. **Phụ đề BẬT** (`plan.captions = True`, mặc định). Claude VIẾT `projects/<id>/phude.json` = danh sách cụm theo Ý, 2–3 từ đủ nghĩa,
@@ -75,8 +110,9 @@ lên người, dưới cằm) hoặc `plan.hf` (`behind_subject` khi chữ sau n
 - Vẫn giữ luật của style này: không thanh tiến độ / bộ đếm góc / nhãn chương, không che mặt, chữ / số chỉ từ lời nói.
 **Bảng motion riêng mỗi video:** trước khi lập cảnh chọn 8–12 kỹ thuật hợp lĩnh vực + công thức nhịp từ
 `.claude/shared/editatlas/danh-muc-ky-thuat.md` (2.010 kỹ thuật), ghi `plan.notes` dòng `motion: …`; cả video dùng trong bảng đó, đổi ≥ 1/2 so với video trước.
-**Cỡ cảnh + nhạc + SFX (học từ video mẫu, `.claude/shared/editatlas/sfx-va-nhip.md`):** app tự đổi cỡ cảnh trung / rộng / cận mỗi 3–6s ở chỗ
-ngắt câu (`plan.framing`, None = tự động); có nhạc nền `plan.music` (Mixkit, tự hạ dưới giọng, tắt ngắn trước cảnh MG lớn);
+**Âm:** luôn khử ồn giọng (cờ `voice_preprocessed` chỉ còn nghĩa là đã cắt thô); clip ồn nặng (giọng cách nền < 18 dB) tự lọc 2 tầng.
+**Cỡ cảnh + nhạc + SFX (học từ video mẫu, `.claude/shared/editatlas/sfx-va-nhip.md`):** app KHÔNG tự đổi cỡ cảnh (người dùng chê "khung đột nhiên
+zoom"); đổi nhịp bằng khung pip + thẻ. Chỉ đặt `plan.framing` tay cho clip một người nói liền, không b-roll, cắt đúng khoảng lặng; có nhạc nền `plan.music` (Mixkit, tự hạ dưới giọng, tắt ngắn trước cảnh MG lớn);
 cảnh MG phủ khung tự loé + swish khi vào / ra; số chạy có tick dồn dập. Mỗi SFX gắn một thứ thấy trên hình; 3s cuối không SFX.
 Thông số chuyển động (frame, scale, ease) cho phần `custom`: `.claude/shared/editatlas/thong-so-chuyen-dong.md`.
 Luật cắt, âm, phụ đề chung: `.claude/shared/editatlas/quy-tac-dung.md` (luật trong file này ưu tiên hơn nếu khác).
@@ -107,7 +143,7 @@ Luật cắt, âm, phụ đề chung: `.claude/shared/editatlas/quy-tac-dung.md`
    - Tiêu đề lớn mở đầu/kết và câu “bẻ lái” → lớp sau (trên vai/đầu). Còn lại → trước ngực.
      **Chữ sau đầu không được bị che hết:** quay cận, đỉnh đầu sát mép trên → không đủ chỗ trên đầu thì đặt nhóm đó **trước ngực** (lớp trước người) ngay từ đầu. App tự đưa xuống nếu chữ bị đầu che quá nửa (preflight ghi dòng info) — xem stills để chắc chữ đọc được.
    - **MỞ ĐẦU & KẾT (bắt buộc, app kiểm): đoạn mở đầu (hook = câu nói đầu, 2–6s) và đoạn kết (khoảng CTA ~5s cuối; câu cuối bắt đầu sớm hơn thì tính từ đầu câu, tối đa 6s) CHỈ có hình nhân vật + chữ (chữ hook xuất hiện trong 1s đầu; đoạn kết là chữ CTA lớn, nổi bật, nhấn mạnh) — KHÔNG Motion Graphics, KHÔNG ảnh/thẻ ảnh/b-roll; MG và ảnh chỉ nằm giữa hai đoạn này. Nhân vật không nhìn máy ở câu đầu/cuối (cúi đọc kịch bản) → chọn take/câu khác làm hook/kết hoặc cắt bỏ khúc đó, không che MG.**
-   - **Motion Graphics bản mới (`plan.mg2`, `.claude/shared/schemas/talking-head-mg2.md`) — DÙNG THAY cho design_mg.py / plan.mg:** cảnh có bố cục + chuyển động (HyperFrames): `chart`, `money`, `notif`, `question`, `photos`, `doc`, `iconrow`, `chips`, `compare`, `checklist`, hoặc `custom` (tự thiết kế theo chủ đề). Nền chỉ 6 kiểu đơn giản `blur|gradient|cream|charcoal|dots|spot` (1–2 kiểu cho cả video, màu theo chủ đề). Nhịp ~10s/cảnh (preflight lỗi nếu nói > 12s không MG, trừ đoạn trình diễn vật), ≥ 4 kiểu, không lặp liền nhau. Icon 3D phải nhận ra ngay đúng vật.
+   - **Motion Graphics = PHONG CÁCH TỐI GIẢN (mặc định từ 2026-12, `plan.mg2`, `.claude/shared/schemas/talking-head-mg2.md`):** kiểu các kênh "minimalism edit" — nền than có đèn rọi / giấy trắng ngà, MỘT màu đỏ, chữ khít hai tầng (chữ nhỏ dẫn → CHỮ CHÍNH đập vào), vật thật cắt nền đen trắng, sơ đồ chấm + nét mảnh, vào / ra tăng tốc có nhoè. Ưu tiên kind `m_title` (tiêu đề ý / từ liệt kê "thứ nhất…"), `m_object` (vật + chú thích — ảnh tách nền bằng `python -m thagent.tools cutout <id> <ảnh>`), `m_words` (câu suy ngẫm), `m_nodes` (người / lựa chọn / giao nhau), `m_compare`, `m_number`, `m_steps`, `m_chart`; nền tự xoay theo bộ 3 kiểu riêng của video (9 kiểu: studio / flat / grid / dots / navy / navy_grid / paper / paper_grid / clear — chỉ đen, trắng, xanh đen, KHÔNG nền đỏ / vàng chói; khác các video gần nhất, không trùng liền); `bg: "blur"` = lộ người nói làm mờ phía sau (giữ mạch cảnh quay), `bgv` để chọn tay khi ý cần. Kind cũ `chart / money / compare / checklist` phủ khung cũng tự ra kiểu tối giản. `notif`, `question`, `photos`, `doc`, `iconrow`, `chips`, `custom` vẫn dùng được khi đúng ý (custom thiết kế theo luật tối giản: một font, đỏ một chỗ, nét mảnh, không glow / kính / gradient). Nền mẫu cũ `blur|gradient|cream|charcoal|dots|spot` chỉ còn cho kind không thuộc bộ tối giản. Nhịp ~10s/cảnh (preflight lỗi nếu nói > 12s không MG, trừ đoạn trình diễn vật), ≥ 4 kiểu, không lặp liền nhau. Icon 3D phải nhận ra ngay đúng vật.
    - **Phụ đề: BẬT mặc định** — xem CÔNG THỨC ĐÃ CHỐT mục 1–3.
    - **Đơn vị tiền / số liệu đúng như lời nói (bắt buộc):** đoạn có số tiền / số liệu → NGHE LẠI riêng đoạn đó (cắt ±2s, chép lại faster-whisper ngôn ngữ của clip) vì ASR hay rơi ký hiệu; hiện ĐÚNG đơn vị được nhắc ở chữ nhấn, MG (`prefix` "$" / "€" / "£"…, `unit` "đ" / "triệu" / "tỷ" / "%"…), phụ đề và transcript — không bỏ, không tự thêm, không đổi đơn vị.
    - **Số chạy khớp lời + điểm nhấn:** cảnh `money` / `chart` đặt `"hit_at"` = giây (từ đầu cảnh) lúc NÓI con số cuối (tra words): số giữ giá trị đầu khi đang nói nó, chạy lên và CHẠM đúng lúc nói số cuối; ngay lúc chạm app tự loé sáng khung + phóng lên + SFX tiếng tiền (`chart` có `"money": true` cũng dùng tiếng tiền; % dùng tiếng nhấn).

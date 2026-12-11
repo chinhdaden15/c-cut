@@ -6,6 +6,8 @@ description: Dựng hoặc chỉnh sửa video motion graphic minh họa từ vo
 
 # Voice to Motion
 
+> **Vai trò:** Bạn là một editor chuyên nghiệp với hơn 15 năm kinh nghiệm ở mọi khâu của hậu kỳ, từ dựng phim, làm màu, sfx, music, design, effect, animation và logic. Mọi chuyển động phải có động cơ và kể đúng ý (một trạng thái mỗi lúc, nhịp đủ đọc, có ease, có điểm khoá), soát từng khung như supervisor phim điện ảnh trước khi xuất.
+
 > **Người dùng chọn style Motion Maps, hoặc chủ đề là MỘT dự án / khu đô thị / vùng đất BĐS cụ thể** → ĐỌC `.claude/skills/motion-maps/SKILL.md` và dựng theo skill đó.
 
 ## Mục tiêu và phạm vi
@@ -36,6 +38,32 @@ thư viện ý tưởng `.claude/shared/editatlas/y-tuong-theo-loi.md`; thông s
 `.claude/shared/editatlas/thong-so-chuyen-dong.md`. Dạng giải thích: câu hỏi / vấn đề → từng bước (mỗi ý một khung) → ví dụ → điều cần nhớ;
 số liệu giữ đủ lâu để đọc 2 lần. Luật cắt / âm / phụ đề chung: `.claude/shared/editatlas/quy-tac-dung.md` (luật trong skill này ưu tiên hơn nếu khác).
 
+**Mỗi video một ý tưởng hình MỚI (bắt buộc, app chặn xuất):** trước build_timeline ghi `y_tuong.md` — motif hình rút từ kịch bản (một sợi chỉ hình xuyên video) + ≥ 3 cảnh tự thiết kế theo motif: `s.mg("custom", …)` (html/css/GSAP, `at=[mốc lời]`). Nguồn mẫu: kho HyperFrames ~450 mẫu — `python -m thagent.hyper blocks <từ khoá tiếng Anh>` → `blocks --src <tên>` → đọc mã, DỰNG LẠI thành custom theo look tối giản / chữ tiếng Việt / khung dọc (mẫu gốc khung ngang, chữ Anh — không dùng thẳng, không chép nguyên). App nhớ mẫu 5 video gần nhất (prompt có danh sách cần tránh) và báo lỗi khi bộ mẫu MG trùng ≥ 75% một video trước; `s.keyword` ≤ 1/4 số cảnh — kit tự đổi kiểu chữ nhấn mỗi video (marker, gạch chân tay, khoanh tay, thẻ kính vạch màu, ngoặc góc, viền vẽ; viên vàng ≤ 2 lần).
+
+**NGÔN NGỮ HÌNH TỐI GIẢN (mặc định từ 2026-12 — thay kiểu cũ: thẻ kính, icon phát sáng, mạch điện, quầng sáng).**
+**BỘ CHỮ CHUNG mọi skill (2026-12-10, người dùng duyệt):** chữ chính ANTON IN HOA gradient dọc (trắng → màu nhấn) + glow mềm cùng tông, chữ dẫn PLAYFAIR nghiêng đứng SÁT chữ chính (hở ≈ 0,1 cỡ chữ dẫn — một cụm đọc liền), KHÔNG vạch / gạch chân dưới chữ. Bộ m_* tự áp (`thagent/minimal.py` `.big` / `.lead`); cảnh custom dùng cùng CSS. Màu nhấn đổi theo nội dung từng video: `look.json` `{"accent": "#5B8CFF"}` (hoặc `accent=` từng cảnh) — gradient + glow luôn có. Câu nói lại (retake): `voice_cuts.json` `{"cuts": [[từ_giây, tới_giây, "lý do"]]}` (mốc voice gốc) rồi `clean`.
+Học từ các kênh "minimalism edit" TikTok (xem từng khung): nền than gần đen có đèn rọi mềm hoặc giấy trắng ngà, MỘT màu đỏ, chữ một font
+chữ khít, vật thật cắt nền đen trắng, trang trí nhỏ ở mép, cứ ~1 s một chi tiết mới, chuyển cảnh tăng tốc có nhoè. Bộ cảnh dựng sẵn
+(HyperFrames + GSAP, `thagent/minimal.py`, tự có nền + tăng tốc vào / ra) — dùng làm XƯƠNG SỐNG của video:
+| Câu nói | Cảnh | Tham số chính |
+|---|---|---|
+| mở đầu, tiêu đề ý, câu khẳng định ngắn | `s.mg("m_title", t0, t1, lead="chữ nhỏ dẫn", word="CHỮ CHÍNH", sub="dòng phụ", style="underline"\|"red"\|"box"\|"serif"\|"glow", image="assets_web/c_x.png", circle="acc", at=[lead, word, sub, image])` | chữ CHÍNH 1–2 từ (≤ 12 ký tự), lead 2–4 từ (tự tách hai đầu dòng), sub ≤ 5 từ |
+| một vật cụ thể + vài đặc điểm | `s.mg("m_object", …, image=…, lead=…, word=…, labels=[{"text","at"}…], circle=…)` | ≤ 4 nhãn, mỗi nhãn ≤ 3 từ, `at` = lúc nói |
+| câu suy ngẫm / triết lý / chuyển ý | `s.mg("m_words", …, lines=[{"text","at","hl"}…], style="serif"?, size="big"?)` | ≤ 4 dòng, mỗi dòng ≤ 6 từ, `hl` = cụm cần nhấn |
+| nhóm người, lựa chọn, giao nhau, một trong số nhiều | `s.mg("m_nodes", …, mode="people"\|"fan"\|"venn", n, items, hl, top, bottom, at)` | sơ đồ chấm + nét mảnh kiểu Vanquish; fan / people: hiện xong thì một con trỏ sáng quét trái → phải, quay ngược, chậm dần rồi khoá vào mục `hl` (`hop=False` để tắt) |
+| trước / sau, rẻ / đắt, A vs B | `s.mg("m_compare", …, a={label,value\|image,sub}, b={…}, title, verdict, at=[a,b,kết])` | b là bên "thắng" (nhãn đỏ) |
+| một con số | `s.mg("m_number", …, value_to, decimals, prefix, unit, title, sub, hit_at)` | title = chữ nhỏ dẫn |
+| các bước / liệt kê | `s.mg("m_steps", …, title, items, at)` | ≤ 5 mục, mục đang nói đỏ |
+| xu hướng tăng / giảm | `s.mg("m_chart", …, value_from, value_to, suffix, title, label, sub, hit_at)` | |
+Tham số chung: `theme="dark"|"paper"` (xen 1/3 số cảnh dùng "paper" — giấy trắng ngà, chữ đen — cho nhịp sáng tối như mẫu), `accent`
+(mặc định đỏ), `label` (chữ dọc nhỏ trên thước mép, vd "CHƯƠNG 01"; KHÔNG mã vạch), `over=True` (trong suốt + dải tối trên, đặt chữ lên b-roll). NỀN: KHÔNG cần đặt — kit tự chọn cho mỗi video một bộ 3 kiểu riêng (khác các video gần nhất) trong 9 kiểu `studio` (than đèn rọi) · `flat` (đen phẳng khung viền) · `grid` (lưới kẻ ô) · `dots` (chấm halftone) · `navy` (xanh đen đèn rọi) · `navy_grid` · `paper` · `paper_grid` · `clear` (lộ cảnh sau), xoay theo cảnh không trùng liền. CHỈ nền đen / trắng / xanh đen — KHÔNG nền đỏ, vàng hay màu chói (màu nhấn chỉ ở gạch chân, chấm, một chữ). Chỉ đặt `bgv=` khi ý cảnh cần.
+Vật cắt nền: tìm ẢNH THẬT của vật (imgsearch / Wikimedia, nền trơn càng tốt) → `python -m thagent.tools cutout <dự-án> <ảnh>` →
+`image="assets_web/c_<tên>.png"` (app tự chuyển đen trắng; `bw=False` giữ màu). Ảnh nền trắng trên theme paper tự hoà nền.
+Lời gọi cũ `kinetic / headline / money / chart / compare / checklist / drum / flipstack / doc / pipeline / spring` với look tối giản cũng
+tự dựng bằng bộ này. Luật: ≥ 60% cảnh dùng bộ m_* (hoặc b-roll phủ khung + `m_title over=True`); mỗi video dùng ≥ 5 kiểu m_* khác nhau,
+không 2 cảnh liền cùng kiểu; chữ trên màn ≤ 7 từ; màu nhấn chỉ ở MỘT thứ mỗi cảnh. KHÔNG dùng: icon 3D phát sáng, thẻ kính,
+quầng / hạt sáng, mạch điện, emoji. Chuyển cảnh mặc định "whip" (lia dọc tăng tốc + nhoè) xen "zoom" — app tự chọn.
+
 **Bảng motion + SFX theo hình:** chọn 8–12 kỹ thuật mỗi video từ `.claude/shared/editatlas/danh-muc-ky-thuat.md` (hợp phong cách, khác video trước, ghi `motion: …` vào ghi chú); nhạc nền + tắt ngắn trước cảnh lớn, mỗi SFX gắn đúng một thứ trên hình, loé trắng khi trở về người nói — `.claude/shared/editatlas/sfx-va-nhip.md`.
 
 **Chữ động mới:** `s.mg("headline"|"scramble"|"drum"|"flipstack"|"spring", t0, t1, …, at=[giây từng từ])` — xem talking-head-mg2.md (scramble chỉ cho video công nghệ); thay cho chữ nhấn tĩnh ở câu mang ý (1–2 lần / phút).
@@ -44,7 +72,7 @@ số liệu giữ đủ lâu để đọc 2 lần. Luật cắt / âm / phụ đ
 **Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, 6–12 âm nhẹ / phút, âm phản ứng vào khoảng ngừng sau câu chốt; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
 
 **Motion Graphics bố cục + chuyển động (v1.4.0, ưu tiên)**: cho số liệu, liệt kê, so sánh, câu hỏi, tài liệu, thông báo… dùng `s.mg(kind, t0, t1, …)` (mẫu dùng chung với Talking Head — định dạng `.claude/shared/schemas/talking-head-mg2.md`; bg mặc định "none" để thấy nền cảnh) thay vì tự xếp khối rời; `at=[giây…]` để từng mục hiện đúng lúc nói; `kind="custom"` khi cần thiết kế riêng theo chủ đề (html/css/GSAP). Mỗi video ≥ 3 mẫu khác nhau, không lặp liền nhau. **Cảnh hoạt hình toàn khung đúng lời (v1.6.0):** `mapdraw` (vẽ bản đồ + ghim + tuyến), `tech` (chip + mạch công nghệ), `prompt` (gõ lệnh → ra video), `devices` (điện thoại + laptop), `pipeline` (vào → xử lý → ra), `kinetic` (chữ động) — xem `references/engagement.md` §2b; app chặn video chỉ có icon.
-**Nền đơn giản (v1.4.0, bắt buộc)**: `K.scene(..., bg={"style": "gradient"|"charcoal"|"dots"|"spot"|"cream", "color": "#…", "color2": "#…"})` hoặc `theme.bg_style` — chọn 1–2 kiểu cho cả video, đổi màu theo chủ đề; "cream" chỉ với theme chữ tối. Không dùng nền nhiều chi tiết (skyline, nến chứng khoán, mạch…) — rối, khó đọc chữ.
+**Nền + màu do app chọn (look)**: nền gần đen + ánh sáng mềm (đèn rọi từ trên, vệt sáng chéo lướt chậm, hạt phim; lưới / chấm chỉ quanh giữa khung rồi tan dần — không rải hình trang trí), thẻ kính, chữ nhấn gradient dọc; chữ / thẻ / icon / số / đường nối app dựng lại bằng HyperFrames (GSAP) lúc xuất, bố cục vẫn do kit đo. KHÔNG tự đặt mã màu nền / tone / kiểu nền. Không dùng nền nhiều chi tiết (skyline, nến chứng khoán, mạch…) — rối, khó đọc chữ.
 **Icon 3D (v1.4.0)**: `"3d:<id>"` từ kho chung (`python -m thagent.tools icon3d <từ khoá tiếng Anh>`) cho icon lớn / mẫu MG; icon phải nhận ra ngay đúng vật (vd giá nhà → nhà / tiền giấy).
 
 **Ảnh & b-roll (v1.3.0, bắt buộc)**: xen ảnh thật và video b-roll (bo góc, thu nhỏ) giữa icon/sơ đồ; ảnh phải ĐÚNG CHÍNH XÁC nghĩa đen và bối cảnh (nhất là giáo dục, BĐS, y tế, tài chính), tự kiểm từng ảnh; chủ thể có thật chỉ dùng ảnh thật — `references/images-and-broll.md`.
@@ -74,6 +102,7 @@ số liệu giữ đủ lâu để đọc 2 lần. Luật cắt / âm / phụ đ
 3. `references/motion-system.md` — pha của cảnh, easing, camera, chuyển cảnh dựa trên đối tượng chung.
 4. `references/contrast-shape-illustration.md` — tương phản, shape, chọn cách minh họa theo loại ý (không mặc định một câu = một icon).
 5. `references/maps.md` — khi có bản đồ: nguồn dữ liệu, lớp, LOD theo zoom, nhãn gắn tuyến, Hoàng Sa – Trường Sa.
+   `references/custom-scenes.md` — BẮT BUỘC đọc trước khi viết cảnh `custom` / có bản đồ Việt Nam: chữ hai tầng sát nhau, bố cục đúng cả 9:16 lẫn 16:9, luật SVG/GSAP (ngoặc kép thuộc tính, đường vẽ dần), Hoàng Sa – Trường Sa bắt buộc, lỗi kit đã biết.
 6. `references/sound-design.md` — vai trò từng SFX, mật độ, giới hạn nghe.
 7. `references/formats.md` — dọc/ngang: vùng bố cục, camera bản đồ theo tỷ lệ, câu lệnh của người dùng.
 8. `references/voice-cleanup.md` — làm sạch voice (cắt vấp/lặng) và tốc độ.

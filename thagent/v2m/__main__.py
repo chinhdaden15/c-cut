@@ -297,6 +297,11 @@ def safe_area(tl: R.Timeline) -> list[str]:
 
 def sheet(tl: R.Timeline, times: list[float], out: Path, cols=6):
     tiles = []
+    from .hfbake import bake
+    bake(tl)                                       # dựng trước SONG SONG chỉ những clip HyperFrames có mặt ở các mốc cần chụp
+    need = [oid for oid, o in tl.objs.items() if o["type"] == "hf" and any(o["_vis"][0] <= t <= o["_vis"][1] for t in times)]
+    if need:
+        R.prerender_hf(tl, ids=need)
     for t in times:
         im = R.still(tl, min(max(t, 0), tl.duration - 1 / tl.fps))
         tw, th_ = (270, 480) if tl.H >= tl.W else (480, 270)

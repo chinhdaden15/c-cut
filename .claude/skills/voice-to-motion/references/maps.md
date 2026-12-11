@@ -20,6 +20,7 @@
 |---|---|
 | `map` | nền quốc gia (Natural Earth), lặp 3 bản ngang để camera đi qua Thái Bình Dương |
 | `region` | tô sáng quốc gia (ISO3); tô `VNM` luôn kèm điểm đảo Hoàng Sa, Trường Sa |
+| `mapdraw` (cảnh hoạt hình) | `countries` có `VNM` → chấm đảo + nhãn “QĐ. Hoàng Sa / QĐ. Trường Sa” THEO TỶ LỆ (Việt Nam rõ → bắt buộc; cấp châu lục / thế giới → không vẽ; `islands=` để ép); MỘT ghim → kit đổi sang bản đồ đường phố cận cảnh, nói cả nước thì không ghim (xem `custom-scenes.md` §4) |
 | `geo` | ranh giới hành chính từ GeoJSON (`fill_by` theo tên) |
 | `geoline` | tuyến thật vẽ dần (`progress`), `head` chấm sáng đầu nét, `dash` nét đứt, `opacity` để giảm nhấn |
 | `routelabel` | tên tuyến = **callout** neo vào điểm `at` (0–1) trên chính hình học tuyến |

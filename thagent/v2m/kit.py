@@ -146,7 +146,17 @@ class Kit:
         if theme == "dark" and not os.environ.get("CCUT_NO_LOOK"):   # bộ nhìn riêng mỗi video (xoay vòng, khác video gần nhất)
             from . import looks as LK
             self.look = LK.choose(self.pdir)
+            try:                                          # màu nhấn riêng của video (look.json "accent") — chữ gradient + glow đổi tông theo nội dung
+                acc = json.loads((self.pdir / "look.json").read_text(encoding="utf-8")).get("accent")
+            except Exception:
+                acc = None
+            if acc:
+                L0 = LK.LOOKS[self.look]
+                LK.LOOKS[self.look] = {**L0, "accent": acc,
+                                       **({"caption": {**L0["caption"], "active_color": acc}} if L0.get("caption") else {})}
             self.th = LK.apply_theme(self.th, self.look)
+            from . import variety as VA
+            VA.kw_styles(self.pdir)                            # variety.json: dự án dựng bằng kit mới → áp luật chống nhàm giữa video
             ff = LK.font_file(self.look)                         # font chữ nhấn riêng của phong cách kênh
             if ff and not os.environ.get("CCUT_FONT"):
                 os.environ["CCUT_FONT"] = str(ff)
@@ -239,7 +249,11 @@ class Kit:
             return True
         if lay == "split":
             return False
-        return any(o.get("role") == "backdrop" or (o.get("type") == "hf" and o.get("full")) for o in s.objs)
+        if any(o.get("role") == "backdrop" or (o.get("type") == "hf" and o.get("full")) for o in s.objs):
+            return True
+        side = getattr(self, "side_media", None)         # cảnh không có ảnh / video / bản đồ đặt cạnh chữ → căn giữa cả khung
+        i = len(self.scenes) - 1                          # (chia cột trái chữ / phải hình chỉ khi có hình; chỉ chữ + thẻ thì lệch)
+        return side is not None and i < len(side) and not side[i]
 
     def zone(self, name):
         from .layout import CENTER_16x9
@@ -275,9 +289,12 @@ class Kit:
 
     # ---------- cảnh ----------
     def scene(self, t0: float, t1: float, purpose: str = "", transition: str | dict | None = "auto", bg: dict | None = None):
-        """transition: "zoom" (mặc định — phóng nhanh qua điểm cắt), "glitch" (cảnh công nghệ), "fade", "bars", "wipe", None."""
+        """transition: "zoom" (mặc định — phóng nhanh qua điểm cắt), "whip" (lia dọc tăng tốc có nhoè — mặc định look tối giản),
+        "glitch" (cảnh công nghệ), "fade", "bars", "wipe", None."""
         if transition == "auto":
             transition = self.th.get("transition", "zoom")
+            if str(self.look or "").startswith("toi_gian"):     # tối giản: lia dọc tăng tốc có nhoè, xen phóng nhanh
+                transition = "whip" if len(self.scenes) % 3 != 2 else "zoom"
         if self.look:                                      # màu nền theo look của video, đổi biến thể theo đoạn
             from . import looks as LK
             bg = LK.scene_bg(self.look, bg, len(self.scenes))
@@ -644,6 +661,9 @@ class Kit:
                 cap.update(self.th.get("caption_fx") or {})          # kiểu phụ đề riêng của phong cách kênh
                 if self.th.get("caption_fx_media") and (any(o.get("role") == "backdrop" or "_dim_" in str(o.get("src", "")) for o in s.objs) or _dark_bg(s.bg)):
                     cap.update(self.th["caption_fx_media"])          # cảnh có ảnh/video phía sau: chữ trắng viền tối
+                if any(o.get("type") == "hf" and str(o.get("kind", "")).startswith("m_") and
+                       (((o.get("spec") or {}).get("layers") or [{}])[0].get("html", "").find('class="mz paper') >= 0) for o in s.objs):
+                    cap.update(color="#111111", stroke=0, shadow=0, active_color=self.th.get("accent", "#FF3B30"))   # cảnh giấy trắng ngà: phụ đề mực đen
                 cid = s.add(cap,
                             t_in - (0.04 if t_in == a else 0), "pop" if t_in == a else "fade", 0.14 if t_in == a else 0.01)
                 if t_out < s.t1 - 0.05:
@@ -686,9 +706,28 @@ class Kit:
                         k["t"] = round(max(k["t"], prev["t"] + k["dur"]), 3)
                 prev = k
 
+    def kw_style(self) -> str:
+        """kiểu chữ nhấn kế tiếp: xoay bộ 3 kiểu riêng của video (variety.kw_styles); viên vàng cũ chỉ còn 2 lần đầu nếu bộ trống."""
+        from . import variety as VA
+        if not hasattr(self, "_kws"):
+            self._kws = VA.kw_styles(self.pdir) if self.look else ["pill"]
+            from . import looks as LK
+            main = (LK.LOOKS.get(self.look) or {}).get("kw_main")
+            if main:                                     # look tối giản: gạch chân đỏ là chính, xen kiểu riêng của video
+                alt = [k for k in self._kws if k != main] or [main]
+                self._kws = [x for k in alt for x in (main, k)]
+            self._kwi = 0
+        st = self._kws[self._kwi % len(self._kws)]
+        self._kwi += 1
+        return st
+
     def save(self) -> Path:
         f = self.pdir / f"timeline_{self.fmt}.json"
-        f.write_text(json.dumps(self.timeline(), ensure_ascii=False, indent=1), encoding="utf-8")
+        d = self.timeline()
+        f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        if self.fmt == "9x16" or not (self.pdir / "timeline_9x16.json").exists():
+            from . import variety as VA
+            VA.record(self.pdir, d)                                   # nhớ mẫu đã dùng: video sau tránh lặp
         return f
 
 
@@ -698,7 +737,7 @@ class Scene:
     def __init__(self, K: Kit, t0, t1, purpose, transition, bg):
         self.K, self.t0, self.t1, self.purpose = K, t0, t1, purpose
         self.objs, self.evs, self.cams, self.sfx = [], [], [], []
-        self.transition = ({"type": transition, "dur": 0.42 if transition == "zoom" else 0.26 if transition == "glitch" else 0.4}
+        self.transition = ({"type": transition, "dur": 0.42 if transition == "zoom" else 0.26 if transition == "glitch" else 0.36 if transition == "whip" else 0.4}
                            if isinstance(transition, str) else transition)
         self.bg = bg
         self.exit = True                      # mờ ra nhẹ trước khi hết cảnh (đối tượng không persist)
@@ -770,9 +809,13 @@ class Scene:
         w = len(text) * sz * 0.62 + sz * 1.4
         x = (x0 + x1) / 2 if K.V else x0 + w / 2
         y = y0 + (y1 - y0) * ry
-        rid = self.add({"type": "rect", "w": w, "h": sz * 1.9, "r": sz * 0.95, "fill": color or K.th["accent"], "space": "screen",
+        fill = color or K.th["accent"]
+        rid = self.add({"type": "rect", "w": w, "h": sz * 1.9, "r": sz * 0.95, "fill": fill, "space": "screen",
                         "x": x, "y": y}, t, "pop", 0.35)
-        self.add({"type": "text", "text": text, "font": "black", "size": sz, "color": K.th["ink_on_accent"], "parent": rid, "x": 0, "y": 0,
+        ink = K.th["ink_on_accent"]
+        if abs(_lum(fill) - _lum(ink)) < 0.35:              # nhãn nền sáng mà chữ cũng sáng (vd look tối giản alt = trắng) → chữ tối
+            ink = "#111111" if _lum(fill) > 0.5 else "#FFFFFF"
+        self.add({"type": "text", "text": text, "font": "black", "size": sz, "color": ink, "parent": rid, "x": 0, "y": 0,
                   "shadow": 0})
         return rid
 
@@ -817,8 +860,12 @@ class Scene:
                 im["src"] = str(K.pdir / im["src"])
         if p.get("at"):                                  # mốc tuyệt đối (giây voice) → tính từ đầu cảnh
             p["at"] = [round(float(a) - t0, 3) for a in p["at"]]
-        for key in ("pins", "lines"):                     # mẫu toàn khung (thagent/fx.py): mốc từng ghim / từng cụm chữ
+        for key in ("pins", "lines", "labels"):           # mẫu toàn khung (thagent/fx.py, m_object): mốc từng ghim / cụm chữ / nhãn
             p[key] = [dict(x, at=round(float(x["at"]) - t0, 3)) if isinstance(x, dict) and "at" in x else x for x in p.get(key) or []] or p.get(key)
+        if p.get("hit_at") is not None and t1 is not None:   # hit_at = giây TỪ ĐẦU CẢNH; lỡ đưa giây voice (≥ độ dài cảnh) → đổi, kẻo số đếm chưa tới đích đã sang cảnh
+            h = float(p["hit_at"])
+            if h > t1 - t0 and t0 <= h <= t1 + .5:
+                p["hit_at"] = round(h - t0, 3)
         if p.get("routes"):
             p["routes"] = [list(r[:2]) + ([round(float(r[2]) - t0, 3)] if len(r) > 2 else []) for r in p["routes"]]
         for key in ("image", "logo", "center"):
@@ -833,6 +880,13 @@ class Scene:
         from .. import fx as FX
         if kind in FX.FULL:
             p["region"] = None                           # toàn khung, tự vẽ nền
+            if kind.startswith("m_") and not (p.get("bgv") or p.get("theme") or p.get("over")):
+                from .. import minimal as MZ               # nền tối giản: bộ 3 kiểu riêng của video, xoay theo cảnh (không lặp liền)
+                from . import variety as VR
+                if not getattr(K, "_mz_set", None):
+                    K._mz_set, K._mz_i = VR.bg_set(K.pdir), 0
+                p["bgv"] = MZ.bg_at(K._mz_set, K._mz_i)
+                K._mz_i += 1
             if K.look:                                   # nền của cảnh toàn khung theo look của video
                 from . import looks as LK
                 L = LK.LOOKS[K.look]
@@ -1188,10 +1242,14 @@ class Scene:
             x = (zx0 + zx1) / 2
             y2 = self._kw_free_y(x, y, w, sz * 2.0, t)
         y = y2 if y2 is not None else y
-        rid = self.add({"type": "rect", "w": w, "h": sz * 2.0, "r": sz, "fill": color or K.th["accent"], "space": "screen", "x": x, "y": y,
-                        "shadow": 0.3, "_kw": True}, t - 0.05, "pop", 0.35)
-        self.add({"type": "text", "text": text, "font": "black", "size": sz, "color": K.th["ink_on_accent"], "parent": rid, "x": 0, "y": 0,
-                  "shadow": 0})
+        ks = K.kw_style()                                            # kiểu chữ nhấn đổi theo video (viên vàng tối đa 2 lần)
+        light = ks in ("circle", "tag", "bracket") or (ks == "underline" and K.th.get("look", "").startswith("toi_gian"))   # tối giản: chữ trắng, gạch đỏ
+        rid = self.add({"type": "rect", "w": w, "h": sz * 2.0, "r": sz, "fill": (color or K.th["accent"]) if ks == "pill" else None,
+                        "space": "screen", "x": x, "y": y, "shadow": 0.3, "_kw": True, "kstyle": ks},
+                       t - 0.05, "pop" if ks in ("pill", "tag", "bracket") else "up", 0.35)
+        col = K.th["ink_on_accent"] if ks in ("pill", "marker") else "#FFFFFF" if light else (color or K.th["accent"])
+        self.add({"type": "text", "text": text, "font": "black", "size": sz, "color": col, "parent": rid, "x": 0, "y": 0,
+                  "shadow": 0 if ks == "pill" else 0.35})
         return rid
 
     def _kw_free_y(self, x, y, w, h, t):
@@ -1573,7 +1631,25 @@ def build(builder_file, content, fmts=None, theme="dark", project_id=None):
     """chạy `content(K)` cho từng tỷ lệ → timeline_<fmt>.json cạnh builder. Dòng lệnh: python build_timeline.py [9x16|16x9]."""
     pdir = Path(builder_file).resolve().parent
     want = [a for a in sys.argv[1:] if a in ("9x16", "16x9")] or list(fmts or ("9x16", "16x9"))
+    want.sort(key=lambda f: f != "9x16")                  # dọc trước: biết cảnh nào có hình đặt cạnh chữ cho bố cục ngang
+    side = None
     for f in want:
         K = Kit(pdir, f, theme, project_id)
+        if f == "16x9":
+            if side is None:                              # chỉ dựng ngang: chạy nháp một lượt để biết cảnh nào có hình
+                D = Kit(pdir, f, theme, project_id)
+                content(D)
+                side = _side_media(D)
+            K.side_media = side
         content(K)
+        if f == "9x16":
+            side = _side_media(K)
         print("ok", K.save())
+
+
+SIDE_MEDIA = {"image", "video", "basemap", "map", "geo", "region", "bars"}
+
+
+def _side_media(K) -> list[bool]:
+    """mỗi cảnh: có ảnh / video / bản đồ / biểu đồ (không phải nền phủ khung) để đặt cạnh cột chữ khi dựng ngang."""
+    return [any(o.get("type") in SIDE_MEDIA and o.get("role") != "backdrop" for o in s.objs) for s in K.scenes]

@@ -16,7 +16,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
-SIZE = {"v": 74, "h": 60}          # theo mẫu: chữ ~4% chiều cao khung dọc
+SIZE = {"v": 62, "h": 52}          # theo mẫu đã duyệt: chữ ~60 px khung dọc, từ khoá trên miếng nền
 def _seg_counts(sylls: list[str]) -> list[int] | None:
     """tách từ tiếng Việt (pyvi, MIT): số âm tiết của từng từ — None nếu không có thư viện."""
     try:
@@ -79,7 +79,7 @@ def _clean(t: str) -> str:
     t = re.sub(r"(\d) ([.,]?\d)", r"\1\2", t)                    # "5 ,500" → "5,500"
     t = re.sub(r"(\d) ([.,\-–]\d)", r"\1\2", t)
     t = re.sub(r" -(\w)", r"-\1", t)                                # "hard -working" → "hard-working"
-    return re.sub(r"[.,;:!?…]+$", "", t)
+    return re.sub(r"[.,;:!?…*]+$", "", t)
 
 
 def _pack(words, fps, mx) -> list[list]:
@@ -155,6 +155,23 @@ def load_phrases(pdir) -> list[str] | None:
         return None
 
 
+def _marks(phrases) -> list[list[bool]]:
+    """cờ từ khoá của từng tiếng (bỏ tiếng chỉ có dấu câu): "*hướng sông*" / "*Palm" → True."""
+    out = []
+    for ph in phrases:
+        on, row = False, []
+        for w in ph.split():
+            st = w.startswith("*")
+            if not re.sub(r"[^\w]", "", w):
+                continue
+            row.append(on or st)
+            on = (on or st) and not re.sub(r"[.,;:!?…]+$", "", w).endswith("*") if (on or st) else False
+            if st and re.sub(r"[.,;:!?…]+$", "", w).endswith("*") and len(re.sub(r"[^\w]", "", w)) > 0:
+                on = False
+        out.append(row)
+    return out
+
+
 def _by_phrases(tl, phrases) -> list[list] | None:
     """khớp cụm Claude viết vào từ có mốc thời gian (theo số tiếng, bỏ dấu câu); lệch → None (dùng chia tự động)."""
     k = lambda t: re.sub(r"[^\w]", "", t.lower())
@@ -184,12 +201,15 @@ def chunks(plan, words, phrases: list[str] | None = None) -> list[tuple[int, int
     fps = plan.fps
     ws = _group_vi(tl, fps) if FT.current() == "vi" else [[x] for x in tl]
     cks = _by_phrases(tl, phrases) if phrases else None
-    whole = WHOLE or cks is not None                # cụm do Claude chia theo ý → hiện nguyên cụm một lượt
+    marks = _marks(phrases) if cks is not None else None   # từ khoá *…* trong phude.json → miếng nền đỏ
+    whole = WHOLE                                    # theo mẫu đã duyệt (talking head Remotion 2026-12): chữ hiện dồn từng từ, kể cả cụm Claude chia
     if cks is None:
         cks = (_pack_y if WHOLE else _pack)(ws, fps, CH_MAX["v" if plan.height > plan.width else "h"])
     out = []
     for i, c in enumerate(cks):
         sy = [x for w in c for x in w]
+        mk = marks[i] if marks and i < len(marks) and len(marks[i]) == len(sy) else [False] * len(sy)
+        sy = [(x[0], x[1], ("*" + x[2]) if m else x[2]) for x, m in zip(sy, mk)]
         nxt = cks[i + 1][0][0][0] if i + 1 < len(cks) else plan.duration_frames
         end = min(nxt, max(sy[-1][1] + int(fps * HOLD), sy[0][0] + int(fps * MIN_S)))
         if whole:                                    # cả cụm hiện một lượt
@@ -209,28 +229,80 @@ def _wrap(text: str, mx: int) -> list[str]:
     return [" ".join(ws[:best]), " ".join(ws[best:])]
 
 
-@lru_cache(maxsize=512)
-def sprite(text: str, V: bool) -> np.ndarray:
-    """chữ TRẮNG ĐẬM + viền tối mảnh + bóng đổ (người dùng chốt 2026-10-28: shadow, không glow — glow dễ chìm)."""
+POP = 5                              # chữ mới bật vào trong 5 frame (to 1.25 → 1, mờ → rõ); từ khoá: miếng nền đỏ mở trái → phải
+ACC = (1.0, 0.231, 0.188)            # đỏ nhấn #FF3B30 (màu nhấn duy nhất của phong cách tối giản)
+
+
+def sprite(text: str, V: bool, age: int = 99) -> np.ndarray:
+    return _sprite(text, V, min(int(age), POP))
+
+
+@lru_cache(maxsize=1024)
+def _sprite(text: str, V: bool, step: int) -> np.ndarray:
+    """phụ đề kiểu Motion Maps (người dùng chốt 2026-12-10): chữ TRẮNG đậm Be Vietnam, viền tối rất mảnh + bóng mềm;
+    từ khoá (*) tô GRADIENT VÀNG dọc (cùng bộ màu chữ nhấn), không miếng nền; chữ vừa nói bật vào. Tối đa 2 dòng, căn giữa."""
     from . import neon as N, fonts as FT
     size = SIZE["v" if V else "h"]
-    ms = [N._mask(FT.shape_line(t), "display_bold", size) for t in _wrap(text, CH_MAX["v" if V else "h"] + 8)]
-    def _trim(x):                                                         # bỏ lề trên/dưới để 2 dòng sát nhau
-        r = np.where(x.max(1) > 0.02)[0]
-        return x[r[0]:r[-1] + 1] if len(r) else x
-    if len(ms) > 1:
-        g = np.zeros((int(size * 0.08), 1), np.float32)
-        ms = [_trim(ms[0]), g, _trim(ms[1])]
-        ms[1] = np.zeros((g.shape[0], max(ms[0].shape[1], ms[2].shape[1])), np.float32)
-    w = max(x.shape[1] for x in ms)
-    m = np.concatenate([np.pad(x, ((0, 0), ((w - x.shape[1]) // 2, w - x.shape[1] - (w - x.shape[1]) // 2))) for x in ms], 0)
-    pad = 34
-    a = np.pad(np.clip(m, 0, 1), pad)
-    edge = cv2.dilate(a, np.ones((3, 3), np.uint8)) * 0.85                 # viền tối mảnh
-    sh = np.roll(np.roll(cv2.GaussianBlur(a, (0, 0), 5), 5, 0), 2, 1) * 0.85   # bóng đổ tối (không glow → không chìm trên nền sáng)
-    out = np.zeros(a.shape + (4,), np.float32)
-    out[..., 3] = np.clip(np.maximum.reduce([a, edge, sh]), 0, 1)
-    out[..., :3] = a[..., None]                                            # trắng (premultiplied); viền + bóng = đen
+    words, kw = [], []
+    inkw = False
+    for w in text.split():                                              # *từ khoá nhiều chữ* → tô cả cụm
+        st = w.startswith("*")
+        inkw = inkw or st
+        words.append(w.strip("*")); kw.append(inkw)
+        if w.rstrip(",.!?;:").endswith("*") or (st and w.count("*") >= 2):
+            inkw = False
+    rows_txt = _wrap(" ".join(words), CH_MAX["v" if V else "h"] + 8)
+    n0, acc = 0, 0
+    while len(rows_txt) > 1 and n0 < len(words) and acc + 1 <= len(rows_txt[0].split()):
+        acc += 1; n0 += 1
+    rows = [list(range(0, n0)), list(range(n0, len(words)))] if len(rows_txt) > 1 else [list(range(len(words)))]
+    def _tx(m):                                                         # cắt lề trái / phải thừa của từng chữ (khoảng cách đều)
+        c = np.where(m.max(0) > 0.02)[0]
+        return m[:, c[0]:c[-1] + 1] if len(c) else m
+    masks = [_tx(N._mask(FT.shape_line(w), "caption", size, -0.01 * size)) for w in words]
+    asc, desc = size * 0.95, size * 0.42                                # khung dòng cố định → các dòng / cụm không nhảy cao thấp
+    gap, lh = int(size * 0.27), int(asc + desc + size * 0.06)
+    widths = [m.shape[1] for m in masks]
+    row_w = [sum(widths[i] for i in r) + gap * (len(r) - 1) for r in rows]
+    Wd, pad = max(row_w) + 2 * 60, 60
+    Hd = lh * len(rows) + 2 * pad
+    fill = np.zeros((Hd, Wd), np.float32)          # nét chữ
+    kfill = np.zeros((Hd, Wd), np.float32)         # phần nét thuộc từ khoá
+    gcol = np.zeros((Hd, Wd, 3), np.float32)       # màu gradient theo từng dòng
+    last = len(words) - 1
+    k_new = step / POP
+    e = 1 - (1 - min(1.0, k_new)) ** 3
+    pd = int(size * 0.7)                                                # lề trên trong mặt nạ (_mask)
+    for ri, r in enumerate(rows):
+        x = pad + (max(row_w) - row_w[ri]) // 2
+        base_y = pad + ri * lh
+        y = int(base_y + (lh - masks[0].shape[0]) / 2)
+        gcol[base_y:base_y + lh] = N.grad_fill(lh, Wd, N.ACCENT["v"], y + pd + size * 0.2 - base_y, y + pd + size * 1.0 - base_y)   # từ khoá gradient màu nhấn
+        for i in r:
+            m = masks[i]
+            mh = m.shape[0]
+            yi = int(base_y + (lh - mh) / 2)
+            w = widths[i]
+            sc, op = (1.12 - 0.12 * e, min(1.0, k_new * 2.2)) if i == last and step < POP else (1.0, 1.0)   # bật nhẹ: không đè chữ bên cạnh
+            mm = m * op
+            if abs(sc - 1) > 0.01:
+                mm = cv2.resize(mm, None, fx=sc, fy=sc, interpolation=cv2.INTER_LINEAR)
+            cx, cy = x + mm.shape[1] / 2, yi + mh / 2                   # bật neo MÉP TRÁI: không lấn khoảng trắng chữ trước
+            xx, yy = int(round(cx - mm.shape[1] / 2)), int(round(cy - mm.shape[0] / 2))
+            ya, yb, xa, xb = max(0, yy), min(Hd, yy + mm.shape[0]), max(0, xx), min(Wd, xx + mm.shape[1])
+            piece = mm[ya - yy:yb - yy, xa - xx:xb - xx]
+            fill[ya:yb, xa:xb] = np.maximum(fill[ya:yb, xa:xb], piece)
+            if kw[i]:
+                kfill[ya:yb, xa:xb] = np.maximum(kfill[ya:yb, xa:xb], piece)
+            x += w + gap
+    sh = np.roll(cv2.GaussianBlur(fill, (0, 0), size * 0.16), int(size * 0.07), 0) * 0.7     # bóng mềm đổ xuống
+    edge = N.rim(fill, max(1.4, size / 40)) * 0.85                                           # viền tối mảnh
+    out = np.zeros((Hd, Wd, 4), np.float32)
+    kr = np.clip(kfill / np.maximum(fill, 1e-4), 0, 1)                # tỉ lệ nét thuộc từ khoá (đúng cả lúc chữ đang hiện mờ)
+    col = np.ones((Hd, Wd, 3), np.float32) * (1 - kr[..., None]) + gcol * kr[..., None]
+    out[..., :3] = col * fill[..., None]                                # nền bóng / viền là đen
+    out[..., 3] = np.clip(np.maximum.reduce([fill, edge, sh]), 0, 1)
+    out[..., :3] = np.where(out[..., 3:4] > 0, out[..., :3] / np.maximum(out[..., 3:4], 1e-6), 0)
     return out
 
 
@@ -291,10 +363,12 @@ def current(caps, f: int, anchors_tl, H: int, W: int, zm=(1.0, 0.5, 0.4), skip: 
         if a <= f < b:
             if skip:
                 ws = [w for w in t.split() if re.sub(r"[^\w]", "", w.lower()) not in skip]
+                if ws and ws[-1] != t.split()[-1]:
+                    a = f                                        # chữ mới là chữ nhấn (bị bỏ) → không bật lại chữ cũ
                 if len(ws) < len(t.split()) and len(ws) <= 1:   # cụm gần hết là chữ nhấn → còn 1 từ lẻ thì khỏi hiện
                     return None
                 t = " ".join(ws)
-            spr = sprite(t, H > W)
+            spr = sprite(t, H > W, f - a)
             return spr, (W - spr.shape[1]) // 2, int(chest_y(anchors_tl or [], *shot(anchors_tl, f), H, zm) - 34)   # neo MỘT vị trí trong mỗi góc máy (không nhảy theo cụm)
     return None
 
@@ -307,14 +381,17 @@ def started_in(caps, f: int, spans) -> bool:
     return False
 
 
-def draw_at(buf: np.ndarray, cur, low: bool = False) -> None:
-    """vẽ cụm: giữa ngực; cảnh MG che kín → dải dưới khung an toàn."""
+def draw_at(buf: np.ndarray, cur, low: bool = False, band: bool = False) -> None:
+    """vẽ cụm: giữa ngực; cảnh MG che kín → dải dưới khung an toàn; band = khung pip / clip bản đồ → dải cố định ~72% chiều cao
+    (như mẫu đã duyệt: phụ đề ngay dưới hàng thẻ, trên vùng giao diện TikTok)."""
     if not cur:
         return
     from .callouts import over, SAFE_V, SAFE_H
     spr, x, y = cur
     H, W = buf.shape[:2]
-    if low:
+    if band and H > W:
+        y = int(H * 0.72 - spr.shape[0] / 2)
+    elif low:
         y = int(H - (SAFE_V if H > W else SAFE_H)["bottom"] * 0.6 - spr.shape[0] + 34)  # dưới thẻ MG, vẫn trên thanh UI
     over(buf, spr, x, y)
 
@@ -335,7 +412,7 @@ def draw(buf: np.ndarray, caps, f: int, anchors_tl=None, busy: bool = False, low
                 t = " ".join(ws)
                 if not t:
                     return
-            spr = sprite(t, H > W)
+            spr = sprite(t, H > W, f - a)
             if low:
                 from .callouts import SAFE_V, SAFE_H
                 y = H - (SAFE_V if H > W else SAFE_H)["bottom"] - spr.shape[0] + 24

@@ -321,19 +321,25 @@
  },
  "data": {
   "desc": "bản đồ, mạch, tiến trình — xử lý dữ liệu",
-  "gain_db": -22,
+  "gain_db": -26,
   "items": [
    {
+    "file": "data_00.wav",
+    "source": "C-Cut tự tổng hợp (sfxsynth)",
+    "peak_ms": 127.0,
+    "dur_s": 0.43
+   },
+   {
     "file": "data_01.wav",
-    "source": "Chính Dùng/SFX/User Interface/Computer, Futuristic, Data Processing, Loading 06.mp3",
-    "peak_ms": 1124.6,
-    "dur_s": 1.4
+    "source": "C-Cut tự tổng hợp (sfxsynth)",
+    "peak_ms": 125.3,
+    "dur_s": 0.43
    },
    {
     "file": "data_02.wav",
-    "source": "Chính Dùng/SFX/User Interface/Computer, Futuristic, Data Processing, Loading 13.mp3",
-    "peak_ms": 26.7,
-    "dur_s": 1.4
+    "source": "C-Cut tự tổng hợp (sfxsynth)",
+    "peak_ms": 146.0,
+    "dur_s": 0.46
    }
   ],
   "license": "tự tổng hợp + thư viện SFX của người dùng"
@@ -383,69 +389,81 @@
   "license": "tự tổng hợp + thư viện SFX của người dùng"
  },
  "swoosh": {
-  "desc": "chuyển cảnh, khối lớn vào — gió lướt sạch",
-  "gain_db": -18,
+  "desc": "chuyển cảnh, khối lớn vào — gió lướt mềm",
+  "gain_db": -21,
   "items": [
    {
     "file": "swoosh_00.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 289.4,
-    "dur_s": 0.55
+    "peak_ms": 239.4,
+    "dur_s": 0.5
    },
    {
     "file": "swoosh_01.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 218.3,
-    "dur_s": 0.45
+    "peak_ms": 193.9,
+    "dur_s": 0.42
    },
    {
     "file": "swoosh_02.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 355.1,
+    "peak_ms": 308.7,
     "dur_s": 0.6
    },
    {
     "file": "swoosh_03.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 173.8,
-    "dur_s": 0.4
+    "peak_ms": 136.7,
+    "dur_s": 0.36
+   },
+   {
+    "file": "swoosh_04.wav",
+    "source": "C-Cut tự tổng hợp (sfxsynth)",
+    "peak_ms": 288.0,
+    "dur_s": 0.5
    }
   ],
   "license": "tự tổng hợp + thư viện SFX của người dùng"
  },
  "blip": {
-  "desc": "thẻ / mục / nhãn bật ra — tiếng số ngắn",
-  "gain_db": -22,
+  "desc": "thẻ / mục / nhãn bật ra — tiếng bật êm (gỗ / giọt nước)",
+  "gain_db": -24,
   "items": [
    {
     "file": "blip_00.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 4.1,
-    "dur_s": 0.16
+    "peak_ms": 8.4,
+    "dur_s": 0.22
    },
    {
     "file": "blip_01.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 4.2,
-    "dur_s": 0.16
+    "peak_ms": 6.1,
+    "dur_s": 0.2
    },
    {
     "file": "blip_02.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 4.2,
-    "dur_s": 0.12
+    "peak_ms": 7.2,
+    "dur_s": 0.24
    },
    {
     "file": "blip_03.wav",
     "source": "C-Cut tự tổng hợp (sfxsynth)",
-    "peak_ms": 4.1,
-    "dur_s": 0.16
+    "peak_ms": 6.4,
+    "dur_s": 0.18
    },
    {
     "file": "blip_04.wav",
-    "source": "Chính Dùng/SFX/User Interface/Sci Fi Games, UI Menu, Very Short, Open 10.mp3",
-    "peak_ms": 275.0,
-    "dur_s": 0.4
+    "source": "C-Cut tự tổng hợp (sfxsynth)",
+    "peak_ms": 6.5,
+    "dur_s": 0.26
+   },
+   {
+    "file": "blip_05.wav",
+    "source": "C-Cut tự tổng hợp (sfxsynth)",
+    "peak_ms": 6.3,
+    "dur_s": 0.2
    }
   ],
   "license": "tự tổng hợp + thư viện SFX của người dùng"

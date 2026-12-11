@@ -56,12 +56,14 @@ App tự chọn vị trí chữ nhấn (trên đầu → giữa trên → dướ
 ## 3. Chữ nhấn (`texts[].role = "emph"`, `sub` = dòng nhỏ phía trên, `hl` = cụm tô màu)
 
 - Hook, thông điệp, phản ứng, kết luận quan trọng — không animate mọi từ. Hiệu ứng theo mức thể hiện (styles.md).
+- Dòng `sub` đứng SÁT chữ nhấn (app tự xếp, hở ≈ 0,2 cỡ dòng phụ) — đọc thành một cụm, không hai dòng rời.
 - Đặt ở dải trên (không đè mặt/tay ở giữa khung). Câu kết đủ thời gian đọc (check chặn).
 
 ## Quy tắc chữ chung
 
 - Đo bằng font thật; giữ liền tên riêng, thuật ngữ, số + đơn vị; tránh một từ ngắn rơi xuống dòng cuối.
 - App kiểm chữ chồng nhau/cắt khung trên CHÍNH file xuất (trong lúc chuyển động).
+- Bản đồ / sơ đồ thấy rõ lãnh thổ Việt Nam → BẮT BUỘC thấy Hoàng Sa, Trường Sa (zoom ra châu lục / thế giới thì không cần — theo tỷ lệ).
 
 ## PiP / chia khung / callout
 

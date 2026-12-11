@@ -79,7 +79,9 @@ const Pin: React.FC<{ p: Pt; accent: string; t: number; a: number; o: number }> 
   );
 };
 
-export const PinPhoto: React.FC<{ p: Pt; src: string; kicker: string; title: string; accent: string; t: number; a: number; b: number; w?: number; minTop?: number }> = ({ p, src, kicker, title, accent, t, a, b, w = 430, minTop = SAFE.t + 370 }) => {
+/** p = vị trí ghim trên màn ở khung hiện tại; p0 = vị trí ghim lúc thẻ XUẤT HIỆN (mốc a). Bố cục (trên ghim / sang bên, kẹp vùng an toàn)
+ *  chốt MỘT lần theo p0 rồi cả thẻ dính cứng theo ghim — không đổi bên / kẹp lại mỗi khung (lỗi "chữ chạy lung tung"). */
+export const PinPhoto: React.FC<{ p: Pt; p0?: Pt | null; src: string; kicker: string; title: string; accent: string; t: number; a: number; b: number; w?: number; minTop?: number }> = ({ p, p0, src, kicker, title, accent, t, a, b, w = 430, minTop = SAFE.t + 370 }) => {
   const o = win(t, a, b, 0.2, 0.35);
   if (o <= 0) return null;
   const ih = Math.round(w * 0.66);
@@ -87,14 +89,17 @@ export const PinPhoto: React.FC<{ p: Pt; src: string; kicker: string; title: str
   const cardH = ih + tagH / 2 + 6;
   const PIN_H = 62;
   // ưu tiên: thẻ nằm thẳng phía trên ghim; không đủ chỗ thì đặt sang bên
-  let top = p[1] - PIN_H - 70 - cardH;
+  const q = p0 ?? p;
+  let top0 = q[1] - PIN_H - 70 - cardH;
   let side = 0;
-  if (top < minTop) {
-    top = Math.max(minTop, Math.min(SAFE.b - 140 - cardH, p[1] - cardH * 0.55));
-    side = p[0] > W / 2 ? -1 : 1;
+  if (top0 < minTop) {
+    top0 = Math.max(minTop, Math.min(SAFE.b - 140 - cardH, q[1] - cardH * 0.55));
+    side = q[0] > W / 2 ? -1 : 1;
   }
-  const cx = side === 0 ? p[0] : p[0] + side * (60 + w / 2);
-  const left = Math.max(SAFE.l, Math.min(SAFE.r - w, cx - w / 2));
+  const cx0 = side === 0 ? q[0] : q[0] + side * (60 + w / 2);
+  const left0 = Math.max(SAFE.l, Math.min(SAFE.r - w, cx0 - w / 2));
+  const top = top0 + (p[1] - q[1]);          // dời đúng bằng ghim
+  const left = left0 + (p[0] - q[0]);
   const stem = prog(t, a + 0.25, 0.4);
   const pop = prog(t, a + 0.45, 0.6, BACK);
   const tag = prog(t, a + 0.75, 0.5, OUT);

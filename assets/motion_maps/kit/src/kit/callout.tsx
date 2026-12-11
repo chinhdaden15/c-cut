@@ -98,12 +98,14 @@ export const PhotoCallout: React.FC<{ p: Pt; src: string; kicker: string; title:
 };
 
 /** nhãn chữ kiểu bản đồ (vùng, quốc gia): chữ hoa giãn cách, bóng mờ — không khung */
-export const MapLabel: React.FC<{ p: Pt; text: string; o: number; accent?: string; size?: number }> = ({ p, text, o, accent, size = 26 }) => {
+export const MapLabel: React.FC<{ p: Pt; p0?: Pt | null; text: string; o: number; accent?: string; size?: number }> = ({ p, p0, text, o, accent, size = 26 }) => {
   if (o <= 0) return null;
   const T = text.toUpperCase();
   const w = textW(T, size, "800", 0.22) + 30;
+  const q = p0 ?? p;                                   // kẹp vùng an toàn chốt theo lúc hiện, rồi dính cứng theo điểm
+  const left = Math.max(SAFE.l, Math.min(SAFE.r - w, q[0] - w / 2)) + (p[0] - q[0]);
   return (
-    <div style={{ position: "absolute", left: Math.max(SAFE.l, Math.min(SAFE.r - w, p[0] - w / 2)), top: p[1] - size, width: w, textAlign: "center", opacity: o, transform: `translateY(${(1 - o) * 10}px)`, fontFamily: FONT, fontWeight: 800, fontSize: size, letterSpacing: "0.22em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 0 18px rgba(0,0,0,0.95), 0 2px 6px rgba(0,0,0,0.9)" }}>
+    <div style={{ position: "absolute", left, top: p[1] - size, width: w, textAlign: "center", opacity: o, fontFamily: FONT, fontWeight: 800, fontSize: size, letterSpacing: "0.22em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 0 18px rgba(0,0,0,0.95), 0 2px 6px rgba(0,0,0,0.9)" }}>
       {T}
       {accent ? <div style={{ margin: "6px auto 0", width: 36 * o, height: 3, borderRadius: 2, background: accent }} /> : null}
     </div>

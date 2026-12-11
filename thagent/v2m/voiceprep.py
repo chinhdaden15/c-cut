@@ -42,6 +42,21 @@ def clean(pdir: Path, denoise: bool = True, log=print) -> dict:
                 spans[k:k + 2] = [(spans[k][0], spans[k + 1][1])]
                 break
     cuts = [c for c in cuts if c not in keep_back]
+    # câu NÓI LẠI (retake): voice_cuts.json {"cuts": [[từ_giây, tới_giây, "lý do"], …]} theo mốc voice gốc — bỏ hẳn đoạn đó
+    xf = pdir / "voice_cuts.json"
+    extra = [(float(c[0]), float(c[1]), str(c[2]) if len(c) > 2 else "nói lại") for c in
+             (json.loads(xf.read_text(encoding="utf-8")).get("cuts") or [])] if xf.exists() else []
+    for a0, b0, _ in extra:
+        out_sp = []
+        for a, b in spans:
+            if b <= a0 or a >= b0:
+                out_sp.append((a, b))
+                continue
+            if a < a0 - 0.05:
+                out_sp.append((a, a0))
+            if b > b0 + 0.05:
+                out_sp.append((b0, b))
+        spans = out_sp
     # ghép các đoạn giữ, mỗi mối nối có fade 8ms để không “tách” tiếng
     work = pdir / "work_clean"
     work.mkdir(exist_ok=True)
@@ -73,6 +88,8 @@ def clean(pdir: Path, denoise: bool = True, log=print) -> dict:
     def home(w):
         """đoạn giữ chứa phần lớn thời lượng của từ (ASR hay đặt mốc đầu câu sớm hơn điểm cắt theo sóng âm)."""
         d = max(w["end"] - w["start"], 0.02)
+        if any(a0 <= (w["start"] + w["end"]) / 2 <= b0 for a0, b0, _ in extra):
+            return None                                   # nằm trong câu nói lại đã bỏ
         best = max(shift, key=lambda s_: min(w["end"], s_[1]) - max(w["start"], s_[0]))
         ov = min(w["end"], best[1]) - max(w["start"], best[0])
         if ov >= 0.5 * d:
@@ -96,7 +113,8 @@ def clean(pdir: Path, denoise: bool = True, log=print) -> dict:
     rep = {"source": tr["voice"], "source_s": dur, "clean_s": round(t_acc, 3), "removed_s": round(dur - t_acc, 3),
            "denoise": denoise, "kept_spans": spans,
            "cuts": [{"from": c.source_in, "to": c.source_out, "s": round(c.source_out - c.source_in, 3), "reason": c.reason}
-                    for c in sorted(cuts, key=lambda c: c.source_in)],
+                    for c in sorted(cuts, key=lambda c: c.source_in)] + [{"from": a0, "to": b0, "s": round(b0 - a0, 3), "reason": r}
+                                                                        for a0, b0, r in extra],
            "dropped_words": [w["text"] for w in tr["words"] if not home(w)]}
     (pdir / "voice_edit.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     from ..schema import EditSegment

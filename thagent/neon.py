@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .typography import FONT_DIR, hex_rgb
 
 NEON_FONTS = {
+    "caption": ("Montserrat-VF.ttf", 900),
     "display": ("Montserrat-VF.ttf", 900),
     "display_bold": ("Montserrat-VF.ttf", 700),
     "thin": ("Montserrat-VF.ttf", 300),
@@ -36,16 +37,97 @@ PALETTES = {  # (trên, dưới, glow) — 3 tông cố định theo góp ý ng�
 }
 PALETTES["orange"] = PALETTES["gold"]; PALETTES["cyan"] = PALETTES["blue"]; PALETTES["teal"] = PALETTES["blue"]
 
+# ---------------- phong cách duy nhất của Talking Head ----------------
+# 2026-12-10 (lần 2): người dùng chê FONT (mỏng) và VẠCH NGẮN dưới chữ — GIỮ gradient, thêm chút GLOW như bản neon cũ:
+# chữ chính ANTON (đứng, đậm, khít) in hoa tô gradient dọc + quầng sáng màu nhẹ; chữ dẫn PLAYFAIR DISPLAY NGHIÊNG trắng; không vạch.
+# người dùng: "text gradient rất đẹp, muốn kiểu text đó" — chữ chính Be Vietnam Pro ExtraBold tô GRADIENT DỌC (trắng kem → vàng → cam,
+# như DuAn.tsx GRAD), viền tối rất mảnh + bóng mềm, không glow; chữ dẫn Be Vietnam Medium NGHIÊNG trắng; dòng phụ giãn chữ.
+STYLE = {"v": "minimal"}
+MIN_FONTS = {
+    "display": ("Anton-Regular.ttf", None), "display_bold": ("BeVietnamPro-Bold.ttf", None),
+    "thin": ("BeVietnamPro-Medium.ttf", None), "semi": ("BeVietnamPro-Bold.ttf", None),
+    "condensed": ("Anton-Regular.ttf", None), "script": ("PlayfairDisplay-Italic-VF.ttf", 500),
+    "serif": ("PlayfairDisplay-Italic-VF.ttf", 500), "body": ("BeVietnamPro-Bold.ttf", None),
+    "caption": ("BeVietnamPro-ExtraBold.ttf", None),                 # phụ đề: Be Vietnam ExtraBold (dễ đọc), không Anton
+}
+MIN_INK, MIN_ACC, MIN_TRACK = "#FFFFFF", "#FFC233", -0.01      # màu nhấn đặc (vạch, ô icon) = vàng của gradient
+GRADS = {   # gradient dọc theo khung dòng chữ (đúng DuAn.tsx GRAD của Motion Maps)
+    "gold": [(0, "#FFFBE6"), (.35, "#FFE066"), (.7, "#FFB300"), (1, "#FF7A00")],
+    "red": [(0, "#FFF1F2"), (.35, "#FF8FA3"), (.7, "#FF3B5C"), (1, "#E0003C")],
+    "teal": [(0, "#F0FDFA"), (.35, "#7FF5E0"), (.7, "#22D3C5"), (1, "#0EA5A0")],
+}
+GRADS["blue"] = [(0, "#F4F7FF"), (.35, "#B3CBFF"), (.7, "#5B8CFF"), (1, "#2A5CF0")]   # xanh điện (minimalism: MỘT màu nhấn)
+GRADS["orange"] = GRADS["gold"]; GRADS["cyan"] = GRADS["teal"]
+ACC_SOLID = {"gold": "#FFC233", "blue": "#3D7BFF", "red": "#FF3B30", "teal": "#22D3C5"}
+ACCENT = {"v": "gold"}          # màu nhấn của CẢ video (plan.notes "accent:blue"): từ khoá phụ đề, vạch, ô icon — mỗi video một màu
+ITALIC = 0.21                                                      # độ nghiêng chữ dẫn (≈ CSS italic tổng hợp)
+
+
+def grad_fill(h: int, w: int, palette: str, y0: float, y1: float) -> np.ndarray:
+    """mảng màu gradient dọc nhiều điểm dừng, 0 ở y0 → 1 ở y1 (khung DÒNG chữ, không theo dấu — mọi chữ cùng dải màu)."""
+    stops = GRADS.get(palette) or GRADS["gold"]
+    t = np.clip((np.arange(h) - y0) / max(y1 - y0, 1), 0, 1)
+    pos = [p for p, _ in stops]
+    cols = np.array([hex_rgb(c) for _, c in stops], np.float32) / 255.0
+    rgb = np.stack([np.interp(t, pos, cols[:, k]) for k in range(3)], -1)
+    return np.broadcast_to(rgb[:, None, :], (h, w, 3)).astype(np.float32)
+
+
+def shear(m: np.ndarray, k: float = ITALIC) -> np.ndarray:
+    """nghiêng mặt nạ chữ sang phải (chữ nghiêng tổng hợp như trình duyệt)."""
+    h, w = m.shape[:2]
+    ex = int(abs(k) * h) + 2
+    M = np.float32([[1, -k, k * h], [0, 1, 0]])
+    return cv2.warpAffine(m, M, (w + ex, h), flags=cv2.INTER_LINEAR, borderValue=0)
+
+
+def rim(m: np.ndarray, px: float = 1.6) -> np.ndarray:
+    """viền tối rất mảnh quanh nét (CSS drop-shadow 0 0 1.5px đen) — chữ sáng vẫn đọc được trên nền sáng."""
+    k = max(1, int(round(px)))
+    return np.clip(cv2.GaussianBlur(cv2.dilate(m, np.ones((2 * k + 1, 2 * k + 1), np.uint8)), (0, 0), px * 0.6), 0, 1)
+
+
+def set_style(plan_or_name=None) -> str:
+    """Talking Head chỉ còn MỘT phong cách chữ: tối giản (người dùng chốt 2026-12-10 — không tách classic / tối giản).
+    Nhánh neon cũ chỉ còn cho công cụ nội bộ gọi thẳng set_style("classic") (so sánh / thử nghiệm)."""
+    new = "classic" if plan_or_name == "classic" else "minimal"
+    if new != STYLE["v"]:
+        try:                                              # phụ đề đệm theo chữ → xoá khi đổi phong cách
+            from . import captions_th
+            captions_th._sprite.cache_clear()
+        except Exception:
+            pass
+    STYLE["v"] = new
+    global MIN_ACC
+    acc = next((str(n)[7:].strip() for n in (getattr(plan_or_name, "notes", None) or []) if str(n).startswith("accent:")), "gold")
+    acc = acc if acc in ACC_SOLID else "gold"
+    if acc != ACCENT["v"]:
+        try:
+            from . import captions_th
+            captions_th._sprite.cache_clear()
+        except Exception:
+            pass
+    ACCENT["v"], MIN_ACC = acc, ACC_SOLID[acc]
+    return STYLE["v"]
+
+
+def minimal() -> bool:
+    return STYLE["v"] == "minimal"
+
+
+def _min_fill(palette: str) -> str:
+    return MIN_ACC if palette in GRADS else MIN_INK
+
 
 def nfont(role: str, size: int):
     from . import fonts as FT
-    return _nfont(role, size, FT.current())
+    return _nfont(role, size, FT.current(), STYLE["v"])
 
 
 @lru_cache(maxsize=64)
-def _nfont(role: str, size: int, lang: str):
+def _nfont(role: str, size: int, lang: str, style: str = "classic"):
     from . import fonts as FT
-    f, w = NEON_FONTS[role]
+    f, w = (MIN_FONTS if style == "minimal" else NEON_FONTS).get(role) or NEON_FONTS[role]
     path, w = FT.pick(FONT_DIR / f, w)
     font = ImageFont.truetype(path, size)
     if w is not None:
@@ -115,9 +197,32 @@ def _trim(out: np.ndarray) -> np.ndarray:
     return out[max(ys.min() - 2, 0):ys.max() + 3, max(xs.min() - 2, 0):xs.max() + 3]
 
 
-@lru_cache(maxsize=256)
 def text_sprite(text: str, role: str, size: int, palette: str, glow_k: float = 0.9, outline: bool = False,
                 spacing: float = 0.0) -> np.ndarray:
+    return _text_sprite(text, role, size, palette, glow_k, outline, spacing, STYLE["v"])
+
+
+@lru_cache(maxsize=256)
+def _text_sprite(text: str, role: str, size: int, palette: str, glow_k: float, outline: bool, spacing: float,
+                 style: str) -> np.ndarray:
+    if style == "minimal":
+        serif = role in ("script", "serif")
+        anton = MIN_FONTS.get(role, ("",))[0].startswith("Anton")
+        m = _mask(text, role, size, spacing + (0 if serif else (0.012 if anton else MIN_TRACK) * size))
+        if serif and "Italic" not in MIN_FONTS.get(role, ("",))[0]:
+            m = shear(m)
+        if outline:                                   # chữ rỗng: nét trắng mảnh
+            k = max(2, size // 45)
+            m = np.clip(cv2.dilate(m, np.ones((2 * k + 1, 2 * k + 1), np.uint8)) - m, 0, 1)
+            return _trim(_compose(_grad(*m.shape, MIN_INK, MIN_INK, m), m, None, 0, size, shadow=0))
+        if palette in GRADS and role not in ("thin", "script", "serif", "body", "caption"):
+            pad = int(size * 0.7)                     # khung dòng: đỉnh chữ hoa → chân chữ (theo cỡ, không theo dấu)
+            fill = grad_fill(*m.shape, palette, pad + size * 0.12, pad + size * 1.0)
+            glow = GRADS[palette][2][1]                                 # quầng sáng nhẹ cùng tông (như bản neon cũ, dịu hơn)
+            out = _compose(fill, m, glow, 0.55, size, shadow=0.55)
+            return _trim(out)
+        ink = "#F6F4EF" if not serif else "#EDEAE3"         # trắng ngà phẳng
+        return _trim(_compose(_grad(*m.shape, ink, ink, m), m, None, 0, size, shadow=0.85))
     top, bot, glow = PALETTES.get(palette, PALETTES["white"])
     m = _mask(text, role, size, spacing)
     if outline:
@@ -130,9 +235,17 @@ def text_sprite(text: str, role: str, size: int, palette: str, glow_k: float = 0
     return _trim(_compose(_grad(*m.shape, top, bot, m), m, glow, glow_k, size))
 
 
-@lru_cache(maxsize=64)
 def pill_sprite(text: str, size: int, palette: str) -> np.ndarray:
+    return _pill_sprite(text, size, palette, STYLE["v"])
+
+
+@lru_cache(maxsize=64)
+def _pill_sprite(text: str, size: int, palette: str, style: str) -> np.ndarray:
     top, bot, glow = PALETTES.get(palette, PALETTES["cyan"])
+    if style == "minimal":                            # viên đặc: đỏ cho tông red, than tối cho tông khác — không gradient / glow
+        c = MIN_ACC if palette == "red" else "#141414"
+        top = bot = c
+        glow = None
     tm = _mask(text, "display_bold", size)
     ys, xs = np.where(tm > 0.05)
     tm = tm[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
@@ -151,6 +264,10 @@ def pill_sprite(text: str, size: int, palette: str) -> np.ndarray:
     t = np.linspace(0, 1, M.shape[1])[None, :, None]   # chuyển màu ngang
     fill = (a * (1 - t) + b * t) * np.ones((M.shape[0], 1, 1))
     out = _compose(fill.astype(np.float32), M, glow, 0.7, size, shadow=0.3)
+    if style == "minimal" and palette != "red":       # viền mảnh sáng cho viên than (tách khỏi nền tối)
+        e = np.clip(M - cv2.erode(M, np.ones((3, 3), np.uint8)), 0, 1) * 0.28
+        out[..., :3] = out[..., :3] * (1 - e[..., None]) + e[..., None]
+        out[..., 3] = np.maximum(out[..., 3], e)
     T = np.zeros_like(M)
     oy, ox = pad + (ph - th) // 2, pad + (pw - tw) // 2
     T[oy:oy + th, ox:ox + tw] = tm
@@ -269,9 +386,16 @@ def _uicon_mask(name: str, size: int) -> np.ndarray | None:
     return np.asarray(im, np.float32) / 255.0
 
 
-@lru_cache(maxsize=64)
 def icon_sprite(name: str, size: int, palette: str) -> np.ndarray:
+    return _icon_sprite(name, size, palette, STYLE["v"])
+
+
+@lru_cache(maxsize=64)
+def _icon_sprite(name: str, size: int, palette: str, style: str) -> np.ndarray:
     top, bot, glow = PALETTES.get(palette, PALETTES["gold"])
+    if style == "minimal":                                     # icon nét phẳng trắng (đỏ nếu tông red), không glow
+        top = bot = _min_fill(palette)
+        glow = None
     um = _uicon_mask(name, size)
     if um is not None:
         pad = size // 3

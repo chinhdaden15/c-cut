@@ -46,6 +46,11 @@ def _col(t):
 @lru_cache(maxsize=32)
 def _outline(text: str, size: int, color: str, width: int = 4, fill: float = 0.0) -> np.ndarray:
     m = N._mask(text, "display", size)
+    if N.minimal():                                   # tối giản: chữ đặc phẳng, không viền phát sáng
+        out = blank(*m.shape)
+        out[..., :3] = _hex(color) * m[..., None]
+        out[..., 3] = m
+        return out
     m8 = (m > 0.4).astype(np.uint8) * 255
     edge = cv2.morphologyEx(m8, cv2.MORPH_GRADIENT, np.ones((width * 2 + 1,) * 2, np.uint8)).astype(np.float32) / 255
     a = np.clip(edge + cv2.GaussianBlur(edge, (0, 0), 10) * 0.8 + fill * m, 0, 1)
@@ -57,6 +62,12 @@ def _outline(text: str, size: int, color: str, width: int = 4, fill: float = 0.0
 
 def _thin(text: str, size: int, color: str) -> np.ndarray:
     """viền mảnh ~5px, phát sáng nhẹ, lòng chữ trong suốt."""
+    if N.minimal():                                   # tối giản: chữ khổng lồ ĐẶC trắng ngà (như mẫu minimalism), không viền neon
+        m = np.pad(N._mask(text, "display", size), 40)
+        out = blank(*m.shape)
+        out[..., :3] = _hex(color) * m[..., None] * 0.94
+        out[..., 3] = m * 0.94
+        return out
     m8 = np.pad((N._mask(text, "display", size) > 0.4).astype(np.uint8) * 255, 40)
     e = cv2.morphologyEx(m8, cv2.MORPH_GRADIENT, np.ones((5, 5), np.uint8)).astype(np.float32) / 255
     a = np.clip(e + cv2.GaussianBlur(e, (0, 0), 4) * 0.5, 0, 1)
@@ -75,7 +86,9 @@ def _tilt(t: np.ndarray, ang: float = 10) -> np.ndarray:
 
 
 @lru_cache(maxsize=16)
-def _giant(txt: str, col: str, W: int, H: int) -> np.ndarray:
+def _giant(txt: str, col: str, W: int, H: int, style: str = "classic") -> np.ndarray:
+    if style == "minimal":
+        return _giant0(txt, col, W, H)                     # tối giản: thẳng, không nghiêng
     """chữ khổng lồ viền mảnh, nghiêng 10°, tràn hết bề ngang (cắt mép chút được); cụm 2 chữ mà một dòng quá thấp → xếp 2 dòng chồng sát."""
     return _tilt(_giant0(txt, col, W, H))
 
@@ -212,7 +225,7 @@ def draw(st: dict, f: int, behind: np.ndarray, front: np.ndarray, anchors_tl: li
     fh = round(fh / 20) * 20
     if k == "giant_text":
         txt = st.get("text", "").upper()                       # MỘT từ KHỔNG LỒ: rộng ~90% khung, cao tới ~¼ khung (như mẫu "REMOTE")
-        t = _giant(txt, col, W, H)
+        t = _giant(txt, N.MIN_INK if N.minimal() else col, W, H, N.STYLE["v"])
         z = 0.88 + 0.12 * min(1.0, (loc + 1) / 6) + 0.0015 * loc   # nảy vào rồi phóng rất chậm
         if abs(z - 1) > 1e-3:
             t = cv2.resize(t, (max(1, int(t.shape[1] * z)), max(1, int(t.shape[0] * z))), interpolation=cv2.INTER_LINEAR)

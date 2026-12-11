@@ -254,6 +254,32 @@ def _waist_cut(bgr, a):
     return a, False
 
 
+def cutout(pdir, src: str, name: str | None = None) -> Path:
+    """ảnh vật thật → xoá nền (HyperFrames remove-background, chạy trên máy) → PNG trong suốt, cắt sát vật → assets_web/c_<tên>.png.
+    Dùng cho cảnh tối giản m_title / m_object (vật đen trắng cắt nền: tượng, đồng hồ, tiền, điện thoại…)."""
+    import cv2
+    import numpy as np
+    from .hyper import runtime as R
+    pdir = Path(pdir)
+    sp = Path(src) if Path(src).is_absolute() else pdir / (src if "/" in src else f"assets_web/{src}")
+    out = pdir / "assets_web" / (name or f"c_{sp.stem}.png")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.stem + "_raw.png")
+    r = R.run_cli(["remove-background", str(sp), "-o", str(tmp)], cwd=pdir, timeout=600)
+    if not tmp.exists():
+        raise RuntimeError("xoá nền lỗi: " + ((r.stdout or "") + (r.stderr or ""))[-400:])
+    im = cv2.imread(str(tmp), cv2.IMREAD_UNCHANGED)
+    a = im[..., 3]
+    ys, xs = np.where(a > 20)
+    if len(xs):
+        pad = 12
+        im = im[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad]
+    cv2.imwrite(str(out), im)
+    tmp.unlink(missing_ok=True)
+    print(f"cutout → {out} ({im.shape[1]}×{im.shape[0]}) — Read để kiểm mép; dùng image=\"assets_web/{out.name}\" trong m_title / m_object")
+    return out
+
+
 def paper(pdir, src: str, name: str | None = None, stroke: int = 22, full: bool = False) -> Path:
     """ảnh → xoá nền (HyperFrames remove-background, mô hình chạy trên máy) → sticker giấy: viền trắng cắt theo dáng,
     vân giấy nhẹ, bóng đổ mềm. → assets_web/p_<tên>.png"""

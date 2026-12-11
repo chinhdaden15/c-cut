@@ -1,9 +1,9 @@
 """Cỡ cảnh (framing) cho video một người nói: đổi rộng / trung / cận ở chỗ NGẮT CÂU, như quay nhiều máy — bớt nhàm, che jump cut.
 
 plan.framing:
-  None (mặc định) → app tự chia: mỗi 3–6s đổi cỡ ở khoảng lặng giữa câu / cụm (≥ 4 frame), hai cảnh liền nhau khác cỡ,
-                    cận không nối cận; tránh đoạn MG phủ khung, chữ khổng lồ sau lưng và callout có zoom (đã tự zoom riêng).
-  []              → tắt (giữ một cỡ suốt video).
+  None / []  (mặc định) → giữ MỘT cỡ suốt video (người dùng chốt 2026-12-10: tự đổi cỡ trông như "khung đột nhiên zoom",
+                    nhất là khi footage xen b-roll; mẫu đã duyệt đổi nhịp bằng khung pip + thẻ, không bằng zoom).
+  auto(...)       → gợi ý điểm cắt (chỉ dùng khi Claude chủ động chép vào plan.framing cho clip MỘT người nói liền, không b-roll).
   [{"at": frame timeline, "size": "wide" | "medium" | "close"}, …] → tự đặt (cắt đúng frame `at`, nên đặt ở khoảng lặng).
 Tâm phóng = mặt nhân vật (trung vị trong cảnh) → mặt đứng yên chỗ cũ, khung siết lại quanh mặt.
 """
@@ -31,6 +31,9 @@ def _blocked(plan) -> list[tuple[int, int]]:
     """khoảng không được cắt đổi cỡ (đã có zoom / MG riêng), nới ±8 frame."""
     from . import mg2 as MG2
     out = [(a - 8, b + 8) for a, b in MG2.covers(plan)]
+    for L in getattr(plan, "layouts", None) or []:            # khung pip / card / split tự lo cỡ người nói
+        if L.get("enabled", True):
+            out.append((int(L["start"]) - 8, int(L["end"]) + 8))
     for st in getattr(plan, "stage", None) or []:
         if st.get("enabled", True):
             out.append((int(st["start"]) - 8, int(st["end"]) + 8))
@@ -88,7 +91,7 @@ def auto(plan, words, anchors_tl) -> list[dict]:
 
 def prepare(plan, words, anchors_tl) -> list[dict]:
     fr = getattr(plan, "framing", None)
-    shots = auto(plan, words, anchors_tl) if fr is None else list(fr)
+    shots = list(fr or [])
     shots = sorted([s for s in shots if s.get("size") in SIZES], key=lambda s: int(s["at"]))
     D = plan.duration_frames
     seg = []

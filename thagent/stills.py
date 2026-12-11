@@ -30,6 +30,8 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
     global W, H
     c = P.Ctx(pid)
     pl = c.project.plan
+    from . import neon as _NE
+    _NE.set_style(pl)                                # ảnh duyệt đúng phong cách chữ sẽ dựng
     from . import th_rules as TR
     if TR.apply(pl, c.project.words, c.dir):
         c.save()
@@ -46,6 +48,8 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
     atl = R.timeline_anchors(pl, anchors)
     from . import stage as _STG
     _STG.fit_zoom(pl, atl, pl.height)
+    from . import layouts as _LY
+    _LY.set_anchors(pl, atl)
     pos = R.resolve_layout(pl, atl, W, H)
     cards = [v for v in pl.visuals if v.enabled and v.status == "ready" and v.file]
     cpos = {v.id: R.card_layout(pl, v, atl, W, H) for v in cards}
@@ -80,8 +84,10 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
             M = np.float32([[z, 0, (1 - z) * zcx * W], [0, z, (1 - z) * zcy * H]])
             base = cv2.warpAffine(base, M, (W, H), borderMode=cv2.BORDER_REFLECT)
             a = cv2.warpAffine(a[..., 0], M, (W, H))[..., None]
+        base, a2, _lay, lk = _LY.apply(pl, f, base, a[..., 0])       # khung thẻ / chia đôi / pip — như lúc dựng
+        a = a2[..., None]
         bh = np.zeros((H, W, 4), np.float32); fr = bh.copy()
-        full2 = any(x <= f < y for x, y in cov2)
+        full2 = any(x <= f < y for x, y in cov2) or lk > 0.3
         if OV:
             hg = OV.rgba(f / pl.fps, "front")
             if hg is not None:
@@ -104,7 +110,11 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
                 capcur = None
         for g in act:
             ax, ay = pos[g.id]
-            draw_group(bh if R.layer_of(g) == "behind_subject" else fr, g, f, ax, ay + gshift.get(g.id, 0))
+            sh = gshift.get(g.id)
+            if sh is None:                               # như lúc dựng: giữ chỗ đã dời khi phụ đề dẫn hết sớm
+                cap0 = [CAP_ for CAP_ in (caps or []) if CAP_[0] <= g.start + 3 < CAP_[1]] if caps else []
+                sh = R.caption_with(caps, [g], pos, g.start + 3, atl, H, W, R.zoom_at(pl, g.start + 3), False, pl.text_groups)[1].get(g.id, 0) if cap0 else 0
+            draw_group(bh if R.layer_of(g) == "behind_subject" else fr, g, f, ax, ay + sh)
         from . import stage as STG
         if not full2:
             STG.draw_all(pl, f, bh, fr, atl)
@@ -123,7 +133,9 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
         if caps:
             cl = np.zeros((H, W, 4), np.float32)
             low = full2 or any(x <= f < y for x, y in mgsp)    # cảnh MG che kín: phụ đề ở dải dưới
-            CAP.draw_at(cl, CAP.current(caps, f, atl, H, W) if full2 else capcur, low)
+            band = (_lay is not None and _lay.get("kind") == "pip") or any(
+                m.get("kind") == "clip" and int(m["start"]) <= f < int(m["end"]) for m in pl.mg2 if m.get("enabled", True))
+            CAP.draw_at(cl, CAP.current(caps, f, atl, H, W) if full2 else capcur, low, band)
             o = o * (1 - cl[..., 3:4]) + cl[..., :3]
         fl = R.flash_at(pl, f)
         if fl > 0:

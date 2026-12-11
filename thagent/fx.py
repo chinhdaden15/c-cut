@@ -183,21 +183,32 @@ def _t_mapdraw(sc, V, tone):
         if ll:
             pins.append(dict(p, ll=tuple(ll), at=float(p.get("at", 1.6 + 0.45 * i))))
     vn = "VNM" in isos
-    pts = [pt for r in rings for pt in r] + [p["ll"] for p in pins]
-    if vn:
-        pts += [pt for v in VN_ISLANDS.values() for pt in v]
-    if not pts:
+    base = [pt for r in rings for pt in r] + [p["ll"] for p in pins]
+    if not base:
         return "<div></div>", ""
-    lons, lats = [p[0] for p in pts], [p[1] for p in pts]
-    lat0 = (min(lats) + max(lats)) / 2
-    kx = math.cos(math.radians(lat0))
-    x0, x1 = min(lons) * kx, max(lons) * kx
-    y0, y1 = -max(lats), -min(lats)
     # vùng vẽ: chừa tiêu đề phía trên và phụ đề phía dưới
     top = (300 if V else 170) * S if sc.get("title") else 120 * S
     bot = H - (330 if V else 190) * S
     left, right = 90 * S, W - 90 * S
-    k = min((right - left) / max(1e-6, x1 - x0), (bot - top) / max(1e-6, y1 - y0))
+
+    def fit(pts):
+        lons, lats = [p[0] for p in pts], [p[1] for p in pts]
+        lat0 = (min(lats) + max(lats)) / 2
+        kx = math.cos(math.radians(lat0))
+        x0, x1 = min(lons) * kx, max(lons) * kx
+        y0, y1 = -max(lats), -min(lats)
+        k = min((right - left) / max(1e-6, x1 - x0), (bot - top) / max(1e-6, y1 - y0))
+        return lons, lats, lat0, kx, x0, x1, y0, y1, k
+
+    # Hoàng Sa, Trường Sa THEO TỶ LỆ: thấy rõ Việt Nam (đất liền cao ≥ 25% vùng vẽ) → chấm đảo; ≥ 40% → thêm nhãn.
+    # Zoom ra cấp châu lục / thế giới (Việt Nam nhỏ, khó nhận ra) → không vẽ. sc["islands"] True/False để ép.
+    isl_dots = isl_lbl = False
+    if vn:
+        vn_h = 14.8 * fit(base)[-1] / max(1.0, bot - top)          # đất liền 8,6°N → 23,4°N
+        isl_dots = sc.get("islands", vn_h >= 0.25)
+        isl_lbl = isl_dots and (sc.get("islands") or vn_h >= 0.40)
+    pts = base + ([pt for v in VN_ISLANDS.values() for pt in v] if isl_dots else [])
+    lons, lats, lat0, kx, x0, x1, y0, y1, k = fit(pts)
     ox = (left + right) / 2 - (x0 + x1) / 2 * k
     oy = (top + bot) / 2 - (y0 + y1) / 2 * k
     P = lambda lon, lat: (round(lon * kx * k + ox, 1), round(-lat * k + oy, 1))
@@ -221,15 +232,19 @@ def _t_mapdraw(sc, V, tone):
            '<g class=cam>']
     svg += [f'<path class=nb d="{path(r)}" fill="rgba(120,150,200,.07)" stroke="rgba(150,180,230,.28)" stroke-width="{1.4*S:.1f}"/>' for r in neigh]
     svg += [f'<path class=mfill d="{d}" fill="url(#mf)"/><path class=mdot d="{d}" fill="url(#mg)"/>' for d in main]
-    svg += [f'<path class="ml glow" d="{d}" fill=none stroke="{a[1]}" stroke-width="{sw:.1f}" stroke-linejoin=round/>' for d in main]
-    if vn:
+    svg += [f'<path class="ml glow" d="{d}" fill=none stroke="{a[1]}" stroke-width="{sw:.1f}" stroke-linejoin="round"/>' for d in main]
+    if isl_dots:
         for key, isl in VN_ISLANDS.items():
             for lon, lat in isl:
                 x, y = P(lon, lat)
-                svg.append(f'<circle class=isl cx="{x}" cy="{y}" r="{4.5*S:.1f}" fill="{a[1]}"/>')
+                svg.append(f'<circle class=isl cx="{x}" cy="{y}" r="{6*S:.1f}" fill="{a[1]}"/>')
+            if not isl_lbl:
+                continue
             (lx, ly), name = VN_ISLAND_LABELS[key]
             x, y = P(lx, ly)
-            svg.append(f'<text class=isl x="{x + 26*S:.0f}" y="{y:.0f}" fill="rgba(255,255,255,.75)" font-size="{24*S:.0f}" font-weight=700 '
+            lft = x > W * 0.62                                  # gần mép phải → nhãn sang trái chấm đảo, không tràn khung
+            svg.append(f'<text class=isl x="{x - 22*S if lft else x + 22*S:.0f}" y="{y + 9*S:.0f}" text-anchor="{"end" if lft else "start"}" '
+                       f'fill="rgba(255,255,255,.9)" font-size="{28*S:.0f}" font-weight=700 '
                        f'font-family=Montserrat>{_E(name)}</text>')
     # tuyến cong
     for j, rt in enumerate((sc.get("routes") or [])[:6]):
@@ -244,9 +259,9 @@ def _t_mapdraw(sc, V, tone):
         L = math.hypot(dx, dy) or 1
         cx, cy = mx - dy / L * L * 0.28, my + dx / L * L * 0.28
         d = f"M{ax},{ay} Q{cx:.1f},{cy:.1f} {bx},{by}"
-        svg.append(f'<path class="rt rt{j} glow" data-t="{ta}" d="{d}" fill=none stroke="{a[2]}" stroke-width="{5*S:.1f}" stroke-linecap=round/>')
+        svg.append(f'<path class="rt rt{j} glow" data-t="{ta}" d="{d}" fill=none stroke="{a[2]}" stroke-width="{5*S:.1f}" stroke-linecap="round"/>')
         svg.append(f'<path class="rd rd{j}" data-t="{ta}" d="{d}" fill=none stroke="#fff" stroke-width="{9*S:.1f}" stroke-linecap=round '
-                   f'stroke-dasharray="1 4000" opacity=0/>')
+                   f'stroke-dasharray="1 4000" opacity="0"/>')
     svg.append("</g></svg>")
     out = "".join(svg)
     for i, p in enumerate(pins):
@@ -272,7 +287,7 @@ A('.ml').forEach(p=>{{const L=p.getTotalLength();p.style.strokeDasharray=L;p.sty
 tl.from(A('.nb'),{{opacity:0,duration:.4,stagger:.005}},0)
 .to(A('.ml'),{{strokeDashoffset:0,duration:{dr},ease:'power2.inOut',stagger:.01}},0.05)
 .from(A('.mfill'),{{opacity:0,duration:.5}},{dr*0.7:.2f}).from(A('.mdot'),{{opacity:0,duration:.6}},{dr*0.85:.2f})
-.from(A('.isl'),{{opacity:0,scale:0,transformOrigin:'50% 50%',duration:.3,stagger:.01}},{dr*0.8:.2f})
+.from(A('.isl'),{{opacity:0,duration:.4,stagger:.01}},{dr*0.8:.2f})
 .fromTo(q('.cam'),{{scale:1.08,transformOrigin:'50% 50%'}},{{scale:1,duration:{float(sc.get('_D', 5))},ease:'power1.out'}},0);
 if(q('.mt'))tl.from(q('.mt'),{{y:-40,opacity:0,duration:.5,ease:'power3.out'}},0.05);
 if(q('.msub'))tl.from(q('.msub'),{{opacity:0,duration:.4}},0.4);
@@ -565,7 +580,7 @@ def _t_pipeline(sc, V, tone):
             x1, x2 = x1 + r1 + 20 * S, x2 - r2 - 20 * S
             d = f"M{x1:.0f},{y1} C{(x1*2+x2)/3:.0f},{y1 - 110*S:.0f} {(x1+x2*2)/3:.0f},{y2 + 110*S:.0f} {x2:.0f},{y2}"
         svg += (f'<path class="ln ln{j}" d="{d}" fill=none stroke="{a[0]}" stroke-opacity=".5" stroke-width="{4*S:.1f}"/>'
-                f'<path d="{d}" fill=none stroke="{a[0]}" stroke-opacity=".18" stroke-width="{22*S:.1f}" stroke-linecap=round/>'
+                f'<path d="{d}" fill=none stroke="{a[0]}" stroke-opacity=".18" stroke-width="{22*S:.1f}" stroke-linecap="round"/>'
                 f'<path class="fl fl{j}" d="{d}" fill=none stroke="{a[1]}" stroke-width="{11*S:.1f}" stroke-linecap=round stroke-dasharray="1 {34*S:.0f}"/>')
     svg += "</svg>"
     out = svg + node(0, I, *nodes[0]) + node(1, M, *nodes[1], eng=True) + node(2, O, *nodes[2])
@@ -663,7 +678,14 @@ L.forEach((e,i)=>{{const t=AT[i];
 T = {"mapdraw": _t_mapdraw, "tech": _t_tech, "prompt": _t_prompt, "devices": _t_devices, "pipeline": _t_pipeline, "kinetic": _t_kinetic}
 
 
+from . import minimal as _MZ                                  # phong cách tối giản (m_title, m_words, …) — cùng hợp đồng (sc, V, tone)
+T.update({k: _MZ.fx_fn(k) for k in _MZ.KINDS})
+FULL |= _MZ.KINDS
+
+
 def beats(sc: dict, D: float) -> list[float]:
+    if sc.get("kind") in _MZ.KINDS:
+        return _MZ.beats(sc, D)
     at = [float(x) for x in sc.get("at") or []]
     at += [float(p.get("at", 0)) for p in sc.get("pins") or [] if isinstance(p, dict)]
     at += [float(ln.get("at", 0)) for ln in sc.get("lines") or [] if isinstance(ln, dict)]
@@ -672,6 +694,8 @@ def beats(sc: dict, D: float) -> list[float]:
 
 def sfx(sc: dict, D: float) -> list[tuple[float, str, float]]:
     k = sc.get("kind")
+    if k in _MZ.KINDS:
+        return _MZ.sfx(sc, D)
     out = [(0.0, "mgtrans_01", -14.0)]
     if k == "mapdraw":
         out += [(0.15, "role:data", -16.0)] + [(float(p.get("at", 1.6)), f"pop_0{i % 10}", -15.0) for i, p in enumerate(sc.get("pins") or [])]

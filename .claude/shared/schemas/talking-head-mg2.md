@@ -14,6 +14,19 @@ Nền ("bg") — chỉ 6 kiểu đã duyệt (đơn giản, chữ dễ đọc; c
   dots      lưới chấm mờ dần ra mép                               spot      một màu chủ đạo + đèn rọi mềm sau nội dung
   none      không nền — CHỒNG lên người nói (chỉ cho iconrow, chips, custom kiểu chồng)
 
+PHONG CÁCH TỐI GIẢN (mặc định từ 2026-12, thagent/minimal.py): cảnh phủ khung (bg ≠ none) của chart / money / compare / checklist /
+kinetic / headline / drum / flipstack / doc / pipeline / spring tự dựng bằng bộ tối giản (nền than + đèn rọi / giấy trắng ngà, MỘT màu đỏ,
+chữ khít hai tầng, vào / ra tăng tốc có nhoè). "style": "classic" để giữ mẫu cũ. Ưu tiên dùng thẳng các kind tối giản:
+  m_title    lead, word, sub, style underline|red|box|serif|glow, image (PNG vật tách nền: tools cutout), circle, slash, at [lead, word, sub, ảnh]
+  m_words    lines [{text, at, hl}] (≤4) — câu nhỏ hiện từng từ; style serif; size big
+  m_object   image, lead, word, labels [{text, at}] (≤4, chú thích nét mảnh chỉ vào vật), circle, at [vật]
+  m_nodes    mode fan|venn|people, n, items, hl, top, bottom, at — sơ đồ chấm / nét mảnh
+  m_compare  a {label, value|image, sub}, b {…}, title, verdict, at [a, b, kết]
+  m_number   value_to, decimals, prefix, unit, title, sub, hit_at
+  m_steps    title, items (≤5), at
+  m_chart    value_from, value_to, suffix, title, label, sub, hit_at
+  Chung: theme dark|paper, accent, label (chữ nhỏ dưới mã vạch), over true (trong suốt + dải tối trên, chồng lên người nói / b-roll).
+
 Kind (tham số):
   chart      value_from, value_to, suffix "%", hit_at (như money; "money": true → tiếng tiền), label, title, sub, icon        — đồ thị tự vẽ, số chạy
   money      value_from, value_to, decimals, unit "tỷ" | prefix "$", locale "en" (2,000), hit_at (GIÂY từ đầu cảnh lúc NÓI số cuối — số chạy chạm đúng lúc đó + khung phóng lên + loé sáng + tiếng tiền), title, sub, badge, icon — số tiền chạy + thẻ phụ
@@ -46,7 +59,7 @@ Kind (tham số):
              camera đẩy vào đúng mục đó (zoom tự tính) rồi khoanh + làm tối phần còn lại
   paper      image (p_x.png), name, role, side left|center|right, at [sticker, nhãn] — nhân vật dạng sticker giấy + băng nhãn tên
   clip       src (ĐƯỜNG DẪN TUYỆT ĐỐI tới mp4 dựng sẵn, vd clip bản đồ `python -m thagent.v2m mapclip …`), in — video phủ khung
-Icon: "3d:<id>" từ kho chung, hoặc đường dẫn ảnh logo thật (nói tên phần mềm / app / hãng → BẮT BUỘC logo đúng, tải từ Wikimedia, lưu assets_web) (tra: python -m thagent.tools icon3d <từ khoá>) — chọn icon NHẬN RA NGAY đúng vật (giá nhà → nhà /
+Icon: "3d:<id>" từ kho chung, hoặc đường dẫn ảnh logo thật (nói tên phần mềm / app / hãng → BẮT BUỘC logo đúng, CHỈ dùng biểu tượng / icon app của hãng, không dùng bản có chữ — python -m thagent.tools logo <dự-án> "<tên>", lưu assets_web) (tra: python -m thagent.tools icon3d <từ khoá>) — chọn icon NHẬN RA NGAY đúng vật (giá nhà → nhà /
 tiền giấy, không dùng túi tiền premium nhìn như quả bom). Ảnh: assets_web/ (luật ảnh như cảnh MG: đúng vật, nhãn minh hoạ, ≥1.8s).
 Nhịp: video KHÔNG phải trình diễn vật → có MG khoảng mỗi 10s (preflight lỗi nếu nói > 12s không có MG, trừ đoạn trình diễn);
 cảnh nền (≠ none) không nằm trong đoạn mở đầu / kết; mỗi video dùng ít nhất 4 kind khác nhau, không lặp kind liền nhau.

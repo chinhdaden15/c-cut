@@ -182,6 +182,12 @@ def webshot(pid, url, name=None, w=1280, h=800):
     BK.webshot(_pdir(pid), url, name, int(w), int(h))
 
 
+def cutout(pid, src, name=None):
+    """cutout <dự-án> <ảnh> [tên.png] — xoá nền vật thật → PNG trong suốt assets_web/c_<tên>.png (cảnh tối giản m_title / m_object)."""
+    from . import brandkit as BK
+    BK.cutout(_pdir(pid), src, name)
+
+
 def paper(pid, src, name=None, mode=""):
     """paper <dự-án> <ảnh> [tên.png] [full] — xoá nền → sticker giấy cắt viền trắng → assets_web/p_<tên>.png.
     Người: tự cắt ngang thắt lưng (bán thân); thêm "full" để giữ cả người (chỉ khi dáng đẹp)."""
@@ -217,7 +223,7 @@ def logo(pid, name, domain=None):
     print(f"{out}  → s.photo(\"assets_web/{out.name}\", t, \"\", w=360, h=360, kb=False) hoặc icon cạnh tên (Read để kiểm)")
 
 
-CMDS = {"brand": brand, "webshot": webshot, "paper": paper, "taste": taste, "icon3d": icon3d, "where": where, "words": words, "fix": fix, "frames": frames, "img": img, "imgsearch": imgsearch, "imgpage": imgpage, "speed": speed, "channel": channel, "hfwords": hfwords, "style": style, "logo": logo}
+CMDS = {"brand": brand, "webshot": webshot, "paper": paper, "cutout": cutout, "taste": taste, "icon3d": icon3d, "where": where, "words": words, "fix": fix, "frames": frames, "img": img, "imgsearch": imgsearch, "imgpage": imgpage, "speed": speed, "channel": channel, "hfwords": hfwords, "style": style, "logo": logo}
 
 if __name__ == "__main__":
     main()

@@ -40,19 +40,15 @@ def mix(tl, voice: str, out: Path, music: dict | None = None) -> dict:
     ins = ["-i", voice]
     parts = ["[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur=%.3f[v0]" % dur]
     labels = ["[v]"]
-    events = []
-    for sc in tl.scenes:
-        for e in sc.get("audio_events", []):
-            events.append(dict(e))
-    if tl.theme.get("sfx_auto", True):          # SFX tự động theo chuyển động thật của bản này (kho sfx_v2m)
-        from .sfxkit import auto_events
-        events += auto_events(tl)
+    from .sfxkit import events as _sfx_events
+    events = _sfx_events(tl)                     # SFX cảnh + tự động theo chuyển động, đã lọc thưa (kho sfx_v2m)
     from .sfxkit import pick
     rk: dict = {}
-    for e in events:   # vai trò → âm cụ thể trong kho (xoay vòng); đỉnh âm đặt đúng thời điểm hành động
+    events.sort(key=lambda e: float(e["t"]))
+    for e in events:   # vai trò → âm cụ thể trong kho (xoay vòng theo thời gian, chung SFX tay + tự động); đỉnh âm đúng hành động
         role = e.get("role") or (e["sfx"][5:] if str(e.get("sfx", "")).startswith("role:") else None)
         if role:
-            k = e.get("k", rk.get(role, 0))
+            k = rk.get(role, 0)
             rk[role] = k + 1
             it = pick(role, k)
             if it is None:
@@ -67,7 +63,8 @@ def mix(tl, voice: str, out: Path, music: dict | None = None) -> dict:
         ins += ["-i", e["_path"]]
         ms = max(int((float(e["t"]) - e["_peak"]) * 1000), 0)
         fade = float(e.get("fade", 0))
-        f = f"[{i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={float(e.get('gain_db', -12))}dB"
+        f = (f"[{i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"     # bớt chói: cắt rít trên 7 kHz, hạ dải 4 kHz+
+             f"lowpass=f=7000,treble=g=-4:f=4000,volume={float(e.get('gain_db', -12))}dB")
         if fade:
             f += f",afade=t=out:st=0:d={fade}"
         parts.append(f + f",adelay={ms}|{ms}[s{i}]")

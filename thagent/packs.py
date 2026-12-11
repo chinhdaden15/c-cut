@@ -703,6 +703,8 @@ PACKS = {
                       "checklist": pp_checklist, "headline": pp_headline}),
 }
 FULL_KINDS = {"kinetic", "drum", "flipstack", "pipeline"}          # pack tự vẽ nền toàn khung
+from . import minimal as _MZ
+PACKS["minimal"] = _MZ.build_pack()     # tối giản: mọi kind tự vẽ nền + tăng tốc vào / ra riêng
 
 
 def has(pack: str | None, kind: str) -> bool:
@@ -713,9 +715,10 @@ def layer(pack: str, sc: dict, W: int, H: int, D: float, P: dict) -> dict:
     V = H > W
     fn = PACKS[pack][sc["kind"]]
     panel = None
-    if sc.get("_onmedia") and sc["kind"] not in FULL_KINDS:      # cảnh có ảnh/video phía sau → tấm giấy đặc che sau chữ
+    full = sc["kind"] in FULL_KINDS or pack == "minimal"
+    if sc.get("_onmedia") and not full:      # cảnh có ảnh/video phía sau → tấm giấy đặc che sau chữ
         panel = (40, 360, 1000, 1000) if V else (110, 160, 1700, 760)
-    html, js, css = fn(sc, V, P) if sc["kind"] in FULL_KINDS else fn(sc, V, P, panel)
+    html, js, css = fn(sc, V, P) if full else fn(sc, V, P, panel)
     root = f'<div class="root" style="--s:{min(W, H) / 1080}"><div class=content style="position:absolute;inset:0">{html}</div></div>'
     fit = ""
     if panel:
@@ -723,7 +726,7 @@ def layer(pack: str, sc: dict, W: int, H: int, D: float, P: dict) -> dict:
                "const r=e.getBoundingClientRect();if(r.width<2)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)});"
                "const o=R.getBoundingClientRect(),p=48;if(c>a)R.style.backgroundPosition=(a-o.left-p)+'px '+(b-o.top-p)+'px',"
                "R.style.backgroundSize=(c-a+2*p)+'px '+(d-b+2*p)+'px'}")
-    fade = f"tl.to(q('.content'),{{opacity:0,duration:.25}},{max(0.5, D - 0.25)});" if sc["kind"] not in FULL_KINDS else ""
+    fade = f"tl.to(q('.content'),{{opacity:0,duration:.25}},{max(0.5, D - 0.25)});" if not full else ""
     return {"id": "mg", "type": "html", "start": 0, "duration": D, "x": 0, "y": 0, "anchor": "top-left", "w": W, "h": H,
             "html": root, "css": css + ".root{position:absolute;inset:0}",
             "js": "const q=s=>{const n=document.querySelectorAll(sel+' '+s);return n.length>1?n:n[0]};" + fit + js + fade}

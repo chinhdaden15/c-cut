@@ -90,6 +90,8 @@ def timeline_anchors(plan: Plan, anchors_src: list[dict]) -> list[dict]:
         a = sm[i]
         if anchors_src[min(i, len(anchors_src) - 1)].get("obj"):     # vùng vật đang cầm (callouts.attach_objects)
             a = {**a, "obj": anchors_src[min(i, len(anchors_src) - 1)]["obj"]}
+        if anchors_src[min(i, len(anchors_src) - 1)].get("face"):      # khung có mặt người nói thật (không phải nội suy qua b-roll)
+            a = {**a, "has_face": True}
         out.append(a)
     return out
 
@@ -443,7 +445,7 @@ def caption_with(caps, active, pos, f, anchors_tl, H, W, zm, inmg=False, groups=
         y0 -= over
     if cur:
         cur = (cur[0], cur[1], y0)
-    return cur, {g.id: d for g in chest}
+    return cur, {g.id: d for g in chest if g.anchor_y is None}   # nhóm đặt chỗ tay (anchor_y, vd né chữ có sẵn trong b-roll) đứng yên
 
 
 def _has_lead(g, caps, groups) -> bool:
@@ -492,6 +494,8 @@ def frame_sigs(plan: Plan, pos: dict, colay: dict) -> dict:
             put(f"{k}:{x.id}", x.start, x.end, x.model_dump())
     for i, L in enumerate(getattr(plan, "layouts", None) or []):
         put(f"ly:{i}", L.get("start", 0), L.get("end", 0), L)
+    from . import neon as _NE                              # đổi phong cách chữ → vẽ lại cả bài (không chép khung bản trước)
+    put("style:text", 0, plan.duration_frames, _NE.STYLE["v"])
     from . import framing as FR
     for a, b, z, cx, cy in FR._SHOTS.get(id(plan), ()):          # cỡ cảnh đổi → vẽ lại đúng cảnh đó
         put(f"fr:{a}", a, b, [z, round(cx, 3), round(cy, 3)])
@@ -513,10 +517,15 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
               cancel=None, hf_items: list[dict] | None = None, wide_out: str | None = None, caps=None, reuse=None):
     """reuse = {"video": bản trước, "sigs": chữ ký bản trước, "sig_out": nơi lưu chữ ký mới} — chỉ vẽ lại đoạn đổi, còn lại chép từ bản trước."""
     W, H, fps = plan.width, plan.height, plan.fps
+    from . import neon as _NE
+    _NE.set_style(plan)                                   # chữ tối giản (mặc định) / neon cũ (plan.notes "text:classic")
     use_frame(W, H, bool(caps))
     anchors_tl = timeline_anchors(plan, anchors_src)
     from . import stage as _STG
     _STG.fit_zoom(plan, anchors_tl, H)
+    from . import layouts as _LY
+    _LY.set_anchors(plan, anchors_tl)                     # khung pip tự canh theo mặt
+    _GSH: dict = {}
     pos = resolve_layout(plan, anchors_tl, W, H)
     groups = [g for g in plan.text_groups if g.enabled]
     MG.chain(plan.mg)
@@ -568,7 +577,7 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
             base = cv2.warpAffine(base, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
             alpha = cv2.warpAffine(alpha, M, (W, H), flags=cv2.INTER_LINEAR)
         from . import layouts as LY
-        base, alpha, lay, lk = LY.apply(plan, f, base, alpha)   # khung thẻ / chia đôi / lùi khung (layouts.py)
+        base, alpha, layL, lk = LY.apply(plan, f, base, alpha)   # khung thẻ / chia đôi / lùi khung (layouts.py)
         full2 = any(x <= f < y for x, y in mg2cov) or lk > 0.3   # cảnh MG2 che toàn khung / khung đổi → không vẽ chữ / callout / sân khấu đặt theo khung thường
         active = [] if full2 else [g for g in groups if g.start <= f < g.end]
         behind = np.zeros((H, W, 4), np.float32)
@@ -598,7 +607,9 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
                 capcur = None
         for g in active:
             ax, ay = pos[g.id]
-            ay += gshift.get(g.id, 0)
+            if g.id in gshift:                         # chữ nhấn giữ NGUYÊN chỗ suốt lúc hiện (phụ đề dẫn hết sớm thì không nhảy về)
+                _GSH.setdefault(g.id, gshift[g.id])
+            ay += _GSH.get(g.id, 0)
             draw_group(behind if layer_of(g) == "behind_subject" else front, g, f, ax, ay)
         if plan.stage and not full2:
             from . import stage as STG
@@ -624,7 +635,9 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
             cl = np.zeros((H, W, 4), np.float32)
             low = full2 or any(x <= f < y for x, y in mgspans)    # cảnh MG che kín: phụ đề chạy ở dải dưới
             if not txon:                               # chữ động đang nói đúng câu đó → không vẽ phụ đề (cả dải dưới)
-                CAP.draw_at(cl, CAP.current(caps, f, anchors_tl, H, W) if full2 else capcur, low)
+                band = (layL is not None and layL.get("kind") == "pip") or any(
+                    m.get("kind") == "clip" and int(m["start"]) <= f < int(m["end"]) for m in plan.mg2 if m.get("enabled", True))
+                CAP.draw_at(cl, CAP.current(caps, f, anchors_tl, H, W) if full2 else capcur, low, band)
             if cl[..., 3].any():
                 out = out * (1 - cl[..., 3:4]) + cl[..., :3]
         fl = flash_at(plan, f)

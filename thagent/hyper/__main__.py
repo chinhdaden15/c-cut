@@ -42,6 +42,9 @@ def main(argv=None):
         print(__doc__); return 0
     cmd = a.pop(0)
     from . import runtime
+    if cmd == "blocks":                       # kho khối HyperFrames đã soát: tìm theo từ khoá / xem biến
+        from .blocks import main as bm
+        return bm(a[1:])
     if cmd == "doctor":
         d = runtime.doctor(); print(json.dumps(d, ensure_ascii=False, indent=1)); return 0 if d["ok"] else 2
     if cmd == "install":

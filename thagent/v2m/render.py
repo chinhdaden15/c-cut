@@ -292,10 +292,156 @@ def scene_at(tl: Timeline, t: float) -> int:
     return idx
 
 
-BG_STYLES = {"gradient", "charcoal", "dots", "spot", "cream", "solid", "diag", "paper"}
+BG_STYLES = {"gradient", "charcoal", "dots", "spot", "cream", "solid", "diag", "paper", "aurora", "grid", "dotgrid", "lines", "floor", "studio", "studio_grid", "studio_dots", "studio_beam"}
 
 
 @lru_cache(maxsize=16)
+@lru_cache(maxsize=8)
+def _aurora(W, H, c1, c2, t: float) -> np.ndarray:
+    """nền aurora: nền tối (c2) + 3 vệt màu lớn mờ (c1 + hai màu phụ suy từ c1) trôi chậm theo thời gian, tính ở độ phân
+    giải thấp rồi phóng (mềm, nhanh). Vùng giữa khung tối hơn → chữ / thẻ luôn nổi."""
+    import colorsys
+    w, h = max(W // 8, 8), max(H // 8, 8)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    base = D.rgb(c2 or "#0D0B26").astype(np.float32)
+    a = D.rgb(c1 or "#7B3FE4").astype(np.float32)
+    hh, ll, ss = colorsys.rgb_to_hls(*a)
+    b = np.array(colorsys.hls_to_rgb((hh + 0.42) % 1, min(ll, 0.5), ss), np.float32)      # màu phụ: lệch sắc (tím → ngọc)
+    c = np.array(colorsys.hls_to_rgb((hh - 0.12) % 1, min(ll, 0.5), ss), np.float32)      # màu phụ 2: hồng / cam
+    m = min(w, h)
+
+    def blob(cx, cy, r, col, k):
+        return np.exp(-(((xx - cx) / r) ** 2 + ((yy - cy) / r) ** 2))[..., None] * col * k
+    s1, s2 = math.sin(t * 2 * math.pi / 17.0), math.cos(t * 2 * math.pi / 23.0)
+    img = base + blob(w * (0.12 + 0.05 * s1), h * (0.10 + 0.03 * s2), m * 0.85, a, 0.34) \
+        + blob(w * (0.05 - 0.04 * s2), h * (0.64 + 0.04 * s1), m * 0.6, b, 0.13) \
+        + blob(w * (0.82 + 0.05 * s2), h * (0.98 - 0.03 * s1), m * 0.75, c, 0.17)
+    d = np.hypot((xx - w * 0.5) / w, (yy - h * 0.45) / h)
+    img *= (0.9 + 0.1 * np.clip(d * 2.2, 0, 1))[..., None]
+    out = cv2.resize(np.clip(img, 0, 1).astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR)
+    out.flags.writeable = False                       # dùng chung qua bộ nhớ đệm — background() luôn copy trước khi vẽ
+    return out
+
+
+MOTIF_BG = {"grid", "dotgrid", "lines", "floor"}               # nền tối một màu + lưới / chi tiết hình học chuyển động (không quả cầu, không chéo)
+
+
+@lru_cache(maxsize=8)
+def _motif_base(W, H, style, c1, c2):
+    """phần tĩnh của nền motif (đệm): màu nền tối hơi sáng dần lên trên (không phẳng), mặt nạ êm giữa khung, mẫu lưới lặp."""
+    base = D.rgb(c2 or "#0D0B26").astype(np.float32)
+    lum = float(base @ np.array([0.299, 0.587, 0.114], np.float32))
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    bg = np.broadcast_to(base, (H, W, 3)) * (1.0 + (0.10 if lum < 0.5 else -0.03) * (1 - yy / H))[..., None]
+    d = np.hypot((xx - W / 2) / (W * 0.62), (yy - H * 0.44) / (H * 0.5))
+    mask = (0.35 + 0.65 * np.clip(d, 0, 1) ** 1.4)[..., None].astype(np.float32)     # giữa khung (chỗ chữ) lưới mờ hơn
+    if lum < 0.5:                                          # tối giản kiểu kênh lớn: viền khung tối dần + hạt rất nhẹ (không bẩn)
+        vig = 1 - 0.38 * np.clip(np.hypot((xx - W / 2) / W, (yy - H / 2) / H) * 1.5, 0, 1) ** 2
+        bg = bg * vig[..., None] + np.random.default_rng(5).normal(0, 0.008, (H, W, 1)).astype(np.float32)
+    line = D.rgb(c1 or "#7B3FE4").astype(np.float32)
+    if lum >= 0.5:                                         # nền sáng (look kênh) → nét tối
+        line = base * 0.55
+    sp = int(round(min(W, H) / 12))                        # ô lưới ~90px ở 1080
+    gy, gx = np.mgrid[0:H + sp, 0:W + sp].astype(np.float32)
+    if style == "grid":
+        pat = (((gx % sp) < 1.3) | ((gy % sp) < 1.3)).astype(np.float32) * 0.11
+    elif style == "floor":                                 # sàn phối cảnh: vẽ theo thời gian trong _motif
+        pat = np.zeros_like(gx)
+    elif style == "dotgrid":
+        pat = (((gx % sp) - sp / 2) ** 2 + ((gy % sp) - sp / 2) ** 2 < 5.0).astype(np.float32) * 0.5
+    else:                                                  # lines: kẻ ngang mảnh
+        pat = ((gy % (sp * 0.5)) < 1.4).astype(np.float32) * 0.12
+    out = (np.clip(bg, 0, 1).astype(np.float32), mask, line, pat[..., None].astype(np.float32), sp)
+    for a in out[:4]:
+        a.flags.writeable = False
+    return out
+
+
+def _motif(W, H, style, c1, c2, t: float) -> np.ndarray:
+    """nền motif theo thời gian: lưới trôi chậm + vài chi tiết (dấu +, vạch dữ liệu, sóng sáng) — sinh động mà không rối chữ."""
+    bg, mask, line, pat, sp = _motif_base(W, H, style, c1, c2)
+    lum = float(bg[H // 2, W // 2] @ np.array([0.299, 0.587, 0.114], np.float32))
+    oy = int(t * sp / 9.0) % sp if style != "floor" else int(t * sp / 3.0) % sp   # trôi lên một ô / 9 giây (sàn: tiến về phía trước)
+    ox = int(t * sp / 23.0) % sp if style not in ("lines", "floor") else 0
+    g = pat[oy:oy + H, ox:ox + W]
+    if style == "dotgrid":                                 # sóng sáng lan qua ma trận chấm
+        yy = (np.arange(H, dtype=np.float32) + oy)[:, None]
+        xx = (np.arange(W, dtype=np.float32) + ox)[None, :]
+        wave = 0.35 + 0.65 * (0.5 + 0.5 * np.sin((xx * 0.6 + yy) / (sp * 2.2) - t * 1.3)) ** 3
+        g = g * wave[..., None]
+    out = bg + g * mask * line
+    if style == "floor":                                   # sàn lưới phối cảnh, mờ dần về chân trời, tiến chậm về phía người xem
+        hz = int(H * 0.6)
+        yy = np.arange(hz, H, dtype=np.float32)[:, None]
+        xx = np.arange(W, dtype=np.float32)[None, :]
+        z = np.maximum((yy - hz) / (H - hz), 1e-3)         # 0 chân trời → 1 đáy khung
+        k = W * 0.9
+        u = (xx - W / 2) / (z * k) * 8.0                   # 8 đường dọc mỗi nửa khung ở đáy
+        du = 8.0 / (z * k)
+        lv = np.clip(1.2 - np.abs(u - np.round(u)) / du, 0, 1)
+        dep = 1.0 / z + t * 0.35
+        dd = 1.0 / (z * z * (H - hz))
+        lh = np.clip(1.2 - np.abs(dep - np.round(dep)) / dd, 0, 1)
+        f = np.maximum(lv, lh) * np.clip(z * 1.6, 0, 1) ** 1.5 * 0.28
+        out[hz:] += f[..., None] * line
+    return np.clip(out, 0, 1)   # không rải hình trang trí (vòng tròn / ô vuông / dấu +) — người dùng thấy rối, không tối giản
+
+
+STUDIO_BG = {"studio", "studio_grid", "studio_dots", "studio_beam"}   # nền tối giản kiểu kênh "minimalism edit": đen + ánh sáng mềm
+
+
+@lru_cache(maxsize=8)
+def _studio_base(W, H, style, c1, c2):
+    """phần tĩnh (đệm, độ phân giải thấp rồi phóng → mềm): nền gần đen, vùng sáng mềm phía trên giữa như đèn studio, viền khung tối
+    dần. Kiểu lưới / chấm: hoa văn CHỈ hiện quanh giữa khung rồi tan dần ra ngoài (như mẫu ổ khoá / kính lúp), không phủ kín khung."""
+    base = D.rgb(c2 or "#0E0E0E").astype(np.float32)
+    lit = D.rgb(c1 or "#8A8A8A").astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    r = np.hypot((xx - W / 2) / (W * 0.62), (yy - H * 0.02) / (H * 0.55))
+    spot = np.exp(-r ** 2 * 1.4)[..., None] * 0.26                  # đèn rọi từ trên, rất nhẹ
+    vig = (1 - 0.55 * np.clip(np.hypot((xx - W / 2) / W, (yy - H / 2) / H) * 1.45, 0, 1) ** 2.2)[..., None]
+    bg = (base + spot * lit) * vig
+    sp = int(round(min(W, H) / 13))
+    loc = np.exp(-(((xx - W / 2) / (W * 0.42)) ** 2 + ((yy - H * 0.47) / (H * 0.27)) ** 2) * 1.3)   # vùng hoa văn quanh giữa
+    pat = np.zeros((H + sp, W + sp), np.float32)
+    gy, gx = np.mgrid[0:H + sp, 0:W + sp].astype(np.float32)
+    if style == "studio_grid":
+        pat = (((gx % sp) < 1.5) | ((gy % sp) < 1.5)).astype(np.float32) * 0.22
+    elif style == "studio_dots":
+        pat = (((gx % sp) - sp / 2) ** 2 + ((gy % sp) - sp / 2) ** 2 < 7.0).astype(np.float32) * 0.5
+    out = (np.clip(bg, 0, 1).astype(np.float32), loc[..., None].astype(np.float32), lit, pat[..., None], sp)
+    for x in out[:3]:
+        x.flags.writeable = False
+    return out
+
+
+@lru_cache(maxsize=4)
+def _grain(W, H):
+    g = np.random.default_rng(3).normal(0, 0.011, (4, H, W, 1)).astype(np.float32)
+    g.flags.writeable = False
+    return g
+
+
+def _studio(W, H, style, c1, c2, t: float) -> np.ndarray:
+    """nền tối giản theo thời gian: hạt phim nhảy 12 hình/giây, ánh sáng thở rất chậm, hoa văn giữa khung trôi chậm,
+    kiểu beam: hai vệt sáng chéo rất mờ lướt qua như nắng qua cửa sổ. Không có hình trang trí rải rác."""
+    bg, loc, lit, pat, sp = _studio_base(W, H, style, c1, c2)
+    out = bg * (1.0 + 0.06 * math.sin(t * 2 * math.pi / 11.0))            # đèn thở chu kỳ 11 s
+    if style in ("studio_grid", "studio_dots"):
+        oy = int(t * sp / 12.0) % sp
+        out = out + pat[oy:oy + H, :W] * loc * lit
+    elif style == "studio_beam":
+        w, h = W // 6, H // 6
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        u = (xx * 0.8 + yy * 0.6) / w                                       # trục chéo
+        x0 = ((t / 14.0) % 1.0) * 2.6 - 0.6
+        bm = np.exp(-((u - x0) / 0.16) ** 2) + 0.6 * np.exp(-((u - x0 - 0.42) / 0.08) ** 2)
+        bm = cv2.resize(bm.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR)
+        out = out + bm[..., None] * 0.09 * lit
+    out = out + _grain(W, H)[int(t * 12) % 4]
+    return np.clip(out, 0, 1)
+
+
 def _bg_style(W, H, style, c1, c2) -> np.ndarray:
     """5 nền đơn giản đã duyệt (dùng chung tinh thần với Talking Head mg2): chữ dễ đọc, không chi tiết chạy qua chỗ đặt chữ."""
     import re
@@ -356,6 +502,12 @@ def background(tl: Timeline, t: float, cam) -> np.ndarray:
     def one(sc):
         b = sc.get("bg") or {}
         st = b.get("style") or th.get("bg_style")
+        if st in STUDIO_BG:                  # tối giản: đen + ánh sáng mềm (+ hoa văn chỉ quanh giữa khung)
+            return _studio(tl.W, tl.H, st, b.get("color"), b.get("color2"), t)
+        if st in MOTIF_BG:                   # nền tối + lưới / chi tiết chuyển động
+            return _motif(tl.W, tl.H, st, b.get("color"), b.get("color2"), t)
+        if st == "aurora":                   # (dự án cũ) nền tối + vệt màu loang trôi chậm
+            return _aurora(tl.W, tl.H, b.get("color"), b.get("color2"), round(t * 6) / 6)   # trôi rất chậm: 1/6 s một bước
         if st in BG_STYLES:
             return _bg_style(tl.W, tl.H, st, b.get("color"), b.get("color2"))
         return _bg(tl.W, tl.H, *cols(sc))
@@ -391,7 +543,7 @@ def transition_overlay(tl: Timeline, frame: np.ndarray, t: float):
         sc = tl.scenes[j]
         tr = sc.get("transition_in") or {}
         typ = tr.get("type")
-        if typ in ("zoom", "glitch"):
+        if typ in ("zoom", "glitch", "whip"):
             _fx_transition(tl, frame, t, float(sc["start_s"]), typ, tr)
             continue
         if typ not in ("bars", "wipe"):
@@ -435,6 +587,17 @@ def _fx_transition(tl, frame, t, cut, typ, tr):
     k = 1 - abs(d) / (dur / 2)                 # 0 → 1 (tại điểm cắt) → 0
     H, W = frame.shape[:2]
     src = frame.copy()
+    if typ == "whip":                          # lia dọc: cảnh cũ tăng tốc vụt lên, cảnh mới lao từ dưới lên rồi hãm (speed ramp) + nhoè dọc
+        off = (H * 0.42) * k ** 2.2 * (-1 if d < 0 else 1)
+        L = int(H * 0.09 * k ** 1.5)
+        acc = np.zeros_like(src, dtype=np.float32)
+        taps = 6
+        for j in range(taps):
+            dy = off + (j / (taps - 1) - 0.5) * L
+            M = np.float32([[1, 0, 0], [0, 1, dy]])
+            acc += cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP).astype(np.float32)
+        frame[:] = (acc / taps).astype(frame.dtype)
+        return
     if typ == "zoom":
         amt = float(tr.get("amount", 0.28))
         acc = np.zeros_like(src, dtype=np.float32)
@@ -621,6 +784,9 @@ class Renderer:
         tl = self.tl
         if not getattr(self, "_prepassed", False):
             self._prepass()
+        if not self.skip_hf and not getattr(tl, "_baked", False):
+            from .hfbake import bake
+            bake(tl)                         # chữ / khung / icon / số trên màn hình → lớp HyperFrames (bộ vẽ cũ chỉ còn để đo)
         cam = camera_at(tl, t)
         cam0 = camera_at(tl, prev_t) if prev_t is not None else cam
         out = background(tl, t, cam)
@@ -632,6 +798,8 @@ class Renderer:
             v0, v1 = o["_vis"]
             if not (v0 <= t < v1):
                 continue
+            if o.get("_baked") and not self.skip_hf:
+                continue                     # đã nằm trong clip HyperFrames của nhóm
             if o["type"] == "hf":            # lớp HyperFrames (công cụ dựng chung): clip alpha toàn khung, tự chuyển động
                 if not self.skip_hf:
                     self._draw_hf(out, o, t - v0)
@@ -657,9 +825,18 @@ class Renderer:
         fr = rd[o["id"]].frame(int(round(lt * self.tl.fps)))
         if fr is None:
             return
-        g = fr.astype(np.float32) / 255.0
+        al = fr[..., 3]
+        rows = np.flatnonzero(al.max(1))               # chỉ trộn vùng có hình (lớp chữ / thẻ thường chiếm một phần nhỏ khung)
+        if not len(rows):
+            return
+        r0, r1 = rows[0], rows[-1] + 1
+        cols = np.flatnonzero(al[r0:r1].max(0))
+        c0, c1 = cols[0], cols[-1] + 1
+        g = fr[r0:r1, c0:c1].astype(np.float32) * (1 / 255.0)
         a = g[..., 3:4] * float(o.get("opacity", 1))
-        dst[...] = dst * (1 - a) + g[..., :3] * a
+        sub = dst[r0:r1, c0:c1]
+        sub *= (1 - a)
+        sub += g[..., :3] * a
 
     def draw_obj(self, dst, p, p0, t, cam, cam0):
         tl = self.tl
@@ -1345,11 +1522,18 @@ def check_hf(tl: Timeline, progress=print) -> list[tuple[str, str]]:
 def prerender_hf(tl: Timeline, progress=print, ids=None):
     """render (hoặc dùng lại theo mã băm) mọi object "hf" — trước vòng dựng frame."""
     from ..hyper.job import Job
-    for oid, o in tl.objs.items():
-        if o["type"] != "hf" or (ids and oid not in ids) or o.get("_hf_path"):
-            continue
-        st = Job(hf_spec(tl, o), tl.base / "hf_jobs").run(progress=progress)
+    todo = [o for oid, o in tl.objs.items() if o["type"] == "hf" and not (ids and oid not in ids) and not o.get("_hf_path")]
+
+    def one(o):
+        st = Job(hf_spec(tl, o), tl.base / "hf_jobs").run(progress=progress, check=not o.get("_nocheck"))   # lớp nướng: bố cục đã đo ở Python
         o["_hf_path"] = st["output"]
+    if len(todo) <= 1:
+        for o in todo:
+            one(o)
+        return
+    import concurrent.futures as cf               # nhiều clip: dựng song song (mỗi clip một Chrome) — lớp nướng mỗi cảnh một clip
+    with cf.ThreadPoolExecutor(max_workers=max(1, min(3, (os.cpu_count() or 2) // 2))) as ex:
+        list(ex.map(one, todo))
 
 
 def pyexe() -> list[str]:
@@ -1485,6 +1669,8 @@ def render_part_cli(tl_json: str, base: str, f0: str, f1: str, out: str):
 def render_video(tl: Timeline, out_mp4: Path, progress=print, t_range=None, f_range=None) -> dict:
     """dựng toàn bộ frame → mp4 không tiếng (h264). Trả số đo đứng hình để QA.
     Không giới hạn đoạn → chia cho nhiều tiến trình (render_workers) nếu máy đủ lõi / RAM."""
+    from .hfbake import bake
+    bake(tl)
     prerender_hf(tl, progress)
     fps = tl.fps
     n = int(math.ceil(tl.duration * fps))
@@ -1499,6 +1685,8 @@ def render_video(tl: Timeline, out_mp4: Path, progress=print, t_range=None, f_ra
                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
                             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_mp4)], stdin=subprocess.PIPE)
     R = Renderer(tl)
+    Rm = Renderer(tl)                 # đo khung chữ / shape cho QA: lớp đã chuyển sang HyperFrames vẫn đo bằng bộ vẽ cũ
+    Rm.skip_hf = True
     still_run, max_still, last = 0, 0.0, None
     stills = []
     samples = []      # khung chữ/shape mỗi 6 frame → QA va chạm trong lúc animate
@@ -1509,7 +1697,8 @@ def render_video(tl: Timeline, out_mp4: Path, progress=print, t_range=None, f_ra
             u8 = (np.clip(img, 0, 1) * 255).astype(np.uint8)
             enc.stdin.write(u8.tobytes())
             if (f - f0) % 6 == 0:
-                samples.append((t, list(R.boxes)))
+                Rm.frame(t, (f - 1) / fps if f > 0 else None)
+                samples.append((t, list(Rm.boxes)))
             small = cv2.resize(u8, (108, 192), interpolation=cv2.INTER_AREA).astype(np.int16)
             if last is not None and np.abs(small - last).mean() < 0.06:
                 still_run += 1

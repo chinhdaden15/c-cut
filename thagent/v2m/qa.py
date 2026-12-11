@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -63,10 +64,8 @@ def static(tl: R.Timeline, transcript: dict | None = None) -> list[tuple[str, st
         if v1 < tl.duration and (v1 - t_done) < need - 0.05 and not o.get("fixed") and o.get("role") != "caption":
             out.append(("warn", f"{oid} “{o['text'][:28]}” chỉ đọc được {v1 - t_done:.2f}s (cần ≈ {need:.1f}s)"))
     # 5) SFX: vai trò rõ, không lặp một âm cho mọi hành động, không dày đặc
-    ev = [(float(e["t"]), e.get("role") or e.get("sfx", "?")) for sc in tl.scenes for e in sc.get("audio_events", [])]
-    if tl.theme.get("sfx_auto", True):
-        from .sfxkit import auto_events
-        ev += [(float(e["t"]), e["role"]) for e in auto_events(tl)]
+    from .sfxkit import events as _sfx_events
+    ev = [(float(e["t"]), e.get("role") or e.get("sfx", "?")) for e in _sfx_events(tl)]
     ev = sorted(ev)
     if ev:
         from collections import Counter
@@ -395,11 +394,11 @@ def engagement(tl) -> list[tuple[str, str]]:
     #     chữ động) — không phải icon đặt cho có
     if tl.duration > 15 and sum(illus) < ILLUS_MIN * tl.duration:
         out.append(("error", f"minh hoạ thật chỉ {sum(illus):.0f}s / {tl.duration:.0f}s (< {ILLUS_MIN:.0%}) — dùng b-roll phủ khung (s.photo_bg video) "
-                             "hoặc cảnh hoạt hình đúng lời: s.mg(\"mapdraw\"|\"tech\"|\"prompt\"|\"devices\"|\"pipeline\"|\"kinetic\") — "
+                             "hoặc cảnh hoạt hình đúng lời: s.mg(\"m_title\"|\"m_object\"|\"m_nodes\"|\"m_words\"|\"mapdraw\"|\"tech\"|\"prompt\"|\"devices\"|\"pipeline\") — "
                              "nói bản đồ thì VẼ bản đồ, nói công nghệ thì dựng cảnh công nghệ, không chỉ đặt icon"))
     if len(tl.scenes) >= 4 and len(icon_only) > max(1, 0.25 * len(tl.scenes)):
         out.append(("error", f"{len(icon_only)} cảnh chỉ minh hoạ bằng icon ({', '.join(icon_only)}) — tối đa 25% số cảnh; thay bằng b-roll "
-                             "hoặc cảnh hoạt hình đúng lời (s.mg mapdraw/tech/prompt/devices/pipeline/kinetic)"))
+                             "hoặc cảnh hoạt hình đúng lời (s.mg m_title/m_object/m_nodes/m_compare/mapdraw/tech/prompt…)"))
     # 3) lặp một kiểu cảnh ≥ 3 lần liền
     run = 1
     for (a, ka, _), (b, kb, _) in zip(sigs, sigs[1:]):
@@ -407,6 +406,10 @@ def engagement(tl) -> list[tuple[str, str]]:
         if run == 3:
             out.append(("error", f"3 cảnh liền ({b} và 2 cảnh trước) cùng một kiểu hình {list(kb)} — đổi kiểu: b-roll phủ khung, số lớn, "
                                  "mg (chart/money/compare/checklist…), chữ động toàn khung, ảnh thật"))
+    base = getattr(tl, "base", None)                     # 3a) đa dạng GIỮA các video (dự án dựng bằng kit mới có variety.json)
+    if base is not None and (Path(base) / "variety.json").exists():
+        from . import variety as VA
+        out += VA.check(tl)
     # 3b) đa dạng Motion Graphics: không để vài mẫu quen (chữ động / số tiền / biểu đồ / so sánh) phủ cả video
     mgk = []
     for sc in tl.scenes:
