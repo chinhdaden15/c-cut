@@ -80,11 +80,38 @@ def check(force=False) -> dict:
 def _download(url: str, size: int) -> Path:
     out = Path(tempfile.gettempdir()) / ("ccut_update_" + url.rsplit("/", 1)[-1])
     part = out.with_suffix(out.suffix + ".part")
-    got = 0
-    with _get(url, timeout=60) as r, open(part, "wb") as f:
-        while chunk := r.read(1 << 20):
-            f.write(chunk); got += len(chunk)
-            ST["pct"] = min(99, int(100 * got / max(size or 1, 1)))
+    if out.exists() and size and out.stat().st_size == size:
+        return out                                   # đã tải đủ ở lần trước (cài lỗi giữa chừng) → dùng lại
+    # File cài ~500 MB: kết nối tới CDN GitHub hay đứt giữa chừng (wifi chập, máy ngủ, mạng chặn) → tải NỐI TIẾP
+    # bằng Range từ chỗ đã có, thử lại tới 8 lần (chờ tăng dần); chỉ báo lỗi khi cả 8 lần không thêm được byte nào.
+    got = part.stat().st_size if part.exists() else 0
+    if size and got > size:
+        part.unlink(); got = 0
+    fails, last_err = 0, None
+    while not size or got < size:
+        before = got
+        try:
+            hdr = {"User-Agent": "C-Cut"}
+            if got:
+                hdr["Range"] = f"bytes={got}-"
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60) as r:
+                if got and r.status != 206:          # máy chủ không nối tiếp → tải lại từ đầu
+                    got = 0
+                with open(part, "ab" if got else "wb") as f:
+                    while chunk := r.read(1 << 20):
+                        f.write(chunk); got += len(chunk)
+                        ST["pct"] = min(99, int(100 * got / max(size or 1, 1)))
+            if not size:
+                break
+        except Exception as e:                       # đứt mạng / quá giờ đọc → thử nối tiếp
+            last_err = e
+        if got >= (size or 0) and size:
+            break
+        fails = 0 if got > before else fails + 1
+        if fails >= 8:
+            raise RuntimeError(f"tải thiếu ({got}/{size} byte) — mạng đứt liên tục: {last_err}"[:300])
+        ST["stage"] = f"Mạng chập — đang tải tiếp ({got * 100 // max(size, 1)}%)"
+        time.sleep(min(30, 2 * (fails + 1)))
     if size and got != size:
         raise RuntimeError(f"tải thiếu ({got}/{size} byte)")
     part.replace(out)
