@@ -25,7 +25,7 @@ await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const port = srv.address().port;
 const W = PLAN.w || 1080, H = PLAN.h || 1920;
 const b = await puppeteer.launch({executablePath: process.env.CCUT_CHROME, headless: true, protocolTimeout: 600000,
-  args: ['--use-angle=' + (process.platform === 'darwin' ? 'metal' : process.platform === 'win32' ? 'd3d11' : 'default'), '--enable-gpu',
+  args: ['--use-angle=' + (process.env.CCUT_ANGLE || (process.platform === 'darwin' ? 'metal' : process.platform === 'win32' ? 'd3d11' : 'default')), '--enable-gpu',
          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--no-proxy-server', '--mute-audio', '--disable-audio-output',
          `--window-size=${W},${H}`]});
 let failed = false;

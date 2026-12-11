@@ -295,10 +295,40 @@ def check(pdir: Path) -> dict:
 
 
 # ---------------- chạy bộ dựng (Three.js trong Chrome headless) ----------------
+def _angle_file() -> Path:
+    from ..hyper import runtime as RT
+    return Path(RT.TOOL_DIR) / "b3d_angle.txt"
+
+
+def _angle() -> str:
+    """cách dựng WebGL đã chốt cho máy này: "gpu" (Metal / D3D11) hoặc "swiftshader" (phần mềm); "" = chưa thử"""
+    try:
+        return _angle_file().read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _set_angle(v: str):
+    try:
+        _angle_file().parent.mkdir(parents=True, exist_ok=True); _angle_file().write_text(v, encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _black(p: Path) -> bool:
+    from PIL import Image, ImageStat
+    try:
+        return max(ImageStat.Stat(Image.open(p).convert("L")).extrema[0]) < 8
+    except Exception:
+        return True
+
+
 def _run_engine(pdir: Path, *args, log=print, progress=None, nf: int = 0):
     e = engine()
     from ..hyper import runtime as RT
     env = dict(RT.env(), CCUT_CHROME=e["chrome"], CCUT_PUPPETEER=e["puppeteer"])
+    if _angle() == "swiftshader":
+        env["CCUT_ANGLE"] = "swiftshader"
     cmd = [e["node"], str(ENGINE / "render.mjs"), str(pdir / "plan.full.json"), *args]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
                          **({"creationflags": 0x08000000} if os.name == "nt" else {}))
@@ -368,6 +398,14 @@ def stills(pdir: Path, times: str | None = None, log=print) -> Path:
     ts = [float(x) for x in times.split(",")] if times else default_times(pdir)
     _run_engine(pdir, "--stills", ",".join(f"{t:.2f}" for t in ts), log=log)
     ims = [pdir / "render" / f"still_{t:06.2f}.jpg" for t in ts]
+    # Một số máy (Mac ảo / GPU yếu / driver lỗi) dựng WebGL bằng GPU ra khung ĐEN mà không báo lỗi →
+    # thử lại bằng bộ dựng phần mềm SwiftShader (chậm hơn nhưng đúng) và nhớ cho máy này.
+    if _angle() != "swiftshader" and ims and all(_black(p) for p in ims):
+        log("WARN GPU dựng ra khung đen — chuyển sang dựng phần mềm (SwiftShader) cho máy này")
+        _set_angle("swiftshader")
+        _run_engine(pdir, "--stills", ",".join(f"{t:.2f}" for t in ts), log=log)
+    elif not _angle():
+        _set_angle("gpu")
     cols = min(6, len(ims)); rows = (len(ims) + cols - 1) // cols; tw, th = 300, 533
     sheet = Image.new("RGB", (cols * tw, rows * th), (0, 0, 0)); d = ImageDraw.Draw(sheet)
     for i, (p, t) in enumerate(zip(ims, ts)):
@@ -390,6 +428,8 @@ def render(pdir: Path, log=print, progress=None) -> Path:
     rd = Path(plan["out_dir"]); rd.mkdir(parents=True, exist_ok=True)
     for f in [*rd.glob("f_*.jpg"), rd / "video.h264"]:
         f.unlink(missing_ok=True)
+    if not _angle():                                   # máy chưa thử GPU → dựng 1 ảnh tĩnh để chốt cách dựng (tránh cả video đen)
+        stills(pdir, times=f"{min(plan['dur'] / 2, 1.0):.2f}", log=log)
     nf = int(round(plan["dur"] * plan["fps"]))
     _run_engine(pdir, log=log, progress=(lambda u: progress(.95 * u)) if progress else None, nf=nf)
     words = json.loads((pdir / "transcript.json").read_text(encoding="utf-8"))["words"]
