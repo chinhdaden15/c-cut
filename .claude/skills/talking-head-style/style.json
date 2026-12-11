@@ -1,6 +1,6 @@
 {
   "name": "Talking Head Style",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "approved_reference": "projects/bta/renders/v009_v6_clean/bta_v6_clean.mp4",
   "output": {
     "width": 1080,
@@ -216,5 +216,26 @@
   "video": true,
   "tool_notes": {
     "hyperframes": "plan.hf (thagent/th_hf.py): text nhấn, tiêu đề, phụ đề thiết kế, overlay; layer front|behind_subject (sau nhân vật — alpha người vẫn đè). Phụ đề theo lời: `python -m thagent.tools hfwords <pid> f0 f1`. Giữ nguyên logic cắt lời và quy tắc chữ trước/sau nhân vật; chữ dẫn/neon chuẩn của style vẫn do bộ vẽ Talking Head."
-  }
+  },
+  "product": "Skill Talking Head",
+  "code": [
+    "thagent/captions_th.py",
+    "thagent/layouts.py",
+    "thagent/thpanel.py",
+    "thagent/mg2.py",
+    "thagent/neon.py",
+    "thagent/typography.py",
+    "thagent/callouts.py",
+    "thagent/framing.py",
+    "thagent/stage.py",
+    "thagent/preflight.py",
+    "thagent/th_rules.py",
+    "thagent/pipeline.py",
+    "thagent/render.py",
+    "thagent/brandkit.py",
+    "thagent/packs.py",
+    "thagent/stills.py",
+    "thagent/fx.py",
+    "thagent/minimal.py"
+  ]
 }

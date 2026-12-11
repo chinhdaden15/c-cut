@@ -1,6 +1,6 @@
 ---
 name: review-editor
-version: 1.3.0
+version: 1.3.1
 description: Dựng video review hoàn chỉnh từ bộ footage người dùng cung cấp (bất động sản; sản phẩm công nghệ, mỹ phẩm, đồ dùng) — kiểm kê tư liệu, chọn take, xây mạch review, ghép lời với B-roll đúng đối tượng, phụ đề/thông tin/chữ nhấn, xuất dọc 9:16 và/hoặc ngang 16:9. Dùng khi người dùng chọn style Review hoặc yêu cầu dựng review từ nhiều đoạn quay. Không dùng cho Talking Head một người nói (skill talking-head-style) hay motion graphic từ voice (skill voice-to-motion).
 ---
 

@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.2"
+APP_VERSION = "3.0.3"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1690,8 +1690,10 @@ def _run_mm_voice(item: dict, pid: str, job: dict, settings: dict, log):
 def _mm_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
     """Motion Maps: <pdir>/rmap (Claude dựng) → render.py (chuỗi JPEG → H.264 + giọng / SFX) → file xuất dọc."""
     from . import motion_maps as MMK
+    from .license import require
     pdir = P.PROJECTS / pid
     job["done"].append("plan"); job["stage"] = "render"
+    require(MM, pdir, log)                          # skill bán theo trang admin: đã mua / miễn phí / còn lượt thử
     pr = sess.plan_ready() or {}
     try:
         total = [0]

@@ -1,6 +1,6 @@
 {
   "name": "Review Editor",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "kind": "review",
   "summary": "Dựng video review từ bộ footage của bạn (bất động sản, sản phẩm): chọn take, ghép lời với B-roll, phụ đề + chữ thông tin, xuất dọc và/hoặc ngang",
   "output": {
@@ -32,5 +32,9 @@
   "video": true,
   "tool_notes": {
     "hyperframes": "texts[] \"engine\": \"hyperframes\" (hoặc edit.graphics_engine) cho label/spotlight/compare/info; lớp tự do role \"hf\" + layers. Spotlight/nhãn tự lấy track THẬT (review/tracks) qua crop/reframe — không có track thì không dựng. Giữ cắt trọn lời, nhịp nghỉ, B-roll đúng nội dung (thagent/review/hfx.py)."
-  }
+  },
+  "product": "Skill Review",
+  "code": [
+    "thagent/review/**/*.py"
+  ]
 }

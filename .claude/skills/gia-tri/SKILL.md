@@ -1,5 +1,6 @@
 ---
 name: gia-tri
+version: 1.0.1
 description: Video "Giá Trị" — câu ngẫm về sự đời. Giọng đọc chậm rãi, mỗi câu một cảnh ảnh / video thật dịu mắt, phụ đề cả câu chạy theo giọng, nhạc piano do C-Cut tự sáng tác theo cảm giác của nhạc mẫu. Gọn, không motion graphic. Dùng khi CN.AI gửi việc Text to Video kèm style "gia-tri".
 ---
 # Skill Giá Trị

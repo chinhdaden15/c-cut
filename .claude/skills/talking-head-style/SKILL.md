@@ -1,6 +1,6 @@
 ---
 name: talking-head-style
-version: 1.7.1
+version: 1.7.2
 description: Phong cách dựng video Talking Head “Talking Head Style” (mọi lĩnh vực, tiếng Việt, dọc 9:16) đã được người dùng duyệt — theo mẫu talking head Remotion đã duyệt: nền tối, chữ gradient kiểu Motion Maps, người nói thu vào ô góc nhường chỗ thẻ to hiện lần lượt, phụ đề từ khoá gradient vàng, bản đồ vệ tinh Motion Maps khi nói về dự án BĐS, tiêu đề chữ dẫn nghiêng + chữ chính gradient, xếp lớp sau đầu/trước ngực, icon nét trắng phẳng, Motion Graphics bố cục + chuyển động ~10s/cảnh, SFX tiết chế, preflight trước render. Dùng khi người dùng chọn “Talking Head Style”, nói “dựng theo Talking Head Style”, “dựng video talking head như bản B.TA”, hoặc đưa video người nói vào app và muốn dựng full. Bản chuẩn hiện hành: Agency v5 (phụ đề theo ý + chữ nhấn chỉ chữ chính).
 ---
 

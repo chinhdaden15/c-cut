@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11", cache: pip, cache-dependency-path: "requirements.lock.txt"}
+      - name: skill đổi phải nhảy số phiên bản (packaging/skills.py bump trước khi phát hành)
+        run: python packaging/skills.py check
       - uses: actions/cache@v4             # ffmpeg ghim: tải 1 lần, các lần sau lấy từ cache (GitHub hay trả 504 khi tải file release)
         id: ffcache
         with: {path: build/ffmpeg, key: "ffmpeg-mac-${{ matrix.arch }}-tools-ffmpeg-1"}

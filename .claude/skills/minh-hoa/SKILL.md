@@ -1,5 +1,6 @@
 ---
 name: minh-hoa
+version: 2.0.1
 description: Style Cartoon (skill minh-hoa) — PHIM HOẠT HÌNH 3D (Three.js, dựng trong Chrome của app) theo giọng đọc. Một phong cách duy nhất - nhân vật 2D nét đen đầu tròn (thiết kế C-Cut) sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên, phông trơn, hầm mỏ…) với vân / đồ đạc CC0 Poly Haven; camera đẩy / lia / quay quanh có mờ hậu cảnh, cắt theo từng câu, biểu tượng cảm xúc nảy trên đầu, bảng chữ / con số hiện đúng chữ đang đọc, phụ đề 1–3 chữ to viền đen; xuất dọc 9:16. Bối cảnh, nhân vật, đồ vật rút đúng từ kịch bản. Dùng khi người dùng chọn style Cartoon hoặc việc Text to Video có style "minh-hoa" / "cartoon".
 ---
 # Style Cartoon — Hoạt hình 3D (Three.js)

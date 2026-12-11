@@ -1,9 +1,25 @@
 {
   "name": "Cartoon",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "kind": "text",
   "summary": "Phim hoạt hình 3D (Three.js) dựng theo giọng đọc: nhân vật 2D nét đen đầu tròn sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên, phông trơn…), camera đẩy / lia / quay có chiều sâu, cắt theo từng câu, biểu tượng cảm xúc và bảng chữ hiện đúng lúc, phụ đề chữ to; xuất dọc 9:16.",
-  "output": {"formats": ["9x16"], "fps": 24},
-  "input": {"text": ["txt", "md", "docx"]},
-  "video": true
+  "output": {
+    "formats": [
+      "9x16"
+    ],
+    "fps": 24
+  },
+  "input": {
+    "text": [
+      "txt",
+      "md",
+      "docx"
+    ]
+  },
+  "video": true,
+  "product": "Skill Cartoon",
+  "code": [
+    "thagent/b3d/**/*.py",
+    "assets/b3d/*.*"
+  ]
 }

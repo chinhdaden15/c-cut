@@ -1,6 +1,6 @@
 {
   "name": "Motion Maps",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "text",
   "summary": "Video dự án BĐS dọc 9:16: bản đồ vệ tinh thật nét cao (ranh dò sát mép đất, tuyến đường vàng theo OSM, ghim + ảnh thật), pop-up kính mờ, motion graphic toàn màn, flycam thật, SFX không nhạc; nhận kịch bản, voice, link bài báo / dự án hoặc text",
   "output": {
@@ -26,5 +26,10 @@
   },
   "video": true,
   "hidden": false,
-  "note": "App chọn style này → nhận kịch bản (đọc giọng) hoặc file voice / video (chép lời), Claude dựng <pdir>/rmap, app xuất bằng thagent.motion_maps. Bộ dựng tools/motion_maps cài nền lúc mở app (scripts/setup.py, có dựng thử). Text to Video / Voice to Motion gặp chủ đề là một dự án BĐS cụ thể cũng chuyển sang đây."
+  "note": "App chọn style này → nhận kịch bản (đọc giọng) hoặc file voice / video (chép lời), Claude dựng <pdir>/rmap, app xuất bằng thagent.motion_maps. Bộ dựng tools/motion_maps cài nền lúc mở app (scripts/setup.py, có dựng thử). Text to Video / Voice to Motion gặp chủ đề là một dự án BĐS cụ thể cũng chuyển sang đây.",
+  "product": "Skill Motion Maps",
+  "code": [
+    "thagent/motion_maps.py",
+    "assets/motion_maps/kit/src/**/*"
+  ]
 }
