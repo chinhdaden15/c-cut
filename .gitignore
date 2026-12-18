@@ -27,3 +27,8 @@ cache/
 /models/kokoro/
 /models/chatterbox_vc/
 /music_lib/
+
+# bộ dựng Cartoon (assets/explainer) cần đủ node_modules: three/build, playwright-core/bin, lib/tools
+!assets/explainer/**/build/
+!assets/explainer/**/bin/
+!assets/explainer/**/tools/

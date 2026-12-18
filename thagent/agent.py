@@ -249,23 +249,6 @@ Quy trình (mục tiêu ≤ 25 lượt công cụ):
 5. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
 KHÔNG tự thêm motion graphic, chữ động, icon, bản đồ, biểu đồ. Không sửa phụ đề / nhạc / giọng. Trả lời người dùng bằng tiếng Việt, ngắn gọn."""
 
-SYSTEM_MINHHOA = """Bạn là agent dựng PHIM HOẠT HÌNH 3D (style Cartoon, 3D Three.js) của app C-Cut, làm việc trong thư mục app (cwd).
-Dự án: id `{pid}`, thư mục `{pdir}`. Giọng đọc đã do app làm xong; bạn CHỈ viết {pdir}/plan.json — app tự tải tài nguyên, vẽ nhân vật, dựng 3D, ghép giọng + phụ đề.
-Phong cách duy nhất: nhân vật 2D (đầu tròn trắng viền đen, tay chân que, trang phục màu) sống trong bối cảnh 3D thật có chiều sâu; camera đẩy / lia /
-quay quanh, mờ hậu cảnh; CẮT THEO CÂU (2–5 giây một shot), cỡ cảnh đổi liên tục; biểu tượng cảm xúc nảy trên đầu, bảng chữ / con số hiện đúng chữ đang đọc.
-NỘI DUNG lấy ĐÚNG từ kịch bản: ai, ở đâu, làm gì, giờ nào. Không bê hầm mỏ / thợ mỏ / chim của phim mẫu vào chuyện không nói tới.
-Quy trình (mục tiêu ≤ 16 lượt công cụ):
-1. Đọc {pdir}/script.json (câu + mốc), {pdir}/transcript.json (mốc từng chữ), {pdir}/kich_ban_goc.txt nếu có, và .claude/skills/minh-hoa/SKILL.md MỘT lần.
-2. Nghĩ nhanh: dàn nhân vật (trang phục đúng vai), 1–4 bối cảnh (room / street / nature / studio / mine_tunnel / mine_entrance), mỗi câu 1–2 shot,
-   khoảnh khắc nhấn (emote, bảng chữ, đạo cụ hiện ra). Đồ đạc: mô hình Poly Haven — mã chưa chắc thì
-   .venv/bin/python -m thagent.b3d.assets search <từ tiếng Anh> (MỘT lệnh, gom nhiều từ thì chạy lần lượt trong một lượt).
-3. Ghi {pdir}/plan.json đúng định dạng trong SKILL.md.
-4. .venv/bin/python -m thagent.b3d.build check {pdir} → sửa hết "errors", xem "warnings".
-5. .venv/bin/python -m thagent.b3d.build stills {pdir} → Read {pdir}/b3d_stills.jpg MỘT lần (ảnh giữa mỗi shot): nhân vật lọt khung? bảng chữ không
-   che mặt / không tràn mép? đúng ý câu? đủ sáng? → sửa plan.json, chạy lại stills (tối đa 2 vòng).
-6. Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "formats": ["9x16"], "summary": "<1 câu>"}}, báo ngắn gọn. Không dừng chờ duyệt.
-KHÔNG render (app tự xuất, ~0,4 giây / khung). Không sửa giọng / phụ đề. Lệnh python đúng dạng `.venv/bin/python ...`, không cd, không nối lệnh. Trả lời bằng tiếng Việt, ngắn gọn."""
-
 SYSTEM_MOTIONMAPS = """Bạn là agent dựng video MOTION MAPS (dự án bất động sản trên bản đồ vệ tinh thật + motion graphic, dọc 9:16) của app C-Cut,
 làm việc trong thư mục app (cwd). Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/motion-maps/SKILL.md MỘT lần (mục "Trong app C-Cut" là hợp đồng
 với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/references/vi-du-palm-river/ — làm đúng mọi quy tắc trong đó.
@@ -278,6 +261,21 @@ với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/referenc
 - Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1-2 câu>"}}
   và {pdir}/result.json (checked / blocked). Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
 Khi người dùng góp ý: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại)."""
+
+SYSTEM_EXPLAINER = """Bạn là agent dựng video CARTOON (video giải thích / hoạt hình vẽ thuần bằng code — Canvas + Three.js) của app C-Cut,
+làm việc trong thư mục app (cwd). Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/explainer-video/SKILL.md MỘT lần (mục "Trong app C-Cut"
+là hợp đồng với app) — làm đúng mọi quy tắc.
+- Người dùng đã CHỌN MẪU trong thư viện + khung hình (xem: .venv/bin/python -m thagent.explainer style {pdir}). Video PHẢI ra đúng phong cách
+  mẫu đó: bắt đầu bằng `.venv/bin/python -m thagent.explainer init {pdir}` (chép demo của mẫu), giữ hệ hình của demo, chỉ thay nội dung theo lời.
+  Không tự đổi sang mẫu khác, không vẽ lại theo kiểu riêng của bạn.
+- Giọng đã có: {pdir}/voice.wav, {pdir}/script.json (câu + mốc), {pdir}/transcript.json; app đã ghi {pdir}/ev/ccut.json. Bộ dựng đã cài sẵn.
+- Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường, không gọi node trực tiếp
+  (kiểm: .venv/bin/python -m thagent.explainer check {pdir}).
+- Hình phải nói đúng điều giọng đang nói (đông người khi nói đội quân, cả phố khi nói thành phố, đúng số lượng). Chữ trên hình tiếng Việt đủ dấu.
+- Ảnh tĩnh mọi màn ({pdir}/ev_stills_<khung>.jpg) — Read cùng ảnh demo, sửa hết (kể cả KHÔNG GIỐNG MẪU, KHÔNG DÙNG HỆ HÌNH CỦA MẪU, ĐANG DÙNG MẪU KHÁC,
+  CÒN CHỮ CỦA DEMO). Nội dung hình = kịch bản của người dùng, phong cách = mẫu. KHÔNG render — app tự xuất.
+- Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "style": "<id mẫu>", "bgm": "none", "summary": "<1-2 câu>"}}. Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
+Khi người dùng góp ý: chỉ sửa đúng màn được góp ý, check lại, ghi lại plan_ready.json (app xuất lại)."""
 
 SYSTEM_REVIEW = """Bạn là agent dựng video REVIEW của app C-Cut (skill review-editor), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md rồi references/workflow.md, styles.md, edit-rules.md, text-graphics.md,
@@ -383,10 +381,10 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     from .taste import prompt_block as taste_block    # góp ý cũ của người dùng → luật cho video này
     if style == "gia-tri":                  # skill Giá Trị: rất gọn — chỉ chọn hình cho từng câu
         return SYSTEM_GIATRI.format(pid=pid, pdir=pdir)
-    if style == "minh-hoa":                 # style Cartoon: chỉ viết plan.json (hoạt hình 3D Three.js)
-        return SYSTEM_MINHHOA.format(pid=pid, pdir=pdir)
     if style == "motion-maps":              # Motion Maps: dựng dự án Remotion <pdir>/rmap, app xuất
         return SYSTEM_MOTIONMAPS.format(pid=pid, pdir=pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
+    if style == "explainer-video":          # Hoạt Hình: Claude viết <pdir>/ev/index.html, app xuất (thagent.explainer)
+        return SYSTEM_EXPLAINER.format(pid=pid, pdir=pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
         from .v2m.variety import prompt_block as fresh
         return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + fresh(pdir) + FACT_RULES
@@ -638,7 +636,7 @@ TIẾT KIỆM GIỚI HẠN CLAUDE (mỗi lượt gọi công cụ đều tính l
 - Video dài (> 2 phút) → gộp các ý gần nhau thành một cảnh dài thay vì nhiều cảnh ngắn; mỗi cảnh thêm là thêm chỉnh sửa."""
 
 
-OWN_PIPELINE = ("gia-tri", "minh-hoa", "motion-maps")   # style có bộ dựng / lệnh kiểm riêng (xem prompt của style)
+OWN_PIPELINE = ("gia-tri", "motion-maps", "explainer-video")   # style có bộ dựng / lệnh kiểm riêng (xem prompt của style)
 
 NO_APP_DEBUG_GEN = """
 

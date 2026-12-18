@@ -152,6 +152,23 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
 /* modal */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
 .overlay.show{display:flex}
+/* thư viện mẫu Cartoon */
+#evLib .modal{width:min(1180px,96vw);height:min(860px,94vh);display:flex;flex-direction:column;padding:14px}
+.evw{display:flex;gap:12px;flex:1;min-height:0;margin-top:8px}
+.evg{width:200px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.evg div{padding:7px 9px;border-radius:8px;cursor:pointer;font-size:13px;display:flex;gap:6px}.evg div span{margin-left:auto;color:var(--fg2);font-size:12px}
+.evg div:hover{background:var(--item)}.evg div.on{background:var(--acc-bg);color:var(--acc-fg2)}
+.evgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;padding-right:4px}
+.evc{border:0.5px solid var(--line2);border-radius:10px;overflow:hidden;cursor:pointer;background:var(--panel)}.evc:hover{border-color:var(--acc)}
+.evc.sel{outline:2px solid var(--acc)}.evc img{width:100%;aspect-ratio:16/9;display:block;background:#000}
+.evc .t{padding:7px 9px 2px;font-size:13px;font-weight:500}.evc .d{padding:0 9px 8px;font-size:12px;color:var(--fg2);line-height:1.35}
+.evc .b{padding:0 9px 8px;font-size:11px;color:var(--acc-fg)}
+.evd{width:380px;flex:none;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.evd .pv{background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;height:520px}
+.evd iframe{border:0;background:#000}.evd .row button.on{background:var(--acc);color:#fff}
+.evsel{display:flex;flex-direction:column;gap:6px;margin-top:6px;border:0.5px solid var(--line2);border-radius:10px;padding:8px;cursor:pointer}.evsel:hover{border-color:var(--acc)}
+.evsel img{width:100%;aspect-ratio:16/9;border-radius:6px;background:#000;display:block}.evsel .n{min-width:0;font-size:13px}
+.evsel .n i{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-style:normal;color:var(--fg2);font-size:12px;margin-top:2px}
 #voiceBox .modal{max-height:92vh;overflow:auto}.tvm.on,.wst.on{background:var(--acc);color:#fff}.q.foc{outline:1px solid var(--acc);border-radius:8px}#wsOpenPane[hidden],#wsNewPane[hidden]{display:none!important}#t2vBox [hidden]{display:none!important}#tvVoice{min-width:0;width:100%}#t2vBox .row>select{flex:1 1 auto}#voiceBox input[type=checkbox]{width:auto;flex:none}#vSel{min-width:200px}#vSay,#vClone{white-space:nowrap}#vSpeed{flex:none;width:auto}
 .modal{width:min(640px,92vw);background:var(--bg);border:0.5px solid var(--line2);border-radius:12px;padding:16px}
 .lic-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:0.5px solid var(--line2);font-size:14px}.lic-row .n{flex:1}
@@ -208,10 +225,7 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
         <div class="row" style="gap:8px;margin-top:6px" id="tvSecRow" hidden><label class="small" style="flex:1">Độ dài video (giây)</label><input id="tvSec" type="number" min="15" max="600" value="60" style="width:90px"></div>
         <div class="row" style="gap:6px;margin-top:8px"><select id="tvFmt" style="flex:1"><option value="both">Cả dọc lẫn ngang</option><option value="9x16">Dọc 9:16</option><option value="16x9">Ngang 16:9</option></select></div>
         <div class="row" id="tvKindRow" style="gap:6px;margin-top:6px"><select id="tvKind" style="flex:1"><option value="">Kiểu video: Thường (motion graphic)</option><option value="gia-tri">Kiểu video: Giá Trị (câu ngẫm, hình thiên nhiên, nhạc piano)</option></select></div>
-        <div id="tvMhBox" hidden>
-          <div class="small dim" style="margin-top:8px"><b>Hoạt hình 3D</b> — <span id="tvLookDesc">nhân vật 2D nét đen sống trong bối cảnh 3D thật, camera chuyển động có chiều sâu, cắt theo từng câu, phụ đề chữ to. Bối cảnh, nhân vật dựng theo đúng kịch bản.</span></div>
-          <div class="small" id="tvBlenderWarn" hidden style="margin-top:6px;color:#e07a30">Bộ dựng 3D (Node + Chrome đi kèm app) đang cài — app tự cài xong khi bắt đầu dựng, hoặc mở Cài đặt → HyperFrames.</div>
-        </div>
+        <div id="tvEvBox" hidden><div class="evsel" id="tvEvSel" title="Mở thư viện mẫu Cartoon"><img id="tvEvImg" alt=""><div class="n"><b id="tvEvName">Chưa chọn mẫu</b><i id="tvEvSub">Bấm để mở thư viện 132 mẫu (xem video mẫu, chọn kiểu video)</i></div><button class="small" id="tvEvBtn">Mở thư viện mẫu</button></div></div>
         <div id="tvGtBox" hidden>
           <div class="row" style="gap:6px;margin-top:6px"><select id="tvTone" style="flex:1"><option value="">Tông nhạc: tự chọn</option><option value="thien-nhien">Tông nhạc: thiên nhiên (bình yên)</option><option value="pho-dem">Tông nhạc: phố đêm (buồn nhẹ)</option><option value="doi-thuong-am">Tông nhạc: đời thường ấm</option></select></div>
           <div class="row" style="gap:6px;margin-top:6px"><select id="tvMusic" style="flex:1"><option value="">Nhạc: tự chọn (nhóm piano buồn nhẹ)</option></select></div>
@@ -306,6 +320,17 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
     </div>
   </section>
 </main>
+
+<div class="overlay" id="evLib">
+  <div class="modal">
+    <div class="mhead"><b>Thư viện mẫu Cartoon</b><input id="evSearch" placeholder="Tìm mẫu (vd: lịch sử, bản đồ, người que, vũ trụ)…" style="flex:1;margin:0 12px"><button id="evClose" aria-label="Đóng">✕</button></div>
+    <div class="evw">
+      <div class="evg" id="evGroups"></div>
+      <div class="evgrid" id="evGrid"></div>
+      <div class="evd" id="evDetail"><div class="small dim">Chọn một mẫu để xem video mẫu chạy thật.</div></div>
+    </div>
+  </div>
+</div>
 
 <div class="overlay" id="settings">
   <div class="modal">
@@ -498,7 +523,7 @@ function renderQueue(){
     const licErr=x.status==='failed'&&String(x.error||'').startsWith('BẢN QUYỀN');
     const fixing=x.status==='claude'&&x.note;
     const lab=licErr?'cần mua skill — bấm 🔑':fixing?'Claude đang tự sửa lỗi kiểm tra':{wait:'chờ',running:'đang dựng',done:'xong',failed:'lỗi',cancelled:'đã dừng',waiting_claude:'chờ Claude',claude:'Claude đang lập kế hoạch',limit:'chờ giới hạn Claude làm mới'}[x.status];
-    if(licErr&&!licPrompted[x.name+x.error]){licPrompted[x.name+x.error]=1;toast(x.error.replace('BẢN QUYỀN: ',''));openLic(x.kind==='review'?'review-editor':x.variant==='minh-hoa'?'minh-hoa':S.settings.style)}
+    if(licErr&&!licPrompted[x.name+x.error]){licPrompted[x.name+x.error]=1;toast(x.error.replace('BẢN QUYỀN: ',''));openLic(x.kind==='review'?'review-editor':x.variant==='explainer-video'?'explainer-video':S.settings.style)}
     return `<div class="q st-${x.status}" data-qi="${i}" title="${esc(x.error||x.note||x.path)}"><span>${ic}</span><span class="n"><span class="fn">${esc(x.name)}</span><span class="qs">${x.source?`<span class="ltag own" title="Việc do ${esc(x.source)} gửi qua API">${esc(x.source)}</span> `:''}${lab} · ${esc(x.meta)}</span></span><button class="sc${x.script?' has':''}" data-i="${i}" title="${x.script?'Đã có kịch bản — bấm để xem/sửa':'Thêm kịch bản để đối chiếu'}">${x.script?'📄 kịch bản':'+ kịch bản'}</button>${x.status!=='running'?`<button class="x" data-i="${i}" aria-label="Bỏ">✕</button>`:''}${chSel(x,i)}</div>`})()).join(''):'';
   document.querySelectorAll('.q').forEach(el=>{const x=S.queue[+el.dataset.qi];if(x&&x.project){el.style.cursor='pointer';el.classList.toggle('foc',x.project===(S.project&&S.project.id));
     el.onclick=e=>{if(e.target.closest('button,select'))return;focusProj=x.project;chatN=-1;refresh()}}});
@@ -521,14 +546,14 @@ $('#scriptSave').onclick=async()=>{const a=await post(`/api/ccut/queue/${scriptI
 let styleFilter='';
 /* Text to Video */
 var tvMode='script',tvPath=null,tvVoicesAt=0;
-const TV_LOCK={'minh-hoa':'Cartoon','motion-maps':'Motion Maps'};
+const TV_LOCK={'motion-maps':'Motion Maps','explainer-video':'Cartoon'};
 function renderT2V(){const st=S.settings.style,lock=TV_LOCK[st]?st:'',mm=st==='motion-maps',on=st==='text-to-video'||!!lock;$('#t2vBox').hidden=!on;
-  // style Cartoon (skill minh-hoa) / Motion Maps dùng chung khung kịch bản + giọng của Text to Video, khoá kiểu video theo style
+  // style Motion Maps / Cartoon (explainer-video) dùng chung khung kịch bản + giọng của Text to Video, khoá kiểu video theo style
   // Motion Maps nhận thêm file voice / video (chỉ lấy tiếng) → giữ ô kéo thả
   const k=$('#tvKind');for(const v in TV_LOCK)if(v!==lock)k.querySelector(`[value="${v}"]`)?.remove();
   if(lock&&!k.querySelector(`[value="${lock}"]`))k.insertAdjacentHTML('beforeend',`<option value="${lock}">${TV_LOCK[lock]}</option>`);
   $('#tvKindRow').hidden=!!lock;
-  if(lock&&k.value!==lock){k.value=lock;tvKindApply()}else if(!lock&&!k.value&&(!$('#tvMhBox').hidden||$('#tvFmt').hidden))tvKindApply();
+  if(lock&&k.value!==lock){k.value=lock;tvKindApply()}else if(!lock&&!k.value&&$('#tvFmt').hidden)tvKindApply();
   $('#srcBox').hidden=on&&!mm;$('#srcTitle').textContent=mm?'Kịch bản hoặc file voice':on?'Kịch bản':'Video gốc';
   $('#vdrop').textContent=mm?'Hoặc kéo thả file voice / video (chỉ lấy tiếng) vào đây':'Kéo thả file hoặc thư mục vào đây';
   if(on&&Date.now()-tvVoicesAt>15000){tvVoicesAt=Date.now();api('/api/ccut/voices').then(v=>{const cur=$('#tvVoice').value;
@@ -541,13 +566,9 @@ $('#tvFile').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'script
 $('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v){openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};
 $('#tvClone').onclick=()=>openVoice();
 let tvMusicPoll=null;
-let TV_LOOKS=null;                      // style Cartoon: một phong cách Hoạt hình 3D (Three.js) — /api/ccut/t2v/looks báo bộ dựng (Node + Chrome) đã sẵn chưa
 const tvEN=()=>window.CCUT_LANG==='en';
-async function tvLooksRender(){
-  try{TV_LOOKS=await (await fetch('/api/ccut/t2v/looks')).json()}catch(e){return}
-  const L=TV_LOOKS.main[0];if(L)$('#tvLookDesc').textContent=tvEN()?L.desc_en:L.desc;
-  $('#tvBlenderWarn').hidden=TV_LOOKS.engine!==false}
-function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='minh-hoa',mm=$('#tvKind').value==='motion-maps';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mh||mm;$('#tvMhBox').hidden=!mh;if(mh)tvLooksRender();
+function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='explainer-video',mm=$('#tvKind').value==='motion-maps';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mm;$('#tvEvBox').hidden=!mh;
+  if(mh){if(!evPick)evPick=localStorage.getItem('ccut_ev_style');evLoad().then(()=>{if(!evStyle(evPick))evPick=null;evSelRender()}).catch(()=>{})}
   document.querySelector('.tvm[data-m="article"]').hidden=gt||mh;if((gt||mh)&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click();
   if(gt)tvMusicLoad()}
 async function tvMusicLoad(){try{const m=await api('/api/ccut/music');const cur=$('#tvMusic').value;
@@ -563,12 +584,42 @@ $('#tvAdd').onclick=async()=>{const voice=$('#tvVoice').value,t=$('#tvText').val
   const fm=$('#tvFmt').value,formats=fm==='both'?['9x16','16x9']:[fm];
   const gt=$('#tvKind').value==='gia-tri';
   let b=tvMode==='request'?{request:t,seconds:Number($('#tvSec').value)||60,voice,formats}:tvMode==='article'?{text:t,mode:'article',voice,formats}:{text:tvPath?null:t,path:tvPath,voice,formats};
-  if($('#tvKind').value==='minh-hoa')b={...b,style:'minh-hoa',formats:['9x16']};
   if($('#tvKind').value==='motion-maps')b={...b,style:'motion-maps',formats:['9x16']};
+  if($('#tvKind').value==='explainer-video'){if(!evPick){evOpen();toast('Chọn một mẫu Cartoon trước');return}b={...b,style:'explainer-video',ev_style:evPick}}
   if(gt){b={...b,style:'gia-tri',formats:['9x16']};const tn=$('#tvTone').value,mu=$('#tvMusic').value;if(tn)b.tone=tn;if(mu)b.music_id=mu}
   if(!(b.request||b.text||b.path)){toast(tvMode==='request'?'Nhập ý tưởng video':tvMode==='article'?'Dán link bài báo':'Dán kịch bản hoặc chọn file');return}
   if(tvMode==='article'||/^\s*https?:\/\/\S+\s*$/.test(t))toast('Đang mở bài báo…');
   try{const r=await post('/api/ccut/t2v/add',b);toast('Đã thêm '+r.added.length+' video');$('#tvText').value='';tvPath=null;$('#tvFileName').textContent='';refresh()}catch(e){toast(e.message)}};
+// ---------- thư viện mẫu Cartoon (skill explainer-video) ----------
+let EVCAT=null,evGroup='youtube',evPick=null,evAspect='9:16';
+const evStyle=id=>(EVCAT?.styles||[]).find(s=>s.id===id);
+async function evLoad(){if(!EVCAT)EVCAT=await api('/api/ccut/ev/catalog');return EVCAT}
+function evSelRender(){const s=evStyle(evPick);$('#tvEvImg').src=s?`/api/ccut/ev/card/${s.id}.webp`:'';$('#tvEvImg').style.visibility=s?'visible':'hidden';
+  $('#tvEvName').textContent=s?'Mẫu: '+s.title:'Chưa chọn mẫu Cartoon';$('#tvEvBtn').textContent=s?'Đổi mẫu':'Mở thư viện mẫu';$('#tvEvImg').hidden=!s;
+  $('#tvEvSub').textContent=s?(EVCAT.groups.find(g=>g.id===s.station)?.title||'')+' · '+s.tagline:'Bấm để mở thư viện 132 mẫu (xem video mẫu, chọn kiểu video)'}
+function evList(){const q=$('#evSearch').value.trim().toLowerCase(),S=EVCAT.styles;
+  let L=q?S.filter(s=>(s.title+' '+s.tagline+' '+s.title_en+' '+s.best_for.join(' ')+' '+(s.benchmark?.name||'')).toLowerCase().includes(q))
+    :evGroup==='all'?S:evGroup==='youtube'?S.filter(s=>s.benchmark):evGroup==='flagship'?S.filter(s=>s.featured).sort((a,b)=>a.featured_rank-b.featured_rank):S.filter(s=>s.station===evGroup);
+  $('#evGrid').innerHTML=L.map(s=>`<div class="evc${s.id===evPick?' sel':''}" data-id="${s.id}"><img loading="lazy" src="/api/ccut/ev/card/${s.id}.webp" alt=""><div class="t">${esc(s.title)}</div><div class="d">${esc(s.tagline)}</div>${s.benchmark?`<div class="b">Học theo: ${esc(s.benchmark.name)}${s.benchmark.subs?' · '+esc(s.benchmark.subs):''}</div>`:''}</div>`).join('')||'<div class="small dim">Không có mẫu nào khớp.</div>';
+  $('#evGrid').querySelectorAll('.evc').forEach(c=>c.onclick=()=>evDetail(c.dataset.id))}
+function evGroups(){const G=EVCAT.groups;
+  $('#evGroups').innerHTML=[...G.slice(0,2),{id:'all',title:'Tất cả mẫu',count:EVCAT.styles.length},...G.slice(2)].map(g=>`<div data-g="${g.id}" class="${g.id===evGroup?'on':''}" title="${esc(g.sub||'')}">${esc(g.title)}<span>${g.count}</span></div>`).join('');
+  $('#evGroups').querySelectorAll('div').forEach(d=>d.onclick=()=>{evGroup=d.dataset.g;$('#evSearch').value='';evGroups();evList()})}
+function evDetail(id){const s=evStyle(id);if(!s)return;$('#evGrid').querySelectorAll('.evc').forEach(c=>c.classList.toggle('sel',c.dataset.id===id));
+  const W=evAspect==='9:16'?292:380,H=evAspect==='9:16'?520:214;
+  $('#evDetail').innerHTML=`<div class="pv"><iframe id="evFrame" style="width:${W}px;height:${H}px" src="/api/ccut/evx/styles/${s.id}/demo/index.html?aspect=${encodeURIComponent(evAspect)}&hud=0"></iframe></div>
+    <div class="row" style="gap:6px"><button class="small${evAspect==='9:16'?' on':''}" data-a="9:16">Dọc 9:16</button><button class="small${evAspect==='16:9'?' on':''}" data-a="16:9">Ngang 16:9</button><span class="small dim" style="margin-left:auto">video mẫu chạy thật</span></div>
+    <b>${esc(s.title)}</b><div class="small">${esc(s.tagline)}</div>
+    <div class="small dim">Hợp với: ${esc(s.best_for.join(' · '))}</div>
+    ${s.benchmark?`<div class="small dim">Phong cách học theo kênh ${esc(s.benchmark.name)} (chỉ học cách dựng, không dùng tên / logo kênh)</div>`:''}
+    <button class="primary" id="evUse">Dùng mẫu này</button>`;
+  $('#evDetail').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{evAspect=b.dataset.a;evDetail(id)});
+  $('#evUse').onclick=()=>{evPick=id;localStorage.setItem('ccut_ev_style',id);$('#tvFmt').value=evAspect==='16:9'?'16x9':'9x16';evSelRender();$('#evLib').classList.remove('show');$('#evDetail').innerHTML='<div class="small dim">Chọn một mẫu để xem video mẫu chạy thật.</div>'}}
+async function evOpen(){try{await evLoad()}catch(e){toast(e.message);return}$('#evLib').classList.add('show');
+  if(evPick){const s=evStyle(evPick);if(s&&evGroup!=='all'&&!(evGroup==='youtube'&&s.benchmark)&&!(evGroup==='flagship'&&s.featured)&&evGroup!==s.station)evGroup=s.station}
+  evGroups();evList();if(evPick)evDetail(evPick)}
+$('#tvEvSel').onclick=evOpen;$('#evSearch').oninput=evList;
+$('#evClose').onclick=()=>{$('#evLib').classList.remove('show');$('#evDetail').innerHTML='<div class="small dim">Chọn một mẫu để xem video mẫu chạy thật.</div>'};
 function renderTH(){}
 let FONTS=null;
 async function loadFonts(){if(FONTS)return;try{FONTS=(await api('/api/ccut/fonts/display')).fonts}catch(e){FONTS=[]}

@@ -91,6 +91,7 @@ def bump() -> list[str]:
             v = old["version"]
         if v != cur or not re.search(r"(?m)^version:", (SKILLS / slug / "SKILL.md").read_text(encoding="utf-8")[:600]):
             _set_version(slug, v)
+            fp = fingerprint(slug, st)                      # thêm dòng version: vào SKILL.md chưa có → dấu tính lại sau khi ghi số
         state[slug] = {"version": v, "fp": fp}
     for slug in set(state) - set(skills()):
         del state[slug]

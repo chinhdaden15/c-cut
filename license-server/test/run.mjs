@@ -100,21 +100,22 @@ t("CK sai nội dung → đơn vẫn chờ, giao dịch được ghi lại", (aw
 r = await adm("order/paid", { id: o.id });
 t("xác nhận tay → cấp mã", r.ok && (await get("/v1/order/" + o.id)).key === r.key);
 // miễn phí (tick "free"): không trừ lượt thử, không bán, nằm trong trạng thái đã ký
-t("có sản phẩm Cartoon (minh-hoa) để đặt giá / miễn phí", (await adm("overview")).products.some((x) => x.id === "minh-hoa"));
+t("Cartoon (minh-hoa) đã gỡ khỏi admin; Motion Maps có để đặt giá / miễn phí", !(await adm("overview")).products.some((x) => x.id === "minh-hoa")
+  && (await adm("overview")).products.some((x) => x.id === "motion-maps"));
 const D3 = "c".repeat(64);
 await post("/v1/trial", { device: D3, skill: "text-to-video", project: p(20) });
 await post("/v1/trial", { device: D3, skill: "text-to-video", project: p(21) });
 t("text-to-video giá 0 chưa miễn phí: hết 2 lượt thì chặn", !(await post("/v1/trial", { device: D3, skill: "text-to-video", project: p(22) })).ok);
-await adm("product", { id: "minh-hoa", name: "Skill Cartoon", price: 0, sort: 5, free: true });
+await adm("product", { id: "motion-maps", name: "Skill Motion Maps", price: 0, sort: 6, free: true });
 await adm("product", { id: "text-to-video", name: "Skill Text to Video", price: 0, sort: 4, free: true });
-let fr = await Promise.all([30, 31, 32, 33].map((i) => post("/v1/trial", { device: D3, skill: "minh-hoa", project: p(i) })));
-t("Cartoon miễn phí: 4 video liền đều được, không trừ lượt", fr.every((x) => x.ok && x.free && x.used === 0 && dec(x.grant).ok), fr);
+let fr = await Promise.all([30, 31, 32, 33].map((i) => post("/v1/trial", { device: D3, skill: "motion-maps", project: p(i) })));
+t("Motion Maps miễn phí: 4 video liền đều được, không trừ lượt", fr.every((x) => x.ok && x.free && x.used === 0 && dec(x.grant).ok), fr);
 t("Text to Video miễn phí: máy đã hết lượt thử vẫn dựng được", (await post("/v1/trial", { device: D3, skill: "text-to-video", project: p(23) })).ok);
 r = await post("/v1/status", { device: D3, nonce: "f1" });
 st = dec(r.state);
-t("trạng thái ký có danh sách miễn phí", st.ok && st.p.free.includes("minh-hoa") && st.p.free.includes("text-to-video"), st);
-t("skill miễn phí báo 0 lượt đã dùng (app cũ không chặn)", r.trials["text-to-video"] === undefined && r.trials["minh-hoa"] === undefined, r);
-t("skill miễn phí không bán", !(await get("/v1/products")).products.some((x) => x.id === "minh-hoa") && !(await post("/v1/order", { product: "minh-hoa" })).ok);
+t("trạng thái ký có danh sách miễn phí", st.ok && st.p.free.includes("motion-maps") && st.p.free.includes("text-to-video"), st);
+t("skill miễn phí báo 0 lượt đã dùng (app cũ không chặn)", r.trials["text-to-video"] === undefined && r.trials["motion-maps"] === undefined, r);
+t("skill miễn phí không bán", !(await get("/v1/products")).products.some((x) => x.id === "motion-maps") && !(await post("/v1/order", { product: "motion-maps" })).ok);
 await adm("product", { id: "text-to-video", name: "Skill Text to Video", price: 0, sort: 4, free: false });
 t("bỏ miễn phí → lại tính lượt thử", !(await post("/v1/trial", { device: D3, skill: "text-to-video", project: p(24) })).ok
   && !dec((await post("/v1/status", { device: D3, nonce: "f2" })).state).p.free.includes("text-to-video"));

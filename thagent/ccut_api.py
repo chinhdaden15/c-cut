@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.3"
+APP_VERSION = "3.0.4"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -29,6 +29,7 @@ AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}   # style Voice to
 V2M = "voice-to-motion"
 T2V = "text-to-video"
 REVIEW = "review-editor"
+EV = "explainer-video"    # style Cartoon (thư viện 132 mẫu): video giải thích / hoạt hình vẽ bằng code (thagent.explainer + assets/explainer)
 MM = "motion-maps"        # style Motion Maps: video dự án BĐS trên bản đồ vệ tinh (Remotion) — nhận kịch bản HOẶC file voice
 REF_DIRS = {"tham_khao", "tham khao", "thamkhao", "reference", "references", "ref", "refs"}   # thư mục con = video tham khảo phong cách
 router = APIRouter(prefix="/api/ccut")
@@ -41,7 +42,7 @@ STAGES = [("ingest", "Nhập", 8), ("transcribe", "Chép lời", 22), ("matting"
 STAGES_REVIEW = [("analyze", "Phân tích", 22), ("select", "Chọn cảnh", 28), ("build", "Dựng", 22), ("finish", "Hoàn thiện", 20),
                  ("check", "Kiểm tra", 4), ("export", "Xuất", 4)]
 STAGES_GT = [("script", "Kịch bản", 8), ("voice", "Giọng + nhạc", 25), ("plan", "Chọn hình", 25), ("render", "Xuất dọc", 42)]
-STAGES_MH = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 12), ("plan", "Dựng cảnh 3D", 30), ("render", "Xuất dọc (3D)", 50)]
+STAGES_EV = [("script", "Kịch bản", 5), ("voice", "Giọng đọc", 8), ("plan", "Dựng theo mẫu Cartoon", 52), ("render", "Xuất video", 35)]
 STAGES_MM = [("script", "Kịch bản", 5), ("voice", "Giọng đọc", 8), ("plan", "Bản đồ + motion", 45), ("render", "Xuất dọc", 42)]
 STAGES_MM_V = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 12), ("plan", "Bản đồ + motion", 43), ("render", "Xuất dọc", 42)]
 STAGES_T2V = [("script", "Kịch bản", 8), ("voice", "Giọng đọc", 15), ("plan", "Kế hoạch", 32), ("render", "Xuất dọc + ngang", 45)]
@@ -127,6 +128,8 @@ def load_settings() -> dict:
     s = dict(DEFAULTS)
     if SETTINGS.exists():
         s.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
+    if s.get("style") == "minh-hoa":                  # Cartoon cũ (3D, đã gỡ 2026-12) → Cartoon mới (thư viện mẫu explainer-video)
+        s["style"] = "explainer-video"
     if WS.get("export_dir"):
         s["export_dir_global"] = s["export_dir"]
         s["export_dir"] = str(WS["export_dir"]).replace("{date}", time.strftime("%Y-%m-%d"))
@@ -1443,21 +1446,23 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     Voice to Motion (video minh hoạ thật + motion graphic) → xuất dọc + ngang."""
     from . import agent as A, t2v as TV
     gt = item.get("variant") == "gia-tri"
-    mh = item.get("variant") == "minh-hoa"           # style Cartoon (skill minh-hoa): hoạt hình 3D dựng bằng Three.js (thagent.b3d + assets/b3d), bản quyền riêng
+    if item.get("variant") == "minh-hoa":            # việc của Cartoon bản cũ (3D, đã gỡ) — Cartoon mới cần chọn mẫu trong thư viện
+        raise RuntimeError("Việc này tạo bằng Cartoon bản cũ — thêm lại kịch bản bằng Cartoon mới và chọn một mẫu trong thư viện")
     mm = item.get("variant") == MM                   # style Motion Maps: bản đồ vệ tinh + motion graphic (Remotion, tools/motion_maps)
-    L.can_start("minh-hoa" if mh else MM if mm else T2V, pid)
+    ev = item.get("variant") == EV                   # style Hoạt Hình (skill explainer-video): Claude vẽ cảnh bằng code, app xuất (Node + Chrome)
+    L.can_start(MM if mm else EV if ev else T2V, pid)
     if mm:
         _mm_ensure(log)
-    if mh:                                           # bộ dựng 3D = Node + Chrome của HyperFrames: chưa cài xong thì cài ngay — trước khi tốn giọng đọc / lượt Claude
-        from .b3d import build as B3
-        if not B3.has_engine():
+    if ev:                                           # bộ dựng = Node + Chrome của HyperFrames: chưa cài xong thì cài ngay — trước khi tốn giọng / lượt Claude
+        from . import explainer as EX
+        if not EX.has_engine():
             from .hyper import autoinstall
             autoinstall.run(log=lambda m: log(str(m)))
-            if not B3.has_engine():
-                raise RuntimeError(B3.ENGINE_HINT)
+            if not EX.has_engine():
+                raise RuntimeError(EX.HINT)
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
-    sess = A.get(pid, "gia-tri" if gt else "minh-hoa" if mh else MM if mm else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
+    sess = A.get(pid, "gia-tri" if gt else MM if mm else EV if ev else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
     job["stage"] = "script"
     script = pdir / "script.txt"
     if item.get("script"):
@@ -1559,26 +1564,13 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
         except Exception as e:         # nhạc lỗi không chặn video: dựng không nhạc, báo rõ
             log(f"Không sáng tác được nhạc nền ({type(e).__name__}: {str(e)[:120]}) — dựng không nhạc")
             notify("warn", f"{item['name']}: không tạo được nhạc nền — {str(e)[:120]}")
-    if mh and item.get("music_id") and not (pdir / "assets_web" / "m_iso.mp3").exists():
-        from . import music_gen as MG
-        try:
-            log(f"Đang tải nhạc thư viện {item['music_id']}…")
-            MG.fit_library(pdir, item["music_id"], float(meta["duration_s"]), log=log)
-            (pdir / "assets_web" / "m_giatri.mp3").replace(pdir / "assets_web" / "m_iso.mp3")
-        except Exception as e:
-            log(f"Không tải được nhạc ({type(e).__name__}) — dựng không nhạc")
     if mm:
         _mm_plan(item, pid, pdir, sess, job, f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu "
                  "(script.txt = lời, script.json, transcript.json có mốc từng chữ). ")
         return _mm_render(item, pid, job, settings, log, sess)
-    if mh and not sess.plan_ready():
-        sess.send(f"Dựng PHIM HOẠT HÌNH 3D (style Cartoon, 3D Three.js) cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill minh-hoa. "
-                  f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json, transcript.json có mốc từng chữ). "
-                  + (f"VIDEO DÀI ({meta['duration_s']:.0f}s): dùng lại ≤ 4 bối cảnh, mỗi shot 2–5 giây. " if meta["duration_s"] > 90 else "")
-                  + "Bối cảnh, nhân vật, trang phục, đồ vật, giờ trong ngày rút ĐÚNG từ kịch bản này (không bê hầm mỏ / thợ mỏ của phim mẫu). "
-                  + _pending_notes(pdir) + "Viết plan.json, chạy check + stills, sửa tới khi ổn rồi ghi plan_ready.json.", show=False)
-        _wait_plan(sess, item, job)
-    elif gt and not sess.plan_ready():
+    if ev:
+        return _ev_run(item, pid, pdir, sess, job, settings, log, meta)
+    if gt and not sess.plan_ready():
         sess.send(f"Dựng video GIÁ TRỊ cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill gia-tri. "
                   f"Giọng đọc + nhạc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json). "
                   + _pending_notes(pdir) + "Chỉ việc chọn hình cho từng câu rồi chạy lệnh giatri — làm theo quy trình rồi ghi plan_ready.json.", show=False)
@@ -1594,48 +1586,66 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
                   + f"Khổ cần xuất: {', '.join(item.get('formats') or ['9x16', '16x9'])} (plan_ready.json → \"formats\"). "
                   + _pending_notes(pdir) + "Làm theo quy trình rồi ghi plan_ready.json.", show=False)
         _wait_plan(sess, item, job)
-    if mh:
-        _b3d_render(item, pid, job, settings, log, sess)
-    else:
-        _v2m_render(item, pid, job, settings, log, sess)
+    _v2m_render(item, pid, job, settings, log, sess)
 
 
-def _b3d_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
-    """style Cartoon: plan.json → Three.js dựng từng khung (Chrome headless, nén H.264 phần cứng) → mp4 dọc (giọng + phụ đề + nhạc nếu có)."""
-    from .b3d import build as B3
+def _ev_run(item: dict, pid: str, pdir: Path, sess, job: dict, settings: dict, log, meta: dict):
+    """Cartoon: người dùng đã chọn MỘT mẫu trong thư viện (item ev_style) + khung hình (formats). Claude `init` (chép demo của mẫu)
+    rồi thay nội dung theo lời, chạy check (có so độ giống mẫu) tới khi sạch, ghi plan_ready.json → app xuất từng khung hình."""
+    from . import explainer as EX
     from .license import require
-    pdir = P.PROJECTS / pid
+    sid = item.get("ev_style")
+    info = EX.style_info(sid or "")
+    if not info:
+        raise RuntimeError("việc Cartoon chưa chọn mẫu trong thư viện — tạo lại việc và chọn một mẫu")
+    fm = [f for f in item.get("formats") or ["9x16"] if f in EX.ASPECT] or ["9x16"]
+    EX.prepare(pdir, style=sid, formats=fm)
+    asp = " + ".join(EX.ASPECT[f] for f in fm)
+    if not sess.plan_ready():
+        if not sess.messages:
+            sess._add("claude", f"Đã nhận {item['name']}. Mình dựng Cartoon theo đúng mẫu “{info['title']}”, khung {asp}.", kind="text")
+        sess.send(f"Dựng video CARTOON cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill explainer-video. "
+                  f"MẪU NGƯỜI DÙNG ĐÃ CHỌN: `{sid}` — “{info['title']}” ({info['title_en']}): {info['tagline']} "
+                  f"KHUNG HÌNH: {asp}. Video phải mang ĐÚNG phong cách của mẫu này (bắt đầu bằng `init`, giữ hệ hình của demo). "
+                  f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu "
+                  "(script.json, transcript.json; app đã ghi ev/ccut.json = lời + mốc từng chữ cho cảnh). "
+                  + ("Có kịch bản / ghi chú dựng gốc ở kich_ban_goc.txt (gợi ý hình). " if (pdir / "kich_ban_goc.txt").exists() else "")
+                  + ("Có bài báo nguồn ở article.json (số liệu, tên riêng lấy đúng theo bài). " if (pdir / "article.json").exists() else "")
+                  + _pending_notes(pdir) + "init → viết lại nội dung ev/index.html theo lời, chạy check, Read ảnh tĩnh (so với ảnh demo), sửa tới khi sạch rồi ghi plan_ready.json. KHÔNG render.",
+                  show=False)
+        _wait_plan(sess, item, job)
     job["done"].append("plan"); job["stage"] = "render"
-    require("minh-hoa", pdir, log)                  # đã mua / miễn phí / còn lượt thử (1 lượt = 1 dự án)
+    require(EV, pdir, log)                           # skill bán theo trang admin: đã mua / miễn phí / còn lượt thử
     try:
-        dur = float(json.loads((pdir / "script.json").read_text(encoding="utf-8"))["duration_s"])
-        nf = int(round(dur * 24)); job["frames"] = nf
-        last = [-1]
+        total = [0]
 
         def prog(u):
-            n = int(u * nf)
-            if n - last[0] >= 24 or u >= 1:
-                last[0] = n; log(f"render frame {n}/{nf}")
-        video = B3.render(pdir, log=lambda m: log(str(m)), progress=prog)
-    except (ValueError, RuntimeError) as e:       # kế hoạch lỗi / bộ dựng lỗi → giao Claude sửa (tối đa 3 lần)
-        if B3.ENGINE_HINT in str(e):
+            n = int(u * 1000)
+            if n - total[0] >= 10 or u >= 1:
+                total[0] = n; log(f"render frame {n}/1000")
+        videos = EX.render(pdir, log=lambda m: log(str(m)), progress=prog, cancel=lambda: job["cancel"])
+    except (ValueError, RuntimeError) as e:
+        if "cancelled" in str(e):
             raise
-        pr = pdir / "plan_ready.json"
-        if pr.exists():
-            pr.replace(pdir / "plan_ready.rejected.json")
+        f = pdir / "plan_ready.json"
+        if f.exists():
+            f.replace(pdir / "plan_ready.rejected.json")
         item["pf_tries"] = item.get("pf_tries", 0) + 1
         if item["pf_tries"] <= 3:
-            sess.send(f"App chưa xuất được, sửa plan.json rồi chạy lại check + stills và ghi lại plan_ready.json:\n{str(e)[-1500:]}", show=False)
-        raise _self_fix(item, "Kiểm tra trước khi xuất có lỗi", str(e)[-600:])
+            sess.send(f"App chưa xuất được video Cartoon — sửa ev/index.html (chạy lại check) rồi ghi lại plan_ready.json:\n{str(e)[-1500:]}", show=False)
+        raise _self_fix(item, "Xuất Cartoon có lỗi", str(e)[-600:])
     item["pf_tries"] = 0
     base = _final_path(item, export_dir(settings), False)
-    f = base.with_name(f"{base.stem}_9x16.mp4")
-    shutil.copy2(video, f)
+    outs = []
+    for v in videos:                                   # explainer_9x16.mp4 / explainer_16x9.mp4 → <tên>_9x16.mp4 …
+        f = base.with_name(f"{base.stem}_{v.stem.split('_')[-1]}.mp4")
+        shutil.copy2(v, f); outs.append(str(f))
     job["done"].append("render"); job["percent"] = 100
-    item.update(status="done", output=str(f), outputs=[str(f)])
-    pr = pdir / "plan_ready.json"
-    if pr.exists():
-        pr.replace(pdir / "plan_ready.used.json")
+    item.update(status="done", output=outs[0], outputs=outs)
+    f = Path(outs[0])
+    pr_f = pdir / "plan_ready.json"
+    if pr_f.exists():
+        pr_f.replace(pdir / "plan_ready.used.json")
     notify("ok", f"Xong {item['name']} → {f.name}")
     save_queue()
 
@@ -1732,6 +1742,46 @@ def _mm_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
 from . import article as ART  # noqa: E402
 
 
+@router.get("/ev/catalog")
+def ev_catalog():
+    """thư viện mẫu Cartoon: nhóm (YouTube Benchmark, 3D nổi bật, 8 mục) + 132 style (tên / mô tả tiếng Việt)"""
+    from . import explainer as EX
+    return EX.catalog()
+
+
+@router.get("/ev/card/{sid}.webp")
+def ev_card(sid: str):
+    from . import explainer as EX
+    f = EX.ENGINE / "ccut" / "cards" / f"{Path(sid).name}.webp"
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/webp", headers={"Cache-Control": "max-age=86400"})
+
+
+_EVX_RE = None
+
+
+@router.get("/evx/{path:path}")
+def ev_static(path: str):
+    """bộ dựng Cartoon cho bản xem trước chạy trực tiếp (styles/<id>/demo/index.html?aspect=9:16) — đường dẫn tuyệt đối
+    /core/, /node_modules/, /ccut/, /styles/ trong html / js được đổi sang /api/ccut/evx/… để chạy dưới app."""
+    import mimetypes
+    import re
+    from fastapi.responses import Response
+    from . import explainer as EX
+    global _EVX_RE
+    root = EX.ENGINE.resolve()
+    f = (root / path).resolve()
+    if root not in f.parents or not f.is_file() or path.split("/")[0] not in ("core", "node_modules", "ccut", "styles"):
+        raise HTTPException(404)
+    mt = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+    if f.suffix in (".html", ".js", ".mjs"):
+        _EVX_RE = _EVX_RE or re.compile(r"""(["'`(])/(core|node_modules|ccut|styles)/""")
+        body = _EVX_RE.sub(r"\1/api/ccut/evx/\2/", f.read_text(encoding="utf-8"))
+        return Response(body, media_type="text/javascript" if f.suffix != ".html" else "text/html")
+    return FileResponse(f, media_type=mt)
+
+
 class T2VIn(BaseModel):
     text: str | None = None          # kịch bản dán vào (có thể nhiều video)
     path: str | None = None          # file kịch bản
@@ -1741,11 +1791,12 @@ class T2VIn(BaseModel):
     voice: str | None = None         # Text to Video thường: mặc định nam_huong_dan · skill Giá Trị: PHẢI chọn giọng (không có mặc định)
     speed: float = 1.1
     formats: list[str] = ["9x16", "16x9"]
-    look: str | None = None          # (cũ) Cartoon giờ chỉ có MỘT phong cách Hoạt hình 3D — trường này được bỏ qua
-    style: str | None = None         # "cartoon" / "minh-hoa" = style Cartoon (hoạt hình 3D) · "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
+    look: str | None = None          # (cũ, bỏ qua)
+    style: str | None = None         # "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
     music_ref: str | None = None     # gia-tri: nhạc mẫu (đường dẫn) — C-Cut chỉ lấy giọng / nhịp / cảm xúc rồi tự sáng tác bản mới
     tone: str | None = None          # gia-tri: tông kênh khi không có nhạc mẫu: thien-nhien | pho-dem | doi-thuong-am
     music_seed: int | None = None    # gia-tri: cùng seed = cùng chủ đề nhạc (kênh nghe quen tai)
+    ev_style: str | None = None      # Cartoon (explainer-video): mẫu phong cách người dùng chọn trong thư viện (assets/explainer/ccut/catalog.json)
     music_id: str | None = None      # gia-tri: nhạc thư viện miễn phí "mixkit:<mã>" (ưu tiên hơn nhạc tự sáng tác; tra bằng `v2m musicsearch piano`)
 
 
@@ -1779,16 +1830,6 @@ def _article_item(text: str, forced: bool) -> dict | None:
     return {"name": (a.get("title") or "Tin tức")[:60], "article": a, "note": ART.note_of(text) if url else ""}
 
 
-@router.get("/t2v/looks")
-def t2v_looks():
-    """style Cartoon chỉ còn MỘT phong cách: Hoạt hình 3D (Three.js). Giữ đường dẫn cho app / tích hợp cũ."""
-    from .b3d.build import has_engine
-    return {"main": [{"id": "3d", "name": "Hoạt hình 3D", "name_en": "3D Cartoon",
-                      "desc": "Nhân vật 2D nét đen đầu tròn sống trong bối cảnh 3D thật (phòng, phố, thiên nhiên…), camera đẩy / lia / quay có chiều sâu, cắt theo câu, phụ đề chữ to.",
-                      "desc_en": "Flat 2D characters living in real 3D sets, moving camera with depth of field, cut on every sentence, big bold captions."}],
-            "groups": [], "engine": has_engine()}
-
-
 @router.post("/t2v/add")
 def t2v_add(b: T2VIn):
     """thêm việc Text to Video: kịch bản (1 hoặc nhiều video) hoặc yêu cầu + số giây."""
@@ -1801,14 +1842,18 @@ def t2v_add(b: T2VIn):
     if b.voice not in [v["id"] for v in V.voices()]:
         raise HTTPException(400, "chọn giọng đọc")
     gt = (b.style or "").strip().lower() in ("gia-tri", "gia_tri", "giá trị")
-    mh = (b.style or "").strip().lower() in ("minh-hoa", "minh_hoa", "minh họa", "isometric", "cartoon")
     mm = (b.style or "").strip().lower().replace("_", "-") in ("motion-maps", "motion maps", "motionmaps")
-    if b.style and not gt and not mh and not mm and b.style.strip().lower() not in ("text-to-video", "t2v"):
-        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"cartoon\", \"motion-maps\" hoặc bỏ trống)")
-    if mh:
-        b.look = "3d"
-        if b.music_id and not re.fullmatch(r"(mixkit:)?\d{1,5}", b.music_id.strip()):
-            raise HTTPException(400, "music_id phải dạng mixkit:<mã số>, vd mixkit:714")
+    ev = (b.style or "").strip().lower().replace("_", "-") in ("explainer-video", "explainer", "cartoon", "hoat-hinh", "hoạt hình", "hoat hinh", "minh-hoa", "minh họa")
+    evs = None
+    if ev:                                       # Cartoon: BẮT BUỘC chọn một mẫu trong thư viện — video dựng đúng mẫu đó
+        from . import explainer as EX
+        evs = (b.ev_style or "").strip()
+        if not evs:
+            raise HTTPException(400, "Cartoon: chọn một mẫu trong thư viện (trường ev_style — danh sách ở GET /api/ccut/ev/catalog)")
+        if evs not in EX.catalog_ids():
+            raise HTTPException(400, f"không có mẫu Cartoon “{evs}”")
+    if b.style and not gt and not mm and not ev and b.style.strip().lower() not in ("text-to-video", "t2v"):
+        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"motion-maps\", \"explainer-video\" (Cartoon) hoặc bỏ trống)")
     if gt:
         if b.music_ref and not Path(b.music_ref).expanduser().is_file():
             raise HTTPException(400, f"music_ref không có file: {b.music_ref}")
@@ -1817,7 +1862,7 @@ def t2v_add(b: T2VIn):
         if b.tone and b.tone not in ("thien-nhien", "pho-dem", "doi-thuong-am"):
             raise HTTPException(400, "tone phải là thien-nhien | pho-dem | doi-thuong-am")
     items = []
-    art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article") if not (gt or mh) else None
+    art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article") if not gt else None
     if art:
         items.append(art)
     elif b.request and b.request.strip() and not (b.text or b.path):
@@ -1854,13 +1899,13 @@ def t2v_add(b: T2VIn):
         if gt:
             it.update(style="gia-tri", variant="gia-tri", music_ref=str(Path(b.music_ref).expanduser()) if b.music_ref else None,
                       tone=b.tone, music_seed=b.music_seed, music_id=(b.music_id.strip() if b.music_id else None))
-        if mh:
-            it.update(style="minh-hoa", variant="minh-hoa", look=b.look, music_id=(b.music_id.strip() if b.music_id else None))
         if mm:
             it.update(style=MM, variant=MM)
+        if ev:
+            it.update(style=EV, variant=EV, ev_style=evs)
         it.update(kind="t2v", path=f"t2v:{int(time.time() * 1000)}:{len(STATE['queue'])}", status="wait", project=None,
                   voice=b.voice, speed=(_gt_speed(b.voice, b.speed) if gt else b.speed),
-                  formats=(["9x16"] if gt or mh or mm else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
+                  formats=(["9x16"] if gt or mm else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16"]) if ev else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
                   meta=(meta0 if it.get("article") else f"kịch bản {words} từ · ~{words / TV.WPS:.0f}s" if words
                         else f"yêu cầu · ~{it.get('seconds')}s") + " · giọng " +
                   next(v["name"] for v in V.voices() if v["id"] == b.voice))
@@ -1996,7 +2041,7 @@ def _run_queue(settings: dict):
                     break
             continue
         if item.get("kind") == "t2v":
-            job["stages"] = {"gia-tri": STAGES_GT, "minh-hoa": STAGES_MH, MM: STAGES_MM}.get(item.get("variant"), STAGES_T2V)
+            job["stages"] = {"gia-tri": STAGES_GT, MM: STAGES_MM, EV: STAGES_EV}.get(item.get("variant"), STAGES_T2V)
             try:
                 _run_t2v(item, pid, job, settings, log)
             except Exception as e:

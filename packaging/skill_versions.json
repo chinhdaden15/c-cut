@@ -1,11 +1,11 @@
 {
+ "explainer-video": {
+  "fp": "55a44944f365f764",
+  "version": "1.0.0"
+ },
  "gia-tri": {
   "fp": "4c210da978b070a0",
   "version": "1.0.1"
- },
- "minh-hoa": {
-  "fp": "a366bb0998c4d59e",
-  "version": "2.0.1"
  },
  "motion-maps": {
   "fp": "890c79c290b03408",

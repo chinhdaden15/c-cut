@@ -1,0 +1,4346 @@
+{
+ "source": "github.com/doorlessai/explainer-video (MIT)",
+ "groups": [
+  {
+   "id": "youtube",
+   "title": "YouTube Benchmark",
+   "sub": "Style học theo kênh YouTube nổi tiếng (chỉ học cách dựng)",
+   "count": 100
+  },
+  {
+   "id": "flagship",
+   "title": "3D nổi bật",
+   "sub": "Thế giới 3D có bóng đổ thật, kính khúc xạ",
+   "count": 9
+  },
+  {
+   "id": "01-product-launch",
+   "title": "Ra mắt sản phẩm",
+   "sub": "Giới thiệu app, phần mềm, thiết bị",
+   "count": 10
+  },
+  {
+   "id": "02-viral-shorts",
+   "title": "Short viral & móc câu",
+   "sub": "Video ngắn giữ chân, đếm ngược, câu đố",
+   "count": 11
+  },
+  {
+   "id": "03-ai-tech",
+   "title": "AI & công nghệ",
+   "sub": "Quy trình AI, so sánh công cụ, kiến trúc hệ thống",
+   "count": 18
+  },
+  {
+   "id": "04-documentary",
+   "title": "Điều tra & vụ án",
+   "sub": "Hồ sơ bí ẩn, vụ án, lừa đảo, tai nạn",
+   "count": 14
+  },
+  {
+   "id": "05-finance-maps",
+   "title": "Kinh tế, tiền & bản đồ",
+   "sub": "Tài chính, địa chính trị, lịch sử chiến tranh",
+   "count": 31
+  },
+  {
+   "id": "06-science-3d",
+   "title": "Khoa học & 3D",
+   "sub": "Cách mọi thứ vận hành, cắt lớp 3D, vũ trụ, y học",
+   "count": 33
+  },
+  {
+   "id": "07-courses-books",
+   "title": "Tư duy & sách",
+   "sub": "Tâm lý, thói quen, tóm tắt sách, lịch sử que",
+   "count": 9
+  },
+  {
+   "id": "08-creative-brand",
+   "title": "Điện ảnh & thiết kế",
+   "sub": "Tuyên ngôn thương hiệu, kiểu chữ, thể thao",
+   "count": 6
+  }
+ ],
+ "styles": [
+  {
+   "id": "macbook-3d-showcase",
+   "station": "01-product-launch",
+   "title": "Mở màn laptop 3D",
+   "tagline": "Laptop mở nắp trên bàn xoay sứ, màn hình xanh đưa máy quay vào màn ra mắt.",
+   "title_en": "Titanium Laptop Reveal",
+   "best_for": [
+    "SaaS & developer tool launches",
+    "Product Hunt & X announcement videos",
+    "AI desktop app walkthroughs"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#D4D4D8",
+    "#18181B",
+    "#2563EB",
+    "#52525B"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 12,
+   "benchmark": null
+  },
+  {
+   "id": "saas-spatial-tour",
+   "station": "01-product-launch",
+   "title": "Tour giao diện kính mờ",
+   "tagline": "Không gian làm việc kính mờ nghiêng phối cảnh, con trỏ diễn hoạt, số liệu chạy.",
+   "title_en": "Spatial Glass Walkthrough",
+   "best_for": [
+    "B2B SaaS & AI workspace product tours",
+    "Linear, Raycast & developer cloud feature launches",
+    "Interactive ⌘K workflow & live MRR growth reels"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#2563EB",
+    "#93C5FD",
+    "#14161C"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "iphone-spatial-reel",
+   "station": "01-product-launch",
+   "title": "Phòng chụp điện thoại 3D",
+   "tagline": "Điện thoại 3D trên phông ấm, sóng âm sống động và thẻ vuốt.",
+   "title_en": "Mobile Studio Reel",
+   "best_for": [
+    "iOS & Android flagship app launches",
+    "AI voice assistant & fintech promos",
+    "App Store preview & Reels ads"
+   ],
+   "palette": [
+    "#F5EFE6",
+    "#111827",
+    "#2563EB",
+    "#EC4899",
+    "#10B981"
+   ],
+   "bgm": "bento_warm",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "spatial-command-k",
+   "station": "01-product-launch",
+   "title": "Thanh tìm kiếm Command-K",
+   "tagline": "Nền cực quang sau thanh tìm kiếm kính mờ, gõ phím và xung triển khai.",
+   "title_en": "Command-K Spotlight",
+   "best_for": [
+    "Developer productivity & AI CLI/IDE tools",
+    "Cloud edge, serverless & API platform launches",
+    "Linear / Raycast style SaaS feature drops"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#DDD7CC",
+    "#18181B",
+    "#D97706",
+    "#2563EB"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "github-3d-skyline",
+   "station": "01-product-launch",
+   "title": "Thành phố commit 3D",
+   "tagline": "Thành phố isometric gồm các tháp đóng góp xanh ngọc, máy quay bay thấp.",
+   "title_en": "Commit Skyline",
+   "best_for": [
+    "Open-source GitHub repository announcements",
+    "Developer year-in-review & milestone reels",
+    "CLI, SDK & framework v2.0 release trailers"
+   ],
+   "palette": [
+    "#060D14",
+    "#10B981",
+    "#34D399",
+    "#FACC15",
+    "#E2E8F0"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "bento-keynote",
+   "station": "01-product-launch",
+   "title": "Lưới Bento kiểu keynote",
+   "tagline": "Bố cục Bento ánh ngày, máy quay lao vào từng ô thông số.",
+   "title_en": "Keynote Bento Grid",
+   "best_for": [
+    "Apple-style hardware & flagship v2.0 keynotes",
+    "AI model benchmark & capability summary walls",
+    "SaaS changelog & multi-feature launch reels"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#E5E0D5",
+    "#18181B",
+    "#D4AF37",
+    "#2563EB"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "product-hunt-teaser",
+   "station": "01-product-launch",
+   "title": "Clip ngày ra mắt",
+   "tagline": "Trước – sau, lật thẻ sản phẩm 3D, lời nhà sáng lập và cột mốc ra mắt.",
+   "title_en": "Launch Day Reel",
+   "best_for": [
+    "Product Hunt launch day #1 gallery trailers",
+    "Open-source & indie SaaS problem-to-solution reels",
+    "High-converting landing page hero videos"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#DDD7CC",
+    "#EA580C",
+    "#D4AF37",
+    "#18181B"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "before-after-ux-slider",
+   "station": "01-product-launch",
+   "title": "Trước – sau trượt ngang",
+   "tagline": "Tia laser gạt đi nút thừa, giữ lại một trang thanh toán gọn.",
+   "title_en": "Before & After Split Wipe",
+   "best_for": [
+    "Checkout redesign launches",
+    "UX case studies",
+    "Conversion experiment recaps"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#2563EB",
+    "#94A3B8",
+    "#14161C"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "pricing-tier-magnet",
+   "station": "01-product-launch",
+   "title": "Bảng giá & gói Pro",
+   "tagline": "Ba gói kính xoay quanh công tắc thanh toán, gói Pro thành doanh thu.",
+   "title_en": "SaaS Pricing & Pro-Tier Spotlight",
+   "best_for": [
+    "SaaS pricing launches",
+    "Billing cycle walkthroughs",
+    "Subscription revenue stories"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#2563EB",
+    "#D4AF37",
+    "#14161C"
+   ],
+   "bgm": "bento_warm",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "founder-mrr-milestone",
+   "station": "01-product-launch",
+   "title": "Cột mốc doanh thu",
+   "tagline": "Theo thuê bao đầu tiên qua sổ sách xanh ngọc tới doanh thu 5 chữ số.",
+   "title_en": "Founder Revenue Milestone",
+   "best_for": [
+    "Founder updates",
+    "Subscription product launches",
+    "Revenue retrospectives"
+   ],
+   "palette": [
+    "#DCEAF7",
+    "#1E4E8C",
+    "#FFFFFF",
+    "#D4AF37",
+    "#0F172A"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "kinetic-stomp-drums",
+   "station": "02-viral-shorts",
+   "title": "Chữ dậm theo nhịp trống",
+   "tagline": "Đảo màu toàn khung, chữ đập theo nhịp — cho teaser dồn dập.",
+   "title_en": "Percussion Type Stomp",
+   "best_for": [
+    "High-voltage product teasers & sizzle openers",
+    "Thumb-stopping X, TikTok & Shorts launch ads",
+    "Keynote hype reels & bold creator manifestos"
+   ],
+   "palette": [
+    "#BEF264",
+    "#09090B",
+    "#2563EB",
+    "#FB7185",
+    "#FFFFFF"
+   ],
+   "bgm": "kinetic_drums",
+   "duration": 18,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "social-thread-viral",
+   "station": "02-viral-shorts",
+   "title": "Mổ xẻ thread & tin nhắn",
+   "tagline": "Chuỗi bài mạng xã hội nghiêng 3D, trích tin nhắn và zoom tô sáng.",
+   "title_en": "Thread & Chat Breakdown",
+   "best_for": [
+    "Founder build-in-public stories & viral X thread breakdowns",
+    "SaaS ROI teardowns & leaked chat receipt reels",
+    "High-retention Shorts, Reels & TikTok social proof hooks"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#0284C7",
+    "#F43F5E",
+    "#14161C"
+   ],
+   "bgm": "kinetic_drums",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "year-wrapped-recap",
+   "station": "02-viral-shorts",
+   "title": "Tổng kết năm",
+   "tagline": "Dải hình học chuyển động, đồng hồ số cột mốc, bảng xếp hạng nổi bật.",
+   "title_en": "Annual Wrapped Reel",
+   "best_for": [
+    "Annual product, SaaS & creator Wrapped recaps",
+    "GitHub Unwrapped & community milestone showreels",
+    "Shareable user persona & achievement trading cards"
+   ],
+   "palette": [
+    "#1E0038",
+    "#FF007F",
+    "#CCFF00",
+    "#00F5D4",
+    "#FF6D00"
+   ],
+   "bgm": "kinetic_drums",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "satire-punch-explainer",
+   "station": "02-viral-shorts",
+   "title": "Giải thích châm biếm",
+   "tagline": "Người que tự mãn đổi một chi tiết nhỏ, chữ viết tay và domino đổ dây chuyền.",
+   "title_en": "Satire Punch Explainer",
+   "best_for": [
+    "Satirical science and technology explainers",
+    "Study habits and dubious productivity hacks",
+    "Short cause-and-effect countdowns"
+   ],
+   "palette": [
+    "#020202",
+    "#5DDDE5",
+    "#F8F8F4",
+    "#FF3D41",
+    "#4DE983",
+    "#62A6FF",
+    "#FF863D",
+    "#FFD454"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "The Angry Explainer",
+    "url": "https://www.youtube.com/@theangryexplainer",
+    "subs": "350K"
+   }
+  },
+  {
+   "id": "quiz-countdown-hook",
+   "station": "02-viral-shorts",
+   "title": "Câu đố 5 giây",
+   "tagline": "Gấp ba lần, đục một lỗ — năm giây để đoán kết quả.",
+   "title_en": "5-Second Brain-Teaser Quiz Reel",
+   "best_for": [
+    "Spatial puzzles",
+    "Classroom warm-ups",
+    "Pause-and-guess reels"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#2563EB",
+    "#D97706",
+    "#14161C"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "receipt-expose-scroll",
+   "station": "02-viral-shorts",
+   "title": "Hoá đơn dài từng dòng",
+   "tagline": "Máy tính tiền in từng khoản chi tới tổng cuối cùng.",
+   "title_en": "Itemized Cost Receipt Unroll",
+   "best_for": [
+    "Checkout breakdowns",
+    "Travel budgets",
+    "Fee investigations"
+   ],
+   "palette": [
+    "#211D22",
+    "#FF5C68",
+    "#EABB84",
+    "#FFF0CE",
+    "#75696C"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "day30-challenge-tracker",
+   "station": "02-viral-shorts",
+   "title": "Bảng thử thách 30 ngày",
+   "tagline": "Nhật ký đóng dấu mỗi đơn bán và mỗi ngày im ắng.",
+   "title_en": "30-Day Experiment Scoreboard",
+   "best_for": [
+    "Side-hustle experiments",
+    "Monthly habit recaps",
+    "Maker revenue diaries"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#DDD7CC",
+    "#D97706",
+    "#059669",
+    "#18181B"
+   ],
+   "bgm": "bento_warm",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "quote-highlighter-reel",
+   "station": "02-viral-shorts",
+   "title": "Tô sáng trích dẫn sách",
+   "tagline": "Cuốn sách bìa vải mở ra thành câu trích hai màu.",
+   "title_en": "Editorial Book Quote Highlighter",
+   "best_for": [
+    "Original poetry reels",
+    "Reading journal excerpts",
+    "Independent author teasers"
+   ],
+   "palette": [
+    "#372E2B",
+    "#D79A35",
+    "#438E73",
+    "#FAEBCB",
+    "#382B22"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "viral-retention-hook",
+   "station": "02-viral-shorts",
+   "title": "Móc câu 3 giây đầu",
+   "tagline": "Giọt nước nhảy ngược vào ống nhỏ giọt — câu hỏi giữ người xem.",
+   "title_en": "3-Second Pattern-Interrupt Hook",
+   "best_for": [
+    "Creator editing lessons",
+    "Short-form hook breakdowns",
+    "Retention analytics walkthroughs"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#E11D48",
+    "#2563EB",
+    "#14161C"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "casually-minimal-doodle",
+   "station": "02-viral-shorts",
+   "title": "Người que vẽ tay tối giản",
+   "tagline": "Nét bút xiêu vẹo, ánh nhìn kéo dài khó xử và biểu đồ tung cú chốt.",
+   "title_en": "Deadpan Minimalist Stick Doodle",
+   "best_for": [
+    "Workplace satire",
+    "Social psychology explainers",
+    "Comic rankings and diagrams"
+   ],
+   "palette": [
+    "#FFFFFF",
+    "#000000",
+    "#79C9FF",
+    "#F40000",
+    "#F7BA61",
+    "#C5ECFD",
+    "#FAFF0C",
+    "#BB3EE0",
+    "#75FF59"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Casually Explained",
+    "url": "https://www.youtube.com/@CasuallyExplained",
+    "subs": "4.1M"
+   }
+  },
+  {
+   "id": "infographics-flat-motion",
+   "station": "02-viral-shorts",
+   "title": "Infographic phẳng màu đậm",
+   "tagline": "Câu chuyện kinh tế kể bằng nhân vật phẳng từ ngân hàng ra chợ, lớp học.",
+   "title_en": "Bold Flat Motion Infographic",
+   "best_for": [
+    "Economic explainers",
+    "Public policy stories",
+    "Classroom animations"
+   ],
+   "palette": [
+    "#2DC9B3",
+    "#6FE0CC",
+    "#D9A947",
+    "#AD3131",
+    "#6C8782",
+    "#0D0C2B",
+    "#F5F3E7"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "The Infographics Show",
+    "url": "https://www.youtube.com/@TheInfographicsShow",
+    "subs": "15.5M"
+   }
+  },
+  {
+   "id": "agent-swarm-orch",
+   "station": "03-ai-tech",
+   "title": "Sơ đồ nhiều agent AI",
+   "tagline": "Bộ điều phối chia việc cho sáu ô làm việc, tự kiểm và sửa lỗi.",
+   "title_en": "Multi-Agent Topology",
+   "best_for": [
+    "Multi-agent framework, SDK & orchestrator launches",
+    "Autonomous coding, shader & QA pipeline demos",
+    "AI architecture & parallel workflow explainers"
+   ],
+   "palette": [
+    "#0F1117",
+    "#1B1F2A",
+    "#F59E0B",
+    "#38BDF8",
+    "#F8FAFC"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "cinema-code-diff",
+   "station": "03-ai-tech",
+   "title": "Sửa code & biểu đồ lửa",
+   "tagline": "Trình soạn thảo tối, tái cấu trúc code và biểu đồ độ trễ thu nhỏ dần.",
+   "title_en": "Code Diff & Flamegraph",
+   "best_for": [
+    "Developer tool & compiler release notes",
+    "Performance optimization case studies",
+    "AI coding assistant PR & refactor demos"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#DDD7CC",
+    "#DC2626",
+    "#059669",
+    "#18181B"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "cli-terminal-launch",
+   "station": "03-ai-tech",
+   "title": "Dòng lệnh kính mờ",
+   "tagline": "Terminal trong suốt trên nền cực quang, một dòng lệnh và cửa sổ xem trước.",
+   "title_en": "Frosted CLI Walkthrough",
+   "best_for": [
+    "Open-source CLI & developer SDK launches",
+    "GitHub README & Product Hunt release trailers",
+    "AI coding agent & build-tool announcements"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#D4D4D8",
+    "#18181B",
+    "#EA580C",
+    "#059669"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "llm-transformer-3d",
+   "station": "03-ai-tech",
+   "title": "Ma trận mạng nơ-ron 3D",
+   "tagline": "Theo bốn token qua chồng ma trận để thấy ngữ cảnh chọn chữ tiếp theo.",
+   "title_en": "3D Neural & Math Matrix",
+   "best_for": [
+    "LLM & foundation model architecture films",
+    "AI research paper visual summaries",
+    "Deep-learning keynote & launch reels"
+   ],
+   "palette": [
+    "#080808",
+    "#FAF9F5",
+    "#58C4DD",
+    "#83C167",
+    "#FC6255",
+    "#FFFF00",
+    "#FFE36A"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "3Blue1Brown",
+    "url": "https://www.youtube.com/@3blue1brown",
+    "subs": "8.83M"
+   }
+  },
+  {
+   "id": "system-arch-iso",
+   "station": "03-ai-tech",
+   "title": "Sơ đồ hệ thống isometric",
+   "tagline": "Theo một yêu cầu qua cụm máy chủ, bộ nhớ đệm và cơ sở dữ liệu.",
+   "title_en": "Isometric Cloud Diagram",
+   "best_for": [
+    "System design & ByteByteGo-style explainers",
+    "Cloud infrastructure & SRE postmortems",
+    "Enterprise SaaS scalability & SLA decks"
+   ],
+   "palette": [
+    "#FFFFFF",
+    "#050505",
+    "#71E1BE",
+    "#80CBFF",
+    "#EED48B",
+    "#DC362E"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "ByteByteGo",
+    "url": "https://www.youtube.com/@ByteByteGo",
+    "subs": "1.44M"
+   }
+  },
+  {
+   "id": "algorithm-manim-canvas",
+   "station": "03-ai-tech",
+   "title": "Minh hoạ thuật toán",
+   "tagline": "Hai mặt tìm kiếm gặp nhau trên dòng mực tím, vẽ ra đường ngắn nhất.",
+   "title_en": "Animated Algorithm Visualizer",
+   "best_for": [
+    "Shortest paths and route planning",
+    "Visual comparisons of search algorithms",
+    "Graph theory and optimization lessons"
+   ],
+   "palette": [
+    "#100D25",
+    "#361080",
+    "#7B32E3",
+    "#D9C6FF",
+    "#A7C5FF",
+    "#FFF568",
+    "#FFFBFF"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Reducible",
+    "url": "https://www.youtube.com/@Reducible",
+    "subs": "338K"
+   }
+  },
+  {
+   "id": "intuitive-3d-physics",
+   "station": "03-ai-tech",
+   "title": "Vật lý 3D trực quan",
+   "tagline": "Mũi tên đỏ chạy quanh mạch vàng, nhìn vào bên trong bóng bán dẫn.",
+   "title_en": "Intuitive 3D Physics",
+   "best_for": [
+    "Transistors and circuits",
+    "Electric fields and charge transport",
+    "Vector diagrams in three dimensions"
+   ],
+   "palette": [
+    "#000000",
+    "#FFCA22",
+    "#FF1018",
+    "#173DFF",
+    "#28ED42",
+    "#75E5FF"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Physics Videos by Eugene Khutoryansky",
+    "url": "https://www.youtube.com/@EugeneKhutoryansky",
+    "subs": "1.04M"
+   }
+  },
+  {
+   "id": "kinetic-data-poster",
+   "station": "03-ai-tech",
+   "title": "Poster số liệu động",
+   "tagline": "Từng biểu đồ minh hoạ nối tiếp kể chặng đường sản phẩm.",
+   "title_en": "Kinetic Data Poster",
+   "best_for": [
+    "EV and hardware launches",
+    "Quarterly company results",
+    "Product mix and growth comparisons"
+   ],
+   "palette": [
+    "#211E36",
+    "#FFCF49",
+    "#F9F7EF",
+    "#EA2643",
+    "#829BCD",
+    "#100F19"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Visual Capitalist",
+    "url": "https://www.youtube.com/@visualcap",
+    "subs": "95K"
+   }
+  },
+  {
+   "id": "stat-chart-race",
+   "station": "03-ai-tech",
+   "title": "Đua biểu đồ cột",
+   "tagline": "Mười cột màu tranh hạng qua nhiều thời kỳ.",
+   "title_en": "Animated Bar Chart Race",
+   "best_for": [
+    "Long-run rankings",
+    "Technology adoption by category",
+    "Market share shifts"
+   ],
+   "palette": [
+    "#FFFFFF",
+    "#131D32",
+    "#40B6B3",
+    "#F47358",
+    "#DA407C",
+    "#265AF1",
+    "#FFB734"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Data Is Beautiful",
+    "url": "https://www.youtube.com/@DataIsBeautifulOfficial",
+    "subs": "1.41M"
+   }
+  },
+  {
+   "id": "ai-risk-creature-fable",
+   "station": "03-ai-tech",
+   "title": "Ngụ ngôn thí nghiệm tư duy",
+   "tagline": "Chú bảo vệ một mắt được thưởng huy chương vì nhốt chính lũ thỏ nó phải bảo vệ.",
+   "title_en": "Illustrated Thought-Experiment Fable",
+   "best_for": [
+    "AI alignment and reward hacking",
+    "Thought experiments about power and oversight",
+    "Comic explanations of unintended incentives"
+   ],
+   "palette": [
+    "#0D0A12",
+    "#FA202C",
+    "#741526",
+    "#FFF0CB",
+    "#FFC34D",
+    "#599F95"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Rational Animations",
+    "url": "https://www.youtube.com/@RationalAnimations",
+    "subs": "506K"
+   }
+  },
+  {
+   "id": "ai-automation-pipeline",
+   "station": "03-ai-tech",
+   "title": "Dây chuyền tự động hoá",
+   "tagline": "Bi đá qua ba cổng đồng và lăng kính, dòng vàng làm quay bánh đà.",
+   "title_en": "Autonomous Content & Lead Pipeline",
+   "best_for": [
+    "Publishing automation",
+    "Lead generation demos",
+    "Agent workflow walkthroughs"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#D4AF37",
+    "#2563EB",
+    "#18181B",
+    "#DDD7CC"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 10,
+   "benchmark": null
+  },
+  {
+   "id": "old-vs-new-workflow",
+   "station": "03-ai-tech",
+   "title": "Cách cũ vs AI",
+   "tagline": "Một việc: timeline rối rắm bên này, một lệnh bên kia.",
+   "title_en": "Manual vs. AI Split Comparison",
+   "best_for": [
+    "Editing workflow comparisons",
+    "Creator time studies",
+    "Command-line demos"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#DDD7CC",
+    "#DC2626",
+    "#2563EB",
+    "#18181B"
+   ],
+   "bgm": "kinetic_drums",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "prompt-to-profit-loop",
+   "station": "03-ai-tech",
+   "title": "Bánh đà nội dung đa kênh",
+   "tagline": "Một ý tưởng biến thành năm dạng nội dung và nuôi số tiếp theo.",
+   "title_en": "Multi-Channel Content Flywheel",
+   "best_for": [
+    "Content repurposing",
+    "Newsletter launches",
+    "Creator distribution strategy"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#D4AF37",
+    "#2563EB",
+    "#14161C"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "side-hustle-scoreboard",
+   "station": "03-ai-tech",
+   "title": "Bảng xếp hạng lợi nhuận",
+   "tagline": "Đặt năm mô hình kiếm tiền lên cùng bảng điểm 90 ngày.",
+   "title_en": "ROI Tier & Ranking Scoreboard",
+   "best_for": [
+    "Creator business comparisons",
+    "ROI case studies",
+    "Digital product reviews"
+   ],
+   "palette": [
+    "#DCEAF7",
+    "#1E4E8C",
+    "#FFFFFF",
+    "#D4AF37",
+    "#0F172A"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "api-cost-showdown",
+   "station": "03-ai-tech",
+   "title": "Mổ xẻ chi phí phần mềm",
+   "tagline": "Tách hoá đơn phần mềm hằng tháng thành bốn khoản có thể thay.",
+   "title_en": "SaaS vs. Open-Source Cost Breakdown",
+   "best_for": [
+    "Software budget audits",
+    "Self-hosted stack reviews",
+    "Creator tooling comparisons"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#EAE5DC",
+    "#18181B",
+    "#0284C7",
+    "#E11D48"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "local-vs-cloud-stack",
+   "station": "03-ai-tech",
+   "title": "AI trên mây vs trên máy",
+   "tagline": "Theo một câu lệnh từ cổng mây nghẽn vào GPU riêng được che chắn.",
+   "title_en": "Cloud vs. Local AI Architecture",
+   "best_for": [
+    "Offline inference demos",
+    "Cloud cost explainers",
+    "Privacy architecture comparisons"
+   ],
+   "palette": [
+    "#F2EFE9",
+    "#DDD7CC",
+    "#18181B",
+    "#059669",
+    "#DC2626"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "tool-stack-blueprint",
+   "station": "03-ai-tech",
+   "title": "Các tầng công cụ",
+   "tagline": "Tách dây chuyền một người thành bốn tấm kính, theo một ý tưởng xuyên qua.",
+   "title_en": "Solo Creator Tech Stack Layers",
+   "best_for": [
+    "Creator workflow tours",
+    "Production pipeline explainers",
+    "Solo studio tool reviews"
+   ],
+   "palette": [
+    "#0B1832",
+    "#7DE7FF",
+    "#C8FF7A",
+    "#EFF7FC",
+    "#AC9FFF"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "branch-hardware-3d",
+   "station": "03-ai-tech",
+   "title": "Cắt lớp vi mạch 3D",
+   "tagline": "Theo bộ xử lý từ mạch nguồn xuống tận một kênh dẫn.",
+   "title_en": "3D Microchip & Silicon Cutaway",
+   "best_for": [
+    "CPU architecture and electronics",
+    "Product teardowns",
+    "Semiconductor explainers"
+   ],
+   "palette": [
+    "#1E1E1E",
+    "#BEBFBA",
+    "#58615E",
+    "#AAA9A3",
+    "#C77B4E",
+    "#FBEC65",
+    "#30D7F4"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Branch Education",
+    "url": "https://www.youtube.com/@BranchEducation",
+    "subs": "2.78M"
+   }
+  },
+  {
+   "id": "coldfusion-empire",
+   "station": "04-documentary",
+   "title": "Phim tài liệu đế chế công nghệ",
+   "tagline": "Tông tối, kể lịch sử một công nghệ từ khởi đầu tới trung tâm dữ liệu.",
+   "title_en": "Dark Tech Empire Documentary",
+   "best_for": [
+    "Technology histories",
+    "Semiconductor supply chains",
+    "Business documentaries"
+   ],
+   "palette": [
+    "#07111E",
+    "#343438",
+    "#CDCDCE",
+    "#FEFEFE",
+    "#83BDD1",
+    "#FFC728",
+    "#C50035",
+    "#62330D"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "ColdFusion",
+    "url": "https://www.youtube.com/@ColdFusion",
+    "subs": "4.9M"
+   }
+  },
+  {
+   "id": "vox-halftone",
+   "station": "04-documentary",
+   "title": "Bản đồ báo chí chấm in",
+   "tagline": "Bản đồ nổi và hiệu ứng chấm in kiểu báo, từ quỹ đạo xuống đường phố.",
+   "title_en": "Editorial Halftone & Relief Map",
+   "best_for": [
+    "Urban planning and architecture",
+    "Geographic comparisons",
+    "Documentary investigations"
+   ],
+   "palette": [
+    "#FFDB26",
+    "#FFFDF7",
+    "#131313",
+    "#E9DBBE",
+    "#8FB4B4",
+    "#183953",
+    "#231425"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Vox",
+    "url": "https://www.youtube.com/@Vox",
+    "subs": "12.7M"
+   }
+  },
+  {
+   "id": "magnates-corkboard",
+   "station": "04-documentary",
+   "title": "Bảng bằng chứng điều tra",
+   "tagline": "Sợi chỉ đỏ nối hộp thư, giao dịch nửa đêm dưới ánh đèn vàng.",
+   "title_en": "Investigative Evidence Board",
+   "best_for": [
+    "Offshore ownership investigations",
+    "Forensic accounting and wire transfers",
+    "Corporate bankruptcies and leaked records"
+   ],
+   "palette": [
+    "#171213",
+    "#855736",
+    "#E7AC51",
+    "#F32238",
+    "#FFF4DC"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "MagnatesMedia",
+    "url": "https://www.youtube.com/@MagnatesMedia",
+    "subs": "1.86M"
+   }
+  },
+  {
+   "id": "split-timeline-heist",
+   "station": "04-documentary",
+   "title": "Hai dòng thời gian song song",
+   "tagline": "Một đồng hồ, hai nhân vật — tới khi đường đi gặp nhau.",
+   "title_en": "Split Timeline Heist",
+   "best_for": [
+    "Escape and heist reconstructions",
+    "Parallel eyewitness accounts",
+    "Timed chains of events"
+   ],
+   "palette": [
+    "#C5B8A4",
+    "#F5EBD6",
+    "#17232B",
+    "#EAB565",
+    "#FF560B",
+    "#F32809",
+    "#FFFFFF"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Primal Space",
+    "url": "https://www.youtube.com/@primalspace",
+    "subs": "1.95M"
+   }
+  },
+  {
+   "id": "sunnyv2-rise-fall",
+   "station": "04-documentary",
+   "title": "Thăng trầm nhà sáng tạo",
+   "tagline": "Bốn năm gây dựng khán giả, ba phút mất hàng triệu người theo dõi.",
+   "title_en": "Creator Rise & Fall Documentary",
+   "best_for": [
+    "Creator retrospectives",
+    "Audience analytics stories",
+    "Source-video comparisons"
+   ],
+   "palette": [
+    "#000000",
+    "#FFFFFF",
+    "#CC0714",
+    "#F8BE58",
+    "#E9A28A"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 9,
+   "benchmark": {
+    "name": "SunnyV2",
+    "url": "https://www.youtube.com/@SunnyV2",
+    "subs": "4.4M"
+   }
+  },
+  {
+   "id": "aviation-blackbox-radar",
+   "station": "04-documentary",
+   "title": "Radar & hộp đen máy bay",
+   "tagline": "Radar mất dấu chuyến bay, hộp đen ghi thêm 36 giây.",
+   "title_en": "Flight Radar & Black-Box Timeline",
+   "best_for": [
+    "Flight data reconstruction",
+    "ATC track visualizations",
+    "Recorder chronology"
+   ],
+   "palette": [
+    "#15376E",
+    "#91C0EA",
+    "#FF3436",
+    "#FFFCF2",
+    "#061823",
+    "#65F3BA",
+    "#FFB655"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Mini Air Crash Investigation",
+    "url": "https://www.youtube.com/@MiniAirCrashInvestigation",
+    "subs": "238K"
+   }
+  },
+  {
+   "id": "fern-3d-crime-room",
+   "station": "04-documentary",
+   "title": "Hiện trường 3D isometric",
+   "tagline": "Cửa thép mở, đi bảy giây qua căn hầm rồi đọc lộ trình trên sơ đồ sàn.",
+   "title_en": "3D Isometric Crime Scene",
+   "best_for": [
+    "Spatial investigations",
+    "Witness timelines",
+    "Architectural cutaways"
+   ],
+   "palette": [
+    "#0A1420",
+    "#90A4AF",
+    "#72E6FF",
+    "#FFAA42",
+    "#FF3752",
+    "#F4F4EC"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 7,
+   "benchmark": {
+    "name": "fern",
+    "url": "https://www.youtube.com/@fern-tv",
+    "subs": "5.77M"
+   }
+  },
+  {
+   "id": "ponzi-pyramid-collapse",
+   "station": "04-documentary",
+   "title": "Kim tự tháp Ponzi sụp đổ",
+   "tagline": "Theo 100 đô lên kim tự tháp kính và thấy đáy nứt khi dòng tiền dừng.",
+   "title_en": "3D Ponzi Liquidity Collapse",
+   "best_for": [
+    "Ponzi cash-flow explainers",
+    "Liquidity stress illustrations",
+    "Fraud investigations"
+   ],
+   "palette": [
+    "#BC2026",
+    "#FFFFFF",
+    "#090909",
+    "#ED554C",
+    "#28A6D9",
+    "#AACA35",
+    "#FFD450",
+    "#D49B33"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Explains 101",
+    "url": "https://www.youtube.com/@Explains101",
+    "subs": "354K"
+   }
+  },
+  {
+   "id": "dayone-docu-essay",
+   "station": "04-documentary",
+   "title": "Tiểu luận mực đen – đỏ",
+   "tagline": "Bóng đen mời thêm một phút, đồng hồ đầu giường giữ hoá đơn.",
+   "title_en": "Monochrome Ink & Crimson Essay",
+   "best_for": [
+    "Personal essays about attention and sleep",
+    "Visual investigations of hidden costs",
+    "Short psychological parables"
+   ],
+   "palette": [
+    "#0C0C0C",
+    "#040404",
+    "#2B2C3E",
+    "#646470",
+    "#DFDECD",
+    "#EEE9D5",
+    "#CF2D32"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Day One Films",
+    "url": "https://www.youtube.com/@dayonefilmsofficial",
+    "subs": "200K"
+   }
+  },
+  {
+   "id": "aviation-design-chronicle",
+   "station": "04-documentary",
+   "title": "Cắt lớp máy bay điện ảnh",
+   "tagline": "Bay quanh máy bay, bóc lớp vỏ bạc, theo lộ trình đã định hình đôi cánh.",
+   "title_en": "Cinematic 3D Aviation Cutaway",
+   "best_for": [
+    "Airliner design histories",
+    "Engineering cutaways",
+    "Polar route documentaries"
+   ],
+   "palette": [
+    "#141426",
+    "#144555",
+    "#77CEC7",
+    "#F6FBF3",
+    "#FFC662",
+    "#CD502B"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Mustard",
+    "url": "https://www.youtube.com/@MustardChannel",
+    "subs": "2.4M"
+   }
+  },
+  {
+   "id": "kento-bento-blueprint",
+   "station": "04-documentary",
+   "title": "Bản vẽ phi vụ cắt giấy",
+   "tagline": "Sợi dây đứt, ba nghi phạm, hai tấm ảnh truy dấu chiếc mặt nạ.",
+   "title_en": "Paper-Cut Heist Blueprint",
+   "best_for": [
+    "Heist reconstructions",
+    "Witness accounts",
+    "Locked-room mysteries"
+   ],
+   "palette": [
+    "#18171F",
+    "#EEB474",
+    "#38452B",
+    "#476C96",
+    "#4E2B4B",
+    "#FAF3ED",
+    "#B53031"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Kento Bento",
+    "url": "https://www.youtube.com/@KentoBento",
+    "subs": "1.3M"
+   }
+  },
+  {
+   "id": "lemmino-noir-dossier",
+   "station": "04-documentary",
+   "title": "Hồ sơ bí ẩn tối giản",
+   "tagline": "Chân dung mực, một điểm đỏ và hai nhân chứng cách nhau 75 phút.",
+   "title_en": "Dark Minimalist Mystery Dossier",
+   "best_for": [
+    "Historical investigations",
+    "Witness accounts",
+    "Architectural reconstructions"
+   ],
+   "palette": [
+    "#101010",
+    "#EAE9E5",
+    "#C9CDD0",
+    "#D83D43",
+    "#98B7BA",
+    "#C7AD79"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "LEMMiNO",
+    "url": "https://www.youtube.com/@LEMMiNO",
+    "subs": "5.8M"
+   }
+  },
+  {
+   "id": "epichistory-3d-campaign",
+   "station": "04-documentary",
+   "title": "Chiến dịch lịch sử 3D",
+   "tagline": "Chỉ huy ra hiệu giữa cơn bão, hải đồ vẽ tay theo hạm đội qua eo biển.",
+   "title_en": "Atmospheric 3D Historical Campaign",
+   "best_for": [
+    "Ancient campaigns",
+    "Naval history",
+    "Command portraits"
+   ],
+   "palette": [
+    "#DCECF4",
+    "#535660",
+    "#420F45",
+    "#661D26",
+    "#D7AB64",
+    "#1A303C",
+    "#457267",
+    "#F6EEE2"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Epic History",
+    "url": "https://www.youtube.com/@EpichistoryTv",
+    "subs": ""
+   }
+  },
+  {
+   "id": "macmave-3d-mystery",
+   "station": "04-documentary",
+   "title": "Bí ẩn đêm 3D",
+   "tagline": "Trực thăng tìm kiếm lượn trên hồ núi, một đốm sáng đứng yên trên mặt nước.",
+   "title_en": "Noir 3D Night Mystery Scene",
+   "best_for": [
+    "Night searches",
+    "Eyewitness reconstructions",
+    "Unexplained encounters"
+   ],
+   "palette": [
+    "#021627",
+    "#1F3A53",
+    "#3C5E7D",
+    "#82A1B9",
+    "#062024",
+    "#46120C",
+    "#CC8C48",
+    "#E5CF99"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Mac Mave Studios",
+    "url": "https://www.youtube.com/@MacMaveStudios",
+    "subs": "173K"
+   }
+  },
+  {
+   "id": "3d-globe-network",
+   "station": "05-finance-maps",
+   "title": "Mạng lưới cáp & vệ tinh 3D",
+   "tagline": "Theo tín hiệu vượt đại dương trong cáp quang và lên quỹ đạo thấp.",
+   "title_en": "3D Subsea & Orbital Network",
+   "best_for": [
+    "Global cloud & CDN infrastructure films",
+    "Telecom, subsea cable & satellite explainers",
+    "Geopolitical & cross-border payment stories"
+   ],
+   "palette": [
+    "#142235",
+    "#344A61",
+    "#ECF2F6",
+    "#1761AB",
+    "#65CEDD",
+    "#FFAD52"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "neo",
+    "url": "https://www.youtube.com/@neoexplains",
+    "subs": "3.05M"
+   }
+  },
+  {
+   "id": "geopolitics-chokepoint",
+   "station": "05-finance-maps",
+   "title": "Địa chính trị & eo biển",
+   "tagline": "Từ quả địa cầu giấy xuống mặt tàu chở dầu, đo eo biển, theo dòng dầu.",
+   "title_en": "3D Geopolitical Map & Globe",
+   "best_for": [
+    "Geopolitical documentaries about maritime trade",
+    "Oil and LNG supply chains",
+    "Geography explainers about straits, canals and ports"
+   ],
+   "palette": [
+    "#0B2531",
+    "#DBC39A",
+    "#F4EBD4",
+    "#FFDA36",
+    "#71E9ED",
+    "#FF4A32"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Johnny Harris",
+    "url": "https://www.youtube.com/@johnnyharris",
+    "subs": "6.4M"
+   }
+  },
+  {
+   "id": "wealth-compounding",
+   "station": "05-finance-maps",
+   "title": "Tài chính & lãi kép",
+   "tagline": "Tờ tiền rách mở ra két đồng, theo một khoản gửi qua bốn thập kỷ.",
+   "title_en": "Editorial Finance & Compounding",
+   "best_for": [
+    "Personal finance & wealth-building explainers",
+    "Dividend reinvestment, FIRE & asset allocation",
+    "Fintech, private wealth & family office storytelling"
+   ],
+   "palette": [
+    "#395E3D",
+    "#051B14",
+    "#FFFDF7",
+    "#F6C15A",
+    "#86BBA0"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "How Money Works",
+    "url": "https://www.youtube.com/@HowMoneyWorks",
+    "subs": "1.77M"
+   }
+  },
+  {
+   "id": "macro-cycle-clock",
+   "station": "05-finance-maps",
+   "title": "Bánh răng kinh tế vĩ mô",
+   "tagline": "Lãi suất đổi truyền qua tín dụng, chi tiêu, lạm phát và giá tài sản.",
+   "title_en": "Macroeconomic Gear Train",
+   "best_for": [
+    "Macroeconomic cycle & central bank explainers",
+    "Interest rate, inflation & liquidity breakdowns",
+    "Asset allocation & market regime deep dives"
+   ],
+   "palette": [
+    "#030921",
+    "#FBF8EE",
+    "#D7BD83",
+    "#9D6230",
+    "#B35132",
+    "#274263"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Principles by Ray Dalio",
+    "url": "https://www.youtube.com/@principlesbyraydalio",
+    "subs": "3.21M"
+   }
+  },
+  {
+   "id": "rich-vs-broke-cashflow",
+   "station": "05-finance-maps",
+   "title": "Hai ngả dòng tiền",
+   "tagline": "Một tháng lương chia hai: trả góp xe và cổ phiếu sinh cổ tức.",
+   "title_en": "Dual-Path Cashflow Diagram",
+   "best_for": [
+    "Household cashflow",
+    "Creator income models",
+    "Reinvestment explainers"
+   ],
+   "palette": [
+    "#60275F",
+    "#FFD51B",
+    "#FFFFFF",
+    "#504B92",
+    "#EB1764",
+    "#14345A",
+    "#27D699"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Escaping Ordinary (B.C Marx)",
+    "url": "https://www.youtube.com/@escaping.ordinary",
+    "subs": "1.76M"
+   }
+  },
+  {
+   "id": "inflation-basket-shrink",
+   "station": "05-finance-maps",
+   "title": "Lạm phát & co gói hàng",
+   "tagline": "Theo 100 đô qua quầy siêu thị, cân gói hàng nhẹ dần.",
+   "title_en": "Purchasing Power & Shrinkflation",
+   "best_for": [
+    "CPI comparisons",
+    "Package downsizing",
+    "Real-return explainers"
+   ],
+   "palette": [
+    "#FFCF36",
+    "#101116",
+    "#FFF6DE",
+    "#C42021",
+    "#AB732B"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Economics Explained",
+    "url": "https://www.youtube.com/@EconomicsExplained",
+    "subs": "2.9M"
+   }
+  },
+  {
+   "id": "spotlight-map-flyover",
+   "station": "05-finance-maps",
+   "title": "Bản đồ địa hình tối rọi đèn",
+   "tagline": "Đèn rọi theo một container vàng từ cảng này sang cảng khác.",
+   "title_en": "Dark Topographic Spotlight Map",
+   "best_for": [
+    "Island logistics",
+    "Port transfers",
+    "Maritime trade routes"
+   ],
+   "palette": [
+    "#061827",
+    "#137384",
+    "#55DDD3",
+    "#FFC134",
+    "#FA4939",
+    "#FFFDF6",
+    "#050506"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 8,
+   "benchmark": {
+    "name": "Wendover Productions",
+    "url": "https://www.youtube.com/@Wendoverproductions",
+    "subs": "4.92M"
+   }
+  },
+  {
+   "id": "empire-territory-timelapse",
+   "station": "05-finance-maps",
+   "title": "Bản đồ chiếm lĩnh thị trường",
+   "tagline": "Từ một kho nhỏ lan ra khắp các đầu mối trên bản đồ.",
+   "title_en": "Market Conquest Map Timelapse",
+   "best_for": [
+    "Market concentration stories",
+    "Regional rollout timelines",
+    "Distribution network growth"
+   ],
+   "palette": [
+    "#070707",
+    "#FF8A00",
+    "#FFFFFF",
+    "#FFEA19",
+    "#C99865",
+    "#176575"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "RealLifeLore",
+    "url": "https://www.youtube.com/@RealLifeLore",
+    "subs": "7.93M"
+   }
+  },
+  {
+   "id": "battle-map-tactics",
+   "station": "05-finance-maps",
+   "title": "Bản đồ chiến thuật trận đánh",
+   "tagline": "Từng hàng quân biến mất trong thế gọng kìm trên bản đồ giấy da nổi.",
+   "title_en": "Tactical Battle Maps",
+   "best_for": [
+    "Ancient history documentaries",
+    "Battlefield reconstructions",
+    "Animated campaign maps"
+   ],
+   "palette": [
+    "#E5CB99",
+    "#9F192C",
+    "#184C98",
+    "#F5C765",
+    "#FFF4D7",
+    "#488F91",
+    "#312016"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Kings and Generals",
+    "url": "https://www.youtube.com/@KingsandGenerals",
+    "subs": "3.4M"
+   }
+  },
+  {
+   "id": "billion-dark-cinema",
+   "station": "05-finance-maps",
+   "title": "Tiểu luận giàu có tối giản",
+   "tagline": "Quân tốt vàng tiến lên, cát rơi, cầu thang mọc ra từ đá đen.",
+   "title_en": "Dark Minimalist Wealth Essay",
+   "best_for": [
+    "Short essays on saving and patience",
+    "Visual explanations of compound growth",
+    "Motivational stories about everyday habits"
+   ],
+   "palette": [
+    "#08090B",
+    "#222329",
+    "#895024",
+    "#E7B665",
+    "#FFF3D9"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Billion Inspire",
+    "url": "https://www.youtube.com/@billioninspire",
+    "subs": "150K"
+   }
+  },
+  {
+   "id": "metro-line-growth",
+   "station": "05-finance-maps",
+   "title": "Tuyến metro mọc dần",
+   "tagline": "Theo tuyến đường sắt qua sông ra ngoại ô, từng ga một.",
+   "title_en": "Metro Line Growth",
+   "best_for": [
+    "Metro histories",
+    "Rail expansion plans",
+    "Urban growth timelines"
+   ],
+   "palette": [
+    "#ACCCDF",
+    "#DEDEDC",
+    "#EC1625",
+    "#1244C7",
+    "#008949",
+    "#E7AA00",
+    "#101216"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Metro Liner",
+    "url": "https://www.youtube.com/@MetroLiner",
+    "subs": "69K"
+   }
+  },
+  {
+   "id": "ops-room-track",
+   "station": "05-finance-maps",
+   "title": "Radar hải quân chiến thuật",
+   "tagline": "Theo hạm đội và phi đội dọc bờ biển dưới trăng, từng mốc thời gian.",
+   "title_en": "Tactical Radar & Naval Unit Tracks",
+   "best_for": [
+    "Animated maritime history",
+    "Fleet and air movement timelines",
+    "Island geography and expedition routes"
+   ],
+   "palette": [
+    "#071C29",
+    "#226065",
+    "#81905A",
+    "#64DBFF",
+    "#FF6552",
+    "#FFCF78",
+    "#FFF9E9"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "The Operations Room",
+    "url": "https://www.youtube.com/@TheOperationsRoom",
+    "subs": "1.45M"
+   }
+  },
+  {
+   "id": "military-toe-cards",
+   "station": "05-finance-maps",
+   "title": "Thẻ biên chế quân đội",
+   "tagline": "Từ một ô trống trên thẻ đơn vị tới danh sách trang bị trung đội.",
+   "title_en": "Military TO&E Cards",
+   "best_for": [
+    "Unit organization charts",
+    "Illustrated equipment inventories",
+    "Before and after comparisons"
+   ],
+   "palette": [
+    "#101913",
+    "#F8EBC7",
+    "#697345",
+    "#0B3531",
+    "#F6A435",
+    "#C33922"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Battle Order",
+    "url": "https://www.youtube.com/@BattleOrder",
+    "subs": "540K"
+   }
+  },
+  {
+   "id": "siege-fortress-diagram",
+   "station": "05-finance-maps",
+   "title": "Sơ đồ vây thành",
+   "tagline": "Bản đồ khắc nghiêng thành địa hình nổi, năm tháng trôi dọc bờ biển.",
+   "title_en": "Siege Fortress Diagram",
+   "best_for": [
+    "Siege chronologies",
+    "Fortified port cities",
+    "Architectural cutaways"
+   ],
+   "palette": [
+    "#209FE4",
+    "#699342",
+    "#F5E3BD",
+    "#91232B",
+    "#201A1C"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "SandRhoman History",
+    "url": "https://www.youtube.com/@SandRhomanHistory",
+    "subs": "528K"
+   }
+  },
+  {
+   "id": "naval-convoy-chart",
+   "station": "05-finance-maps",
+   "title": "Hải đồ đoàn tàu",
+   "tagline": "Từ góc nhìn trên không xuống nét chì trên hải đồ thời chiến.",
+   "title_en": "Naval Convoy Chart",
+   "best_for": [
+    "Naval history documentaries",
+    "Merchant shipping and convoy routes",
+    "Maritime loss timelines"
+   ],
+   "palette": [
+    "#121725",
+    "#454F65",
+    "#B6B9C2",
+    "#F4EDDA",
+    "#AB3026",
+    "#EBA755"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "House of History",
+    "url": "https://www.youtube.com/@HoH",
+    "subs": "367K"
+   }
+  },
+  {
+   "id": "polity-year-morph",
+   "station": "05-finance-maps",
+   "title": "Bản đồ chính trị theo năm",
+   "tagline": "Biên giới dịch chuyển từng năm, từ cả châu lục tới một eo biển.",
+   "title_en": "Year-by-Year Political Atlas",
+   "best_for": [
+    "Political geography",
+    "Historical border changes",
+    "Regional diffusion maps"
+   ],
+   "palette": [
+    "#151516",
+    "#535355",
+    "#61F345",
+    "#198DE4",
+    "#38D7F5",
+    "#F73E85",
+    "#F29A24",
+    "#E02134"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Ollie Bye",
+    "url": "https://www.youtube.com/@OllieBye",
+    "subs": "377K"
+   }
+  },
+  {
+   "id": "empire-rank-timeline",
+   "station": "05-finance-maps",
+   "title": "Xếp hạng các đế chế",
+   "tagline": "Năm đế chế trên bản đồ, xếp hạng theo lãnh thổ lớn nhất.",
+   "title_en": "Empire Rank Timeline",
+   "best_for": [
+    "Historical geography",
+    "Territorial comparisons",
+    "Rankings over time"
+   ],
+   "palette": [
+    "#393E41",
+    "#5CABCB",
+    "#EBEBEB",
+    "#FF8083",
+    "#F5B840",
+    "#389672",
+    "#9369BA",
+    "#E94C58"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Cottereau",
+    "url": "https://www.youtube.com/@Cottereau1",
+    "subs": "291K"
+   }
+  },
+  {
+   "id": "border-microcartography",
+   "station": "05-finance-maps",
+   "title": "Biên giới cận cảnh",
+   "tagline": "Ghim từ bản đồ thế giới lao vào từng khúc quanh của một đường biên.",
+   "title_en": "Border Microcartography",
+   "best_for": [
+    "Enclaves and exclaves",
+    "Political geography",
+    "Country size comparisons"
+   ],
+   "palette": [
+    "#0D304E",
+    "#768445",
+    "#DFCB96",
+    "#D00D30",
+    "#050507",
+    "#FFFFFF"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "WonderWhy",
+    "url": "https://www.youtube.com/@WonderWhy",
+    "subs": "849K"
+   }
+  },
+  {
+   "id": "geo-puzzle-diagram",
+   "station": "05-finance-maps",
+   "title": "Câu đố địa lý",
+   "tagline": "Tìm điểm khác giữa hai bản đồ, theo con thuyền và hạt phù sa tới đáp án.",
+   "title_en": "Geography Puzzles",
+   "best_for": [
+    "Ancient coastlines and lost ports",
+    "Landlocked countries and trade routes",
+    "Geography quizzes with before-and-after maps"
+   ],
+   "palette": [
+    "#E4CBA9",
+    "#4866A4",
+    "#548479",
+    "#FFDA16",
+    "#151419",
+    "#DA4328"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "KhAnubis",
+    "url": "https://www.youtube.com/@KhAnubis",
+    "subs": "312K"
+   }
+  },
+  {
+   "id": "nation-animated-chronicle",
+   "station": "05-finance-maps",
+   "title": "Biên niên quốc gia hoạt hình",
+   "tagline": "Các quan chức với tay qua bàn, dưới tay họ một đất nước biến mất.",
+   "title_en": "Nation Animated Chronicle",
+   "best_for": [
+    "National histories",
+    "Shifting borders",
+    "Dynastic rivalries"
+   ],
+   "palette": [
+    "#A32140",
+    "#E6B15B",
+    "#36567B",
+    "#428575",
+    "#EED4A1",
+    "#20151E"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Suibhne",
+    "url": "https://www.youtube.com/@Suibhne",
+    "subs": "686K"
+   }
+  },
+  {
+   "id": "rise-fall-map-essay",
+   "station": "05-finance-maps",
+   "title": "Nhân vật phẳng & bản đồ lịch sử",
+   "tagline": "Hai sứ giả chốt giá, lá cờ hạ xuống, vùng đất đổi màu.",
+   "title_en": "Bold Flat History Character & Map",
+   "best_for": [
+    "Diplomatic history",
+    "Territorial change",
+    "Trade and political geography"
+   ],
+   "palette": [
+    "#F57783",
+    "#067447",
+    "#F5CD4B",
+    "#010026",
+    "#3CD96C",
+    "#F3B351",
+    "#181419",
+    "#FFF6D9",
+    "#679FA4"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "History Scope",
+    "url": "https://www.youtube.com/@HistoryScope",
+    "subs": "573K"
+   }
+  },
+  {
+   "id": "ancient-civ-mapboard",
+   "station": "05-finance-maps",
+   "title": "Bản đồ nền văn minh cổ",
+   "tagline": "Chân dung mực nhường chỗ cho tập bản đồ da: vượt biển, thành ven biển, gốm.",
+   "title_en": "Ancient Civilization Mapboard",
+   "best_for": [
+    "Ancient history explainers",
+    "Migration and settlement maps",
+    "Archaeological finds in context"
+   ],
+   "palette": [
+    "#FCF8EE",
+    "#211711",
+    "#E61710",
+    "#E4BD78",
+    "#87B9BB",
+    "#203D62"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Epimetheus",
+    "url": "https://www.youtube.com/@EpimetheusHistory",
+    "subs": "718K"
+   }
+  },
+  {
+   "id": "token-senate-diagram",
+   "station": "05-finance-maps",
+   "title": "Sơ đồ ghế nghị viện",
+   "tagline": "Theo một ô vuông qua nghị trường, phiếu hoà mở đường cho ba con tàu.",
+   "title_en": "Senate Token Diagram",
+   "best_for": [
+    "Parliamentary votes",
+    "Faction realignments",
+    "Trade and political history"
+   ],
+   "palette": [
+    "#94B2CD",
+    "#DAC169",
+    "#201D19",
+    "#EDE4CF",
+    "#366BA5",
+    "#C14D3E"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Historia Civilis",
+    "url": "https://www.youtube.com/@HistoriaCivilis",
+    "subs": "1.09M"
+   }
+  },
+  {
+   "id": "flotilla-track-diagram",
+   "station": "05-finance-maps",
+   "title": "Vệt hành trình hạm đội",
+   "tagline": "Hai vệt trắng trên biển đêm, thứ tự sự kiện đảo ngược.",
+   "title_en": "Flotilla Track Diagram",
+   "best_for": [
+    "Naval history",
+    "Parallel event timelines",
+    "Fleet movements"
+   ],
+   "palette": [
+    "#041524",
+    "#FFD21B",
+    "#33CFFA",
+    "#FAFBEE",
+    "#F76410",
+    "#56BC2C"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Historigraph",
+    "url": "https://www.youtube.com/@historigraph",
+    "subs": "530K"
+   }
+  },
+  {
+   "id": "finance-diorama-3d",
+   "station": "05-finance-maps",
+   "title": "Sa bàn lịch sử tài chính",
+   "tagline": "Theo tờ biên lai ngân hàng từ thương vụ đêm trăng tới phòng họp đối chất.",
+   "title_en": "Stylized Finance History Diorama",
+   "best_for": [
+    "Stock market history",
+    "Banking investigations",
+    "Financial biographies"
+   ],
+   "palette": [
+    "#19191F",
+    "#1C2335",
+    "#614136",
+    "#AB7954",
+    "#F9F2D9",
+    "#45635D",
+    "#C95356"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "DOK.io",
+    "url": "https://www.youtube.com/@DOK_io",
+    "subs": "10K"
+   }
+  },
+  {
+   "id": "polymatter-vector-econ",
+   "station": "05-finance-maps",
+   "title": "Kinh tế vector màu pastel",
+   "tagline": "Theo một gói hàng từ kho tới cửa nhà, tách riêng phần phụ phí.",
+   "title_en": "Pastel Vector Economics",
+   "best_for": [
+    "Retail pricing",
+    "Last-mile logistics",
+    "Geographic comparisons"
+   ],
+   "palette": [
+    "#191F18",
+    "#F0F7EF",
+    "#13359D",
+    "#F9F4E8",
+    "#D56242",
+    "#64AEA5",
+    "#192D49",
+    "#64C66A"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "PolyMatter",
+    "url": "https://www.youtube.com/@PolyMatter",
+    "subs": "1.9M"
+   }
+  },
+  {
+   "id": "realdata-3d-columns",
+   "station": "05-finance-maps",
+   "title": "So sánh độ cao 3D",
+   "tagline": "Đi dọc hàng tượng, đọc chiều cao trên các tháp cắm cờ xuyên mây.",
+   "title_en": "3D Monument Scale Comparison",
+   "best_for": [
+    "Monument heights",
+    "International rankings",
+    "Comparisons of scale"
+   ],
+   "palette": [
+    "#DDF9FA",
+    "#899FB2",
+    "#384F77",
+    "#10151D",
+    "#FFFFFF",
+    "#F9D525",
+    "#DD8D32",
+    "#68A997"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Real Data Comparison",
+    "url": "https://www.youtube.com/@RealDatacomparison",
+    "subs": "529K"
+   }
+  },
+  {
+   "id": "bazbattles-war-parchment",
+   "station": "05-finance-maps",
+   "title": "Bản đồ chiến tranh huy hiệu",
+   "tagline": "Chân dung ngà và cờ mạ vàng theo hai đạo quân trên bản đồ nổi đỏ thẫm.",
+   "title_en": "Parchment Heraldry Battle Map",
+   "best_for": [
+    "Campaign histories",
+    "Frontier maps",
+    "Battle reconstructions"
+   ],
+   "palette": [
+    "#681B20",
+    "#44151B",
+    "#485D5B",
+    "#181509",
+    "#375328",
+    "#C8B8A9",
+    "#FFFCD7"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "BazBattles",
+    "url": "https://www.youtube.com/@BazBattles",
+    "subs": "724K"
+   }
+  },
+  {
+   "id": "eastory-frontline-map",
+   "station": "05-finance-maps",
+   "title": "Bản đồ chiến tuyến động",
+   "tagline": "Mặt trận đổi từng ngày, từ tập bản đồ châu lục tới quân cờ trên bản đồ nổi.",
+   "title_en": "Animated Frontline War Map",
+   "best_for": [
+    "Historical campaign maps",
+    "Territorial change over time",
+    "Day-by-day documentary sequences"
+   ],
+   "palette": [
+    "#736E5B",
+    "#B56548",
+    "#E9EDED",
+    "#557093",
+    "#D3675E",
+    "#E8B598",
+    "#742F28",
+    "#F3DF69"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Eastory",
+    "url": "https://www.youtube.com/@eastory",
+    "subs": ""
+   }
+  },
+  {
+   "id": "geohistory-map-chronicle",
+   "station": "05-finance-maps",
+   "title": "Bản đồ phẳng & biên giới",
+   "tagline": "Theo đường biên giữa hai vùng cho tới khi nó biến mất khỏi bản đồ.",
+   "title_en": "Flat Atlas & Border Timelapse",
+   "best_for": [
+    "Border changes",
+    "Diplomatic history",
+    "Political geography"
+   ],
+   "palette": [
+    "#1585AB",
+    "#F2F2F2",
+    "#F55464",
+    "#8EA2F9",
+    "#F690F6",
+    "#FFDE14"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Geo History",
+    "url": "https://www.youtube.com/@GeoHistory",
+    "subs": "1.04M"
+   }
+  },
+  {
+   "id": "oversimplified-history-stage",
+   "station": "05-finance-maps",
+   "title": "Lịch sử nhân vật chibi & bản đồ",
+   "tagline": "Hai đạo quân băng châu Âu vì một củ cà rốt — một chú ngựa phân xử.",
+   "title_en": "Comic Character & Map History",
+   "best_for": [
+    "History spoofs",
+    "Animated campaign maps",
+    "Rivalry explainers"
+   ],
+   "palette": [
+    "#FAF0E7",
+    "#393536",
+    "#538B34",
+    "#5DAA2A",
+    "#646043",
+    "#3B51B7",
+    "#C31136",
+    "#BC682A"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "OverSimplified",
+    "url": "https://www.youtube.com/@OverSimplified",
+    "subs": "9.71M"
+   }
+  },
+  {
+   "id": "blackhole-glsl",
+   "station": "06-science-3d",
+   "title": "Hố đen tương đối tính",
+   "tagline": "Rơi về phía hố đen, theo ánh sáng từ phía bên kia đĩa bồi tụ.",
+   "title_en": "Relativistic Black Hole",
+   "best_for": [
+    "Astrophysics & hard-science explainers",
+    "Deep-tech & compute engine reveals",
+    "Cosmology documentary cold opens"
+   ],
+   "palette": [
+    "#090519",
+    "#56245E",
+    "#FF5321",
+    "#FFBF52",
+    "#3865FC",
+    "#8EEBFF",
+    "#FFFDEB",
+    "#FF1015"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "ScienceClic English",
+    "url": "https://www.youtube.com/@ScienceClicEN",
+    "subs": "959K"
+   }
+  },
+  {
+   "id": "exploded-3d",
+   "station": "06-science-3d",
+   "title": "Cắt lớp máy tính AI 3D",
+   "tagline": "Theo dòng làm mát qua lá đồng, nhấc tản nhiệt lên thấy bộ nhớ và chip.",
+   "title_en": "3D Compute Node Cutaway",
+   "best_for": [
+    "AI accelerators and advanced packaging",
+    "Liquid cooling and thermal design",
+    "Mechanical assemblies and industrial cutaways"
+   ],
+   "palette": [
+    "#101C29",
+    "#C7D4DE",
+    "#E58649",
+    "#42D7FF",
+    "#63F5BD",
+    "#FFC266"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Animagraffs",
+    "url": "https://www.youtube.com/@Animagraffs",
+    "subs": "2.4M"
+   }
+  },
+  {
+   "id": "kurzgesagt-cosmos",
+   "station": "06-science-3d",
+   "title": "Khoa học vector phẳng",
+   "tagline": "Chuyến thám hiểm bên biển theo tia sáng trắng qua tinh thể thành bầu trời màu.",
+   "title_en": "Flat Vector Science Cosmos",
+   "best_for": [
+    "Light and color experiments",
+    "Character-led science stories",
+    "Space and planetary exploration"
+   ],
+   "palette": [
+    "#78EBF9",
+    "#56FFE8",
+    "#153E32",
+    "#3D1662",
+    "#FF5770",
+    "#ED278F",
+    "#FFD349",
+    "#F2FFFA"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Kurzgesagt – In a Nutshell",
+    "url": "https://www.youtube.com/@kurzgesagt",
+    "subs": "25.9M"
+   }
+  },
+  {
+   "id": "bio-cellular-micro",
+   "station": "06-science-3d",
+   "title": "Giải phẫu & tế bào",
+   "tagline": "Từ bề mặt cơ quan bóng loáng xuống tế bào và ống dẫn bên dưới.",
+   "title_en": "Clinical Anatomy & Cellular Cutaways",
+   "best_for": [
+    "Clinical anatomy",
+    "Cell physiology",
+    "Patient education"
+   ],
+   "palette": [
+    "#CDE7FA",
+    "#9F4225",
+    "#F2ACA3",
+    "#EBC184",
+    "#922E48",
+    "#414990"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Nucleus Medical Media",
+    "url": "https://www.youtube.com/@nucleusmedicalmedia",
+    "subs": "6.91M"
+   }
+  },
+  {
+   "id": "wealth-scale-skyscraper",
+   "station": "06-science-3d",
+   "title": "So sánh quy mô cả thành phố",
+   "tagline": "Đứng cạnh khối tiền một triệu đô, rồi nghìn khối như thế mọc cao hơn phố.",
+   "title_en": "3D City-Scale Size Comparison",
+   "best_for": [
+    "Million-to-billion comparisons",
+    "Orders of magnitude",
+    "Volume and floor counts"
+   ],
+   "palette": [
+    "#040710",
+    "#1467D3",
+    "#FFEA19",
+    "#FF2010",
+    "#FAFCFF",
+    "#E8A62C"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 1,
+   "benchmark": {
+    "name": "MetaBallStudios",
+    "url": "https://www.youtube.com/@MetaBallStudios",
+    "subs": "1.98M"
+   }
+  },
+  {
+   "id": "dopamine-brain-spike",
+   "station": "06-science-3d",
+   "title": "Sơ đồ thần kinh y học",
+   "tagline": "Theo dopamine qua khe synapse, so một cú tăng vọt với một đường tăng dần.",
+   "title_en": "Neural Pathway Medical Diagram",
+   "best_for": [
+    "Reward-system explainers",
+    "Habit psychology essays",
+    "Qualitative signal comparisons"
+   ],
+   "palette": [
+    "#000000",
+    "#081478",
+    "#244BFF",
+    "#FFF576",
+    "#48C474",
+    "#FFA36D",
+    "#81E6CA",
+    "#FFFFFF"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Alila Medical Media",
+    "url": "https://www.youtube.com/@Alilamedicalmedia",
+    "subs": "1.6M"
+   }
+  },
+  {
+   "id": "clean-vector-explainer",
+   "station": "06-science-3d",
+   "title": "Giải thích vector gọn",
+   "tagline": "Người tí hon đẩy công tắc khổng lồ, tín hiệu màu vẽ thói quen thành hình.",
+   "title_en": "Clean Vector Explainer",
+   "best_for": [
+    "Habit formation and behavioral science",
+    "Feedback loops and control systems",
+    "Visual lessons about daily routines"
+   ],
+   "palette": [
+    "#B9E6F7",
+    "#162A45",
+    "#FF7848",
+    "#3677F6",
+    "#16B994",
+    "#FFF8E6"
+   ],
+   "bgm": "bento_warm",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Simply Animated Visuals",
+    "url": "https://www.youtube.com/@simplyanimatedvisuals",
+    "subs": "120K"
+   }
+  },
+  {
+   "id": "motorsport-crash-replay",
+   "station": "06-science-3d",
+   "title": "Tua lại va chạm đua xe",
+   "tagline": "Theo luồng gió vào khúc cua, dừng hình đúng lúc hai bánh chạm nhau.",
+   "title_en": "Motorsport Crash Replay",
+   "best_for": [
+    "Race incident analysis",
+    "Slipstream explainers",
+    "Slow-motion sports replays"
+   ],
+   "palette": [
+    "#E71024",
+    "#1353C7",
+    "#FFC328",
+    "#58595D",
+    "#0B1018",
+    "#F7FAFF"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "3DCrash",
+    "url": "https://www.youtube.com/@3dcrash",
+    "subs": "33K"
+   }
+  },
+  {
+   "id": "heritage-architecture-walk",
+   "station": "06-science-3d",
+   "title": "Dạo kiến trúc di sản",
+   "tagline": "Từ mái ngói xuống quảng trường cổ, đi dưới vòm đá, mái dựng lại từng kèo.",
+   "title_en": "Heritage Architecture Walk",
+   "best_for": [
+    "Virtual heritage tours",
+    "Architectural reconstruction",
+    "Structural history explainers"
+   ],
+   "palette": [
+    "#F0E3CB",
+    "#CBB494",
+    "#AA5032",
+    "#762F2B",
+    "#C99C51",
+    "#394638",
+    "#342924"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "History in 3D",
+    "url": "https://www.youtube.com/@historyin3d",
+    "subs": "110K"
+   }
+  },
+  {
+   "id": "amerra-medical-3d",
+   "station": "06-science-3d",
+   "title": "Cắt lớp mô y khoa 3D",
+   "tagline": "Theo làn sương qua khoang mũi trong suốt tới bề mặt niêm mạc.",
+   "title_en": "Clinical 3D Tissue Cutaway",
+   "best_for": [
+    "Airway anatomy",
+    "Pharmaceutical device animation",
+    "Microscopic tissue sections"
+   ],
+   "palette": [
+    "#E4FFF6",
+    "#81C8B8",
+    "#204C3D",
+    "#FDD0C5",
+    "#FBD4DA",
+    "#FBEF56",
+    "#A7364F",
+    "#502628",
+    "#BBDFE6",
+    "#745F5E"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Amerra Medical",
+    "url": "https://www.youtube.com/@Amerra",
+    "subs": "389K"
+   }
+  },
+  {
+   "id": "ancient-athens-3d",
+   "station": "06-science-3d",
+   "title": "Dựng lại đền cổ 3D",
+   "tagline": "Bay qua mái đá, ngước nhìn trán tường sơn màu, băng qua sảnh ra ánh ngày.",
+   "title_en": "3D Classical Temple Reconstruction",
+   "best_for": [
+    "Classical architecture",
+    "Archaeological site tours",
+    "Ancient city reconstructions"
+   ],
+   "palette": [
+    "#EEF2F5",
+    "#C4DBF2",
+    "#9094C0",
+    "#9D8F75",
+    "#312429",
+    "#3E2512",
+    "#483B46"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Ancient Athens 3D",
+    "url": "https://www.youtube.com/@AncientAthens3D",
+    "subs": "28K"
+   }
+  },
+  {
+   "id": "astrum-space-odyssey",
+   "station": "06-science-3d",
+   "title": "Bay ngang hành tinh",
+   "tagline": "Theo tàu thăm dò qua dải mây Sao Mộc, vành đai Sao Thổ ra không gian liên sao.",
+   "title_en": "Deep Space Planetary Flyby",
+   "best_for": [
+    "Planetary flybys",
+    "Spacecraft anatomy",
+    "Deep-space documentaries"
+   ],
+   "palette": [
+    "#04060A",
+    "#141C35",
+    "#404A57",
+    "#828377",
+    "#D5EEFD",
+    "#563A3C",
+    "#F5FCFD"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Astrum",
+    "url": "https://www.youtube.com/@astrumspace",
+    "subs": ""
+   }
+  },
+  {
+   "id": "cellular-bio-3d",
+   "station": "06-science-3d",
+   "title": "Sinh học vi mô phát sáng",
+   "tagline": "Từ mao mạch qua tế bào trong suốt tới cỗ máy quay của ty thể.",
+   "title_en": "Bioluminescent Microscopic 3D Biology",
+   "best_for": [
+    "Cell biology",
+    "Molecular mechanisms of action",
+    "Biomedical animation"
+   ],
+   "palette": [
+    "#4F0A1E",
+    "#E7C1C3",
+    "#032B34",
+    "#176864",
+    "#95C9C2",
+    "#C8ECF4",
+    "#29424E",
+    "#628997",
+    "#183643"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Cortical Studios",
+    "url": "https://www.youtube.com/@corticalstudios",
+    "subs": "119K"
+   }
+  },
+  {
+   "id": "crash-physics-3d",
+   "station": "06-science-3d",
+   "title": "Quỹ đạo & va chạm xe 3D",
+   "tagline": "Theo chiếc xe vàng vào hầm, tua lại cú chạm làm mũi xe xoay.",
+   "title_en": "3D Vehicle Trajectory & Impact Physics",
+   "best_for": [
+    "Vehicle dynamics",
+    "Collision replays",
+    "Chase choreography"
+   ],
+   "palette": [
+    "#D8E233",
+    "#A8D3EA",
+    "#C4BDB7",
+    "#24272B",
+    "#5A181F",
+    "#FBF3B7",
+    "#A0E9CF"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Need1228",
+    "url": "https://www.youtube.com/@need1228",
+    "subs": "20K"
+   }
+  },
+  {
+   "id": "evolution-agent-blobs",
+   "station": "06-science-3d",
+   "title": "Sinh vật mô phỏng tiến hoá",
+   "tagline": "Hai sinh vật tranh bữa trưa, theo cái giá của cuộc chiến qua 50 thế hệ.",
+   "title_en": "Evolutionary Blob Agents",
+   "best_for": [
+    "Evolutionary game theory",
+    "Agent-based simulations",
+    "Emergent cooperation"
+   ],
+   "palette": [
+    "#1B1C1E",
+    "#F6F3EB",
+    "#F4EC66",
+    "#4799BF",
+    "#EF705B",
+    "#FFBD29"
+   ],
+   "bgm": "bento_warm",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Primer",
+    "url": "https://www.youtube.com/@PrimerBlobs",
+    "subs": "1.94M"
+   }
+  },
+  {
+   "id": "hoog-3d-monolith",
+   "station": "06-science-3d",
+   "title": "Công trình dân dụng 3D",
+   "tagline": "Tàu hàng tới gần cầu thấp, bốn đối trọng hạ xuống, mặt đường nâng lên.",
+   "title_en": "Stylized 3D Civil Engineering",
+   "best_for": [
+    "Civil engineering",
+    "Moving architecture",
+    "Port infrastructure"
+   ],
+   "palette": [
+    "#DEDBCD",
+    "#944347",
+    "#C98A37",
+    "#12181E",
+    "#1F2520",
+    "#F3F6F5"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Hoog",
+    "url": "https://www.youtube.com/@Hoog",
+    "subs": "1.1M"
+   }
+  },
+  {
+   "id": "lesics-engineering-3d",
+   "station": "06-science-3d",
+   "title": "Cắt lớp cơ điện 3D",
+   "tagline": "Tách rời động cơ, theo dòng điện từ cuộn đồng tới cánh quạt quay.",
+   "title_en": "3D Electromechanical Cutaway",
+   "best_for": [
+    "Electric machines and drives",
+    "Electromagnetism",
+    "Mechanical cutaways"
+   ],
+   "palette": [
+    "#F2F2F2",
+    "#9E9E9E",
+    "#29292C",
+    "#BFC1C3",
+    "#CB733B",
+    "#00F2FA",
+    "#F4AC19",
+    "#00C848",
+    "#FFED16"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Lesics",
+    "url": "https://www.youtube.com/@Lesics",
+    "subs": "6.5M"
+   }
+  },
+  {
+   "id": "science-scale-journeys",
+   "station": "06-science-3d",
+   "title": "Hàng không & quy mô vũ trụ",
+   "tagline": "Theo máy bay nghiên cứu trên mây, rồi lùi ra tới vũ trụ quan sát được.",
+   "title_en": "3D Aerospace & Cosmic Scale",
+   "best_for": [
+    "Aviation documentaries",
+    "Solar physics",
+    "Astronomical scale comparisons"
+   ],
+   "palette": [
+    "#CFD4C4",
+    "#525E69",
+    "#F9F6E8",
+    "#B1110C",
+    "#E87F36",
+    "#483C6C",
+    "#3D84B2",
+    "#112732",
+    "#000000"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Science Time",
+    "url": "https://www.youtube.com/@ScienceTime24",
+    "subs": ""
+   }
+  },
+  {
+   "id": "pharma-moa-whiteboard",
+   "station": "06-science-3d",
+   "title": "Bảng trắng cơ chế thuốc",
+   "tagline": "Bút dạ vẽ từ mặt cắt dạ dày tới thụ thể nơi thuốc tác động.",
+   "title_en": "Pharmacology MOA Whiteboard",
+   "best_for": [
+    "Drug mechanisms",
+    "Receptor pharmacology",
+    "Physiology revision"
+   ],
+   "palette": [
+    "#FFFFFF",
+    "#131315",
+    "#39B7F6",
+    "#F3B4A7",
+    "#247E55",
+    "#8346B5",
+    "#C82B39"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Speed Pharmacology",
+    "url": "https://www.youtube.com/@SpeedPharmacology",
+    "subs": "933K"
+   }
+  },
+  {
+   "id": "machine-cutaway-3d",
+   "station": "06-science-3d",
+   "title": "Cắt lớp máy móc 3D",
+   "tagline": "Từ toàn bộ cỗ máy vào mặt cắt đang vận hành rồi lùi ra.",
+   "title_en": "3D Engineering Cutaway",
+   "best_for": [
+    "Construction equipment",
+    "Hydraulic systems",
+    "Exploded assembly walkthroughs"
+   ],
+   "palette": [
+    "#090A0C",
+    "#F4B633",
+    "#C6CDD2",
+    "#40C363",
+    "#169BFF",
+    "#FF5627"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Jared Owen",
+    "url": "https://www.youtube.com/@JaredOwen",
+    "subs": "4.45M"
+   }
+  },
+  {
+   "id": "engineering-force-diagram",
+   "station": "06-science-3d",
+   "title": "Sơ đồ lực kỹ thuật",
+   "tagline": "Dòng chảy qua ống thắt, mặt cắt, lực áp suất và phương trình.",
+   "title_en": "Engineering Force Diagram",
+   "best_for": [
+    "Fluid mechanics and hydraulics",
+    "Free-body diagrams and force balances",
+    "Worked engineering examples"
+   ],
+   "palette": [
+    "#073782",
+    "#080F28",
+    "#900037",
+    "#49DEFF",
+    "#FFD458",
+    "#FAFCFF"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "The Efficient Engineer",
+    "url": "https://www.youtube.com/@TheEfficientEngineer",
+    "subs": "1.52M"
+   }
+  },
+  {
+   "id": "civic-infra-exploded",
+   "station": "06-science-3d",
+   "title": "Hạ tầng đô thị bóc lớp",
+   "tagline": "Nhấc mặt đường, bóc cáp ngầm, theo tia sáng vượt đại dương.",
+   "title_en": "Civic Infrastructure Exploded",
+   "best_for": [
+    "Submarine fiber and urban broadband",
+    "District heating and water mains",
+    "Power distribution and underground utilities"
+   ],
+   "palette": [
+    "#041626",
+    "#126479",
+    "#73DDE8",
+    "#FF9845",
+    "#FFE0A1",
+    "#F6FAFF"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Exploded Works",
+    "url": "https://www.youtube.com/@explodedworks",
+    "subs": "34K"
+   }
+  },
+  {
+   "id": "structural-load-sketch",
+   "station": "06-science-3d",
+   "title": "Phác thảo tải trọng kết cấu",
+   "tagline": "Mũi tên lực, biểu đồ uốn và mặt cắt bê tông xoay.",
+   "title_en": "Structural Load Sketches",
+   "best_for": [
+    "Civil engineering lectures",
+    "Structural mechanics exam review",
+    "Foundation and retaining wall cutaways"
+   ],
+   "palette": [
+    "#0B4067",
+    "#1C618D",
+    "#A6592E",
+    "#D3D6D8",
+    "#FF493C",
+    "#FFE451",
+    "#79F591"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Structures Explained",
+    "url": "https://www.youtube.com/@StructuresExplained",
+    "subs": "46K"
+   }
+  },
+  {
+   "id": "industrial-flow-cutaway",
+   "station": "06-science-3d",
+   "title": "Cắt lớp dây chuyền công nghiệp",
+   "tagline": "Theo dòng chảy qua nhà máy từ ống cấp tới cốc thành phẩm.",
+   "title_en": "Industrial Flow Cutaway",
+   "best_for": [
+    "Refinery and chemical plant walkthroughs",
+    "Industrial process training",
+    "Fluid systems and separation equipment"
+   ],
+   "palette": [
+    "#030608",
+    "#94DFE9",
+    "#D7DFE6",
+    "#FF941B",
+    "#FFF126"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "JAES Company",
+    "url": "https://www.youtube.com/@Jaescompany",
+    "subs": "263K"
+   }
+  },
+  {
+   "id": "nautical-diagram-cutaway",
+   "station": "06-science-3d",
+   "title": "Cắt lớp kỹ thuật tàu thuỷ",
+   "tagline": "Từ trên cao xuống mặt nước, xem phao nhỏ giữ con tàu khỏi lật.",
+   "title_en": "Nautical Engineering Cutaways",
+   "best_for": [
+    "Ship design and naval architecture",
+    "Buoyancy and stability lessons",
+    "Marine engineering comparisons"
+   ],
+   "palette": [
+    "#04224A",
+    "#007ACE",
+    "#67E5FF",
+    "#F6FBFF",
+    "#FF9827",
+    "#FF303A",
+    "#B5FF32"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Casual Navigation",
+    "url": "https://www.youtube.com/@CasualNavigation",
+    "subs": "634K"
+   }
+  },
+  {
+   "id": "anatomy-orbit-tutorial",
+   "station": "06-science-3d",
+   "title": "Xoay quanh giải phẫu 3D",
+   "tagline": "Xoay quanh khớp vai, theo từng bó cơ vàng từ xương bả vai tới cánh tay.",
+   "title_en": "3D Anatomy Orbit Tutorial",
+   "best_for": [
+    "Musculoskeletal anatomy",
+    "Muscle attachment tutorials",
+    "Layer-by-layer anatomical dissections"
+   ],
+   "palette": [
+    "#343C46",
+    "#B6C3D8",
+    "#F2E4CB",
+    "#AC3929",
+    "#FFDA43",
+    "#206E6B"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "AnatomyZone",
+    "url": "https://www.youtube.com/@Anatomyzone",
+    "subs": "1.4M"
+   }
+  },
+  {
+   "id": "organ-physiology-anim",
+   "station": "06-science-3d",
+   "title": "Giải phẫu & dòng máu",
+   "tagline": "Theo hồng cầu trong mạch, tách thành phần máu, van tĩnh mạch đóng lại.",
+   "title_en": "Clean Clinical Anatomy & Bloodflow",
+   "best_for": [
+    "Blood composition",
+    "Anatomical landmarks",
+    "Venous flow"
+   ],
+   "palette": [
+    "#FFFFFF",
+    "#0D0306",
+    "#AA060D",
+    "#D9B078",
+    "#101010",
+    "#213EB2",
+    "#FEAA9C",
+    "#783B91",
+    "#4D767A"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "AniMedical Animations",
+    "url": "https://www.youtube.com/@AniMedical-Animations",
+    "subs": "77K"
+   }
+  },
+  {
+   "id": "clinical-procedure-3d",
+   "station": "06-science-3d",
+   "title": "Thủ thuật y khoa 3D",
+   "tagline": "Cận cảnh từng bước thủ thuật với dòng thời gian bốn giai đoạn.",
+   "title_en": "Clinical Procedures & Childbirth in 3D",
+   "best_for": [
+    "Childbirth education",
+    "Patient guides to surgery",
+    "Anatomy and clinical procedures"
+   ],
+   "palette": [
+    "#072A34",
+    "#12666B",
+    "#ECA378",
+    "#D87561",
+    "#FFF6E9"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "RMH Animations",
+    "url": "https://www.youtube.com/@RMHAnimations",
+    "subs": "110K"
+   }
+  },
+  {
+   "id": "cosmos-ambient-odyssey",
+   "station": "06-science-3d",
+   "title": "Du hành vũ trụ êm đềm",
+   "tagline": "Trôi qua thiên hà xoắn ốc, quanh khoảng trống tới chân trời vũ trụ.",
+   "title_en": "Ambient Cosmos Odyssey",
+   "best_for": [
+    "Narrated astronomy documentaries",
+    "Cosmic distance comparisons",
+    "Large-scale structure flythroughs"
+   ],
+   "palette": [
+    "#02040C",
+    "#235796",
+    "#91DFFF",
+    "#856ACD",
+    "#FE948E",
+    "#FFF6E9"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "SEA",
+    "url": "https://www.youtube.com/@SEA",
+    "subs": "783K"
+   }
+  },
+  {
+   "id": "speculative-ship-systems",
+   "station": "06-science-3d",
+   "title": "Hệ thống tàu vũ trụ giả tưởng",
+   "tagline": "Bay quanh tàu, bóc lớp giáp, theo xung năng lượng từ lõi tới ống xả.",
+   "title_en": "Speculative Ship Systems",
+   "best_for": [
+    "Fictional spacecraft tours",
+    "Propulsion system cutaways",
+    "Vehicle performance comparisons"
+   ],
+   "palette": [
+    "#FFCC00",
+    "#0A0B0D",
+    "#F9E3C7",
+    "#DA2139",
+    "#71E8FF",
+    "#F4F6F8"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Spacedock",
+    "url": "https://www.youtube.com/@Spacedock",
+    "subs": "480K"
+   }
+  },
+  {
+   "id": "canon-ship-turntable",
+   "station": "06-science-3d",
+   "title": "Bàn xoay tàu điện ảnh",
+   "tagline": "Xoay quanh tàu kéo cũ, chui dưới thân tàu, đo khe hở quyết định thiết kế.",
+   "title_en": "Cinematic Ship Turntable",
+   "best_for": [
+    "Fictional spacecraft design critiques",
+    "Vehicle scale comparisons",
+    "Science fiction production design"
+   ],
+   "palette": [
+    "#101722",
+    "#718499",
+    "#D5D2BF",
+    "#EB4828",
+    "#FFC256"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "EC Henry",
+    "url": "https://www.youtube.com/@ECHenry",
+    "subs": "246K"
+   }
+  },
+  {
+   "id": "globaldata-3d-scale",
+   "station": "06-science-3d",
+   "title": "Sàn so sánh quy mô 3D",
+   "tagline": "Hàng thiên thể điêu khắc, đường kính treo lơ lửng trên sàn studio tối.",
+   "title_en": "Dark Studio 3D Scale Arena",
+   "best_for": [
+    "Moon and planet diameters",
+    "Natural history specimens",
+    "Object size comparisons"
+   ],
+   "palette": [
+    "#000000",
+    "#545454",
+    "#343434",
+    "#C0B9B3",
+    "#BABDC4",
+    "#C3B09C",
+    "#F4F4F4"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Global Data",
+    "url": "https://www.youtube.com/@globaldata1",
+    "subs": "804K"
+   }
+  },
+  {
+   "id": "nasa-cosmos-sim",
+   "station": "06-science-3d",
+   "title": "Mô phỏng không gian khoa học",
+   "tagline": "Theo ánh sáng từ đài quan sát tới hình ảnh cong của đĩa hố đen.",
+   "title_en": "Scientific Orbital & Space Simulation",
+   "best_for": [
+    "Space observatories",
+    "Stellar outflows",
+    "Gravitational lensing"
+   ],
+   "palette": [
+    "#060606",
+    "#1B1C30",
+    "#80604E",
+    "#9991B8",
+    "#E1D6E7",
+    "#F67720",
+    "#F9D972",
+    "#FDF8B1"
+   ],
+   "bgm": "docu_drone",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "NASA Goddard",
+    "url": "https://www.youtube.com/@NASAGoddard",
+    "subs": "1.72M"
+   }
+  },
+  {
+   "id": "domino-chain-3d",
+   "station": "07-courses-books",
+   "title": "Domino cấp số nhân",
+   "tagline": "Viên bi đẩy domino 5 cm, viên thứ 30 cao 101 mét giữa công viên.",
+   "title_en": "Exponential Domino Chain",
+   "best_for": [
+    "Compounding habits, strategy & leverage essays",
+    "Startup flywheel, growth & viral loop explainers",
+    "Financial compounding & systemic risk stories"
+   ],
+   "palette": [
+    "#D9DEDA",
+    "#596976",
+    "#EFD9AC",
+    "#908547",
+    "#91BEED",
+    "#22282D"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 2,
+   "benchmark": {
+    "name": "Domino effect simulation Dude",
+    "url": "https://www.youtube.com/@Dominoeffectsimulation",
+    "subs": "1.86M"
+   }
+  },
+  {
+   "id": "pareto-80-20-lever",
+   "station": "07-courses-books",
+   "title": "Đòn bẩy 80/20 tối giản",
+   "tagline": "Bốn quả tạ sắt, một quả cầu vàng — phần nhỏ việc tạo phần lớn kết quả.",
+   "title_en": "Minimalist Productivity & Lever Diagram",
+   "best_for": [
+    "Sales concentration analysis",
+    "Solopreneur time audits",
+    "Business book summaries"
+   ],
+   "palette": [
+    "#F8F8F8",
+    "#009ECC",
+    "#E9090B",
+    "#F5B638",
+    "#101013"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 4,
+   "benchmark": {
+    "name": "Better Than Yesterday",
+    "url": "https://www.youtube.com/@BetterThanYesterday",
+    "subs": "2.62M"
+   }
+  },
+  {
+   "id": "desktop-stickman-studio",
+   "station": "07-courses-books",
+   "title": "Người que trên màn hình",
+   "tagline": "Người que cướp công cụ chọn vùng và lật thế con trỏ hống hách.",
+   "title_en": "Desktop Stickman Animation",
+   "best_for": [
+    "Wordless physical comedy",
+    "Creative software demos",
+    "Coding stories"
+   ],
+   "palette": [
+    "#191732",
+    "#FF5724",
+    "#FFBD54",
+    "#10E6DC",
+    "#346CFA",
+    "#F8F5FF"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Alan Becker",
+    "url": "https://www.youtube.com/@alanbecker",
+    "subs": "30M"
+   }
+  },
+  {
+   "id": "mindset-minimal-ink",
+   "station": "07-courses-books",
+   "title": "Tiểu luận tư duy nét mực",
+   "tagline": "Người đọc lạc dòng, chiếc chuông đỏ nhỏ chỉ cách quay lại.",
+   "title_en": "Minimal Ink Mindset Essays",
+   "best_for": [
+    "Attention and habit explainers",
+    "Everyday psychology stories",
+    "Illustrated book lessons"
+   ],
+   "palette": [
+    "#30302F",
+    "#FAF7EF",
+    "#FF6461",
+    "#B6B5AD",
+    "#454542"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "A Better Mind",
+    "url": "https://www.youtube.com/@abettermind",
+    "subs": "250K"
+   }
+  },
+  {
+   "id": "stick-qa-history",
+   "station": "07-courses-books",
+   "title": "Lịch sử hỏi đáp người que",
+   "tagline": "Người que hỏi đáp kể lịch sử trên bản đồ, ngắn gọn dí dỏm.",
+   "title_en": "Stick-Figure History Q&A",
+   "best_for": [
+    "Short history documentaries",
+    "Map-based explainers",
+    "Deadpan political comedy"
+   ],
+   "palette": [
+    "#507B9D",
+    "#0B2B51",
+    "#FFFCF1",
+    "#D63245",
+    "#F9C34D",
+    "#17171D"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "History Matters",
+    "url": "https://www.youtube.com/@HistoryMatters",
+    "subs": "1.92M"
+   }
+  },
+  {
+   "id": "illustrated-civilization-story",
+   "station": "07-courses-books",
+   "title": "Lịch sử vẽ phấn bảng đen",
+   "tagline": "Cái nhướng mày, dấu ấn đất sét và câu hỏi nền văn minh cổ để lại.",
+   "title_en": "Hand-Drawn Chalkboard History",
+   "best_for": [
+    "Illustrated history",
+    "Archaeology explainers",
+    "Character comedy"
+   ],
+   "palette": [
+    "#232726",
+    "#242328",
+    "#DCDCDC",
+    "#171219",
+    "#F3C441",
+    "#E6C68B",
+    "#BD2A3A",
+    "#27728B",
+    "#614B78"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Odd Compass",
+    "url": "https://www.youtube.com/@OddCompass",
+    "subs": "412K"
+   }
+  },
+  {
+   "id": "domain-knowledge-poster",
+   "station": "07-courses-books",
+   "title": "Poster bản đồ kiến thức",
+   "tagline": "Quả táo rơi, lưới cong, photon — cả một môn học trên bản đồ viết tay.",
+   "title_en": "Subject Map & Knowledge Poster",
+   "best_for": [
+    "Subject overviews",
+    "Illustrated book summaries",
+    "Scientific family trees"
+   ],
+   "palette": [
+    "#FFBDA8",
+    "#A9D9EF",
+    "#DAADE2",
+    "#ACD488",
+    "#FFF6DD",
+    "#211B23"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Domain of Science",
+    "url": "https://www.youtube.com/@DomainofScience",
+    "subs": "1.67M"
+   }
+  },
+  {
+   "id": "cgpgrey-stick-logic",
+   "station": "07-courses-books",
+   "title": "Logic người que đơn sắc",
+   "tagline": "Chín cướp biển, ba ứng viên và một chiếc mũ rất quan trọng.",
+   "title_en": "Monochrome Stick-Figure Logic",
+   "best_for": [
+    "Voting systems",
+    "Game theory",
+    "Rules and incentives"
+   ],
+   "palette": [
+    "#050505",
+    "#D4D4D4",
+    "#B4B4B4",
+    "#393F49",
+    "#487EA4",
+    "#6C8F59",
+    "#183998",
+    "#C21223",
+    "#087458",
+    "#F9CE49"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "CGP Grey",
+    "url": "https://www.youtube.com/@CGPGrey",
+    "subs": "6.7M"
+   }
+  },
+  {
+   "id": "schooloflife-vintage-collage",
+   "station": "07-courses-books",
+   "title": "Tiểu luận cắt dán giấy cổ",
+   "tagline": "Sáu chân dung giấy, hai người lặng lẽ và đĩa nhạc cứ nhảy rãnh.",
+   "title_en": "Vintage Paper-Collage Essay",
+   "best_for": [
+    "Dating and attachment",
+    "Philosophical questions",
+    "Illustrated book essays"
+   ],
+   "palette": [
+    "#CE9E54",
+    "#F8D5B5",
+    "#8C4845",
+    "#8A6F42",
+    "#60493B",
+    "#C8ACDD",
+    "#F74F0E",
+    "#13E3CB",
+    "#0F0E0D",
+    "#FCFCFC"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "The School of Life",
+    "url": "https://www.youtube.com/@theschooloflifetv",
+    "subs": "9.82M"
+   }
+  },
+  {
+   "id": "quantum-fluid-shader",
+   "station": "08-creative-brand",
+   "title": "Trường sóng óng ánh",
+   "tagline": "Chất lỏng cuộn xoáy rồi hoà thành giao thoa sóng đều.",
+   "title_en": "Iridescent Wavefield",
+   "best_for": [
+    "Frontier AI & foundation model launches",
+    "Quantum computing & research keynotes",
+    "Luxury deep-tech brand anthem films"
+   ],
+   "palette": [
+    "#0F1117",
+    "#1B1F2A",
+    "#38BDF8",
+    "#E2E8F0",
+    "#F59E0B"
+   ],
+   "bgm": "minimal_zen",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "swiss-kinetic",
+   "station": "08-creative-brand",
+   "title": "Kiểu chữ lưới Thụy Sĩ",
+   "tagline": "Lưới mô-đun lộ rõ, khối cam quốc tế, dải chữ trượt ngược chiều.",
+   "title_en": "Swiss Grid Typography",
+   "best_for": [
+    "Design system & typography manifestos",
+    "Architecture, brand identity & product principles",
+    "Cultural commentary & creative studio reels"
+   ],
+   "palette": [
+    "#F4F1EA",
+    "#0D0D0D",
+    "#FF3B00",
+    "#2563EB",
+    "#78716C"
+   ],
+   "bgm": "editorial_pulse",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "cyberpunk-glitch",
+   "station": "08-creative-brand",
+   "title": "HUD công nghiệp nhiễu sóng",
+   "tagline": "Khung vàng – than tương phản cao, chữ vát góc, bảng đo, cắt RGB.",
+   "title_en": "Industrial Glitch HUD",
+   "best_for": [
+    "AI infrastructure, security & high-speed GPU launches",
+    "Cybersecurity, Red-Team & Web3 protocol trailers",
+    "High-energy gaming & hardware benchmark reels"
+   ],
+   "palette": [
+    "#0F1117",
+    "#1B1F2A",
+    "#F43F5E",
+    "#22D3EE",
+    "#F8FAFC"
+   ],
+   "bgm": "cyber_grid",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": null
+  },
+  {
+   "id": "liquid-glass-manifesto",
+   "station": "08-creative-brand",
+   "title": "Tuyên ngôn kính lỏng & chữ serif",
+   "tagline": "Ba thấu kính xoay đưa cặp cầu đỏ – lam vào và ra tiêu điểm.",
+   "title_en": "Liquid Glass & Serif Manifesto",
+   "best_for": [
+    "Design manifestos",
+    "Luxury object reveals",
+    "Material studies"
+   ],
+   "palette": [
+    "#FBF9F5",
+    "#14161C",
+    "#E11D48",
+    "#93C5FD",
+    "#5A5E6B"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 20,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": true,
+   "featured_rank": 11,
+   "benchmark": null
+  },
+  {
+   "id": "teded-editorial-cutout",
+   "station": "08-creative-brand",
+   "title": "Hoạt hình cắt giấy truyện tranh",
+   "tagline": "Làn gió biến sợi bồ công anh thành chiếc dù của lữ khách tí hon.",
+   "title_en": "Storybook Paper-Cut Animation",
+   "best_for": [
+    "Natural history",
+    "Wordless science stories",
+    "Visual metaphors"
+   ],
+   "palette": [
+    "#86AEA2",
+    "#5FB7A5",
+    "#A5AF9D",
+    "#5C6D45",
+    "#F4AC9C",
+    "#D76343",
+    "#B5DAE3",
+    "#DACD7E",
+    "#F3AF45",
+    "#272849",
+    "#321F19"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "TED-Ed",
+    "url": "https://www.youtube.com/@TEDEd",
+    "subs": "21M"
+   }
+  },
+  {
+   "id": "sports-telestrator",
+   "station": "08-creative-brand",
+   "title": "Bảng chiến thuật thể thao 3D",
+   "tagline": "Cầu thủ chạy cánh kéo hậu vệ, dừng hình, vẽ đường chuyền và diễn tiếp.",
+   "title_en": "3D Sports Tactical Telestrator",
+   "best_for": [
+    "Football & basketball tactical breakdowns",
+    "Competitive strategy & market positioning analogies",
+    "Esports VOD reviews & frame-by-frame playbooks"
+   ],
+   "palette": [
+    "#2BCE7D",
+    "#128455",
+    "#FFDA59",
+    "#101827",
+    "#F5FF40",
+    "#ED3651",
+    "#FFFEF2"
+   ],
+   "bgm": "minimal_pad",
+   "duration": 24,
+   "supports": [
+    "16:9",
+    "9:16"
+   ],
+   "featured": false,
+   "featured_rank": 99,
+   "benchmark": {
+    "name": "Tifo Football by The Athletic",
+    "url": "https://www.youtube.com/@Tifo",
+    "subs": "1.83M"
+   }
+  }
+ ]
+}

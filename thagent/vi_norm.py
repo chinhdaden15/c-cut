@@ -188,6 +188,18 @@ def _has_vi(w: str) -> bool:
     return any(ord(c) > 127 for c in w)
 
 
+# một tiếng Việt (đã bỏ dấu): phụ âm đầu + vần (nguyên âm 1–3 + phụ âm cuối) — "NGHE", "CHO", "TIN", "BAN" là chữ, không phải viết tắt
+_VI_SYL = re.compile(r"(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdđghklmnprstvx])?[aeiouy]{1,3}(ch|ng|nh|[cmnpt])?")
+
+
+def _plain(w: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", w.lower()) if unicodedata.category(c) != "Mn").replace("đ", "d")
+
+
+def is_vi_syllable(w: str) -> bool:
+    return bool(_VI_SYL.fullmatch(_plain(w)))
+
+
 def _word(w: str) -> str | None:
     """từ chữ (không số) → cách đọc; None = giữ nguyên."""
     k = w.lower().replace(".", "") if w.count(".") and not w.lower().startswith("tp.") else w.lower()
@@ -195,6 +207,8 @@ def _word(w: str) -> str | None:
         return None
     if k in WORDS:
         return WORDS[k]
+    if len(w) >= 2 and w.isupper() and "." not in w and (_has_vi(w) or is_vi_syllable(w)):
+        return w.lower()          # chữ IN HOA tiếng Việt ("NGHE", "MẠNH NHẤT") → đọc như chữ thường, KHÔNG đánh vần từng chữ cái
     if len(k) >= 2 and k in UNIT and not k.isalpha() or k in ("kwh", "kw", "km", "km²", "km2", "m²", "m³", "kg", "cm", "mm", "ml", "usd", "vnd", "vnđ"):
         return UNIT[k]
     if "/" in w and not re.search(r"\d", w):               # "triệu/m²", "đ/kWh"

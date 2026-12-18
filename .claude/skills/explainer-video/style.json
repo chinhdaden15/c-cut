@@ -1,0 +1,30 @@
+{
+  "name": "Cartoon",
+  "version": "1.0.0",
+  "kind": "text",
+  "summary": "Video hoạt hình / giải thích vẽ thuần bằng code theo giọng đọc tiếng Việt, dựng đúng một trong 132 mẫu người dùng chọn trong thư viện (8 mục + YouTube Benchmark, xem ảnh động + demo chạy thật), khung 9:16 / 16:9; phụ đề + tiêu đề bộ chữ chung, máy quay đi theo lời đọc, tiếng hiệu ứng thật (kho SFX của app)",
+  "output": {
+    "formats": [
+      "9x16",
+      "16x9"
+    ],
+    "fps": 30
+  },
+  "input": {
+    "text": [
+      "txt",
+      "md",
+      "docx",
+      "pdf"
+    ],
+    "url": true
+  },
+  "video": true,
+  "hidden": false,
+  "note": "App chọn style này (Text to Video → Cartoon) → người dùng chọn mẫu trong thư viện + khung hình; app đọc kịch bản thành giọng, ghi ev/ccut.json (style, formats); Claude `init` (chép demo của mẫu) rồi thay nội dung, check (so độ giống mẫu), app xuất bằng thagent.explainer (Node + Chrome của HyperFrames). Bộ dựng: assets/explainer (bản gọn của doorlessai/explainer-video, MIT); thư viện: packaging/ev_catalog.py → assets/explainer/ccut/catalog.json + cards/.",
+  "product": "Skill Cartoon",
+  "code": [
+    "thagent/explainer.py",
+    "assets/explainer/ccut/**/*"
+  ]
+}

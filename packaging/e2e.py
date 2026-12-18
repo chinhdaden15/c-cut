@@ -215,6 +215,17 @@ def _t2v_spoken():
     return f"{len(sp.split())} từ lời đọc"
 
 
+@case("common", "lời đọc: chữ IN HOA tiếng Việt đọc như chữ thường (không đánh vần “NGHE” thành “en gờ hát e”), chữ viết tắt thật vẫn đánh vần")
+def _vi_caps():
+    from thagent.vi_norm import tts_text
+    cases = {"NGHE NÓI đây là máy MẠNH NHẤT": "nghe nói đây là máy mạnh nhất", "CHO TÔI HỎI, TIN NÓNG": "cho tôi hỏi, tin nóng",
+             "BAN NGÀY": "ban ngày", "NGƯỜI TRONG NGHỀ": "người trong nghề",
+             "VAT GDP USD": "vê a tê gờ đê pê u ét đê", "AI và ai": "a i và ai", "BĐS TP.HCM": "bất động sản thành phố hồ chí minh"}
+    bad = {k: tts_text(k) for k, v in cases.items() if tts_text(k) != v}
+    assert not bad, f"đọc sai: {bad}"
+    return f"{len(cases)} câu"
+
+
 @case("common", "bản quyền skill: mọi skill bán (Talking Head, Review, Voice to Motion) bị chặn khi chưa mua/không có lượt thử, mã giả bị từ chối")
 def _license():
     import base64
@@ -990,51 +1001,10 @@ def _th():
 
 
 
-# ===================== Cartoon 3D (Three.js) =====================
+# ===================== tiện ích giọng thử =====================
 def _clip_voice(pdir: Path, secs: float, ff: str = "ffmpeg"):
     subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(FIX / "voice_vi.mp3"), "-t", str(secs), "-ac", "1", "-ar", "24000",
                     str(pdir / "voice.wav")], check=True)
-
-
-@case("cartoon", "Cartoon 3D (Three.js): soát plan → ảnh tĩnh → dựng 3 giây dọc (Chrome của HyperFrames, H.264) kèm giọng + phụ đề")
-def _cartoon():
-    from thagent.b3d import build as B3
-    if not B3.has_engine():
-        from thagent.hyper import autoinstall
-        autoinstall.run(log=lambda m: None)
-    assert B3.has_engine(), B3.ENGINE_HINT
-    pdir = WORK / "projects" / "e2e_cartoon"
-    shutil.rmtree(pdir, ignore_errors=True); pdir.mkdir(parents=True)
-    _clip_voice(pdir, 3.0, B3.ffmpeg())
-    text = "Xin chào các bạn nhé"
-    words = [{"text": w, "start": round(0.3 + i * 0.45, 2), "end": round(0.65 + i * 0.45, 2)} for i, w in enumerate(text.split())]
-    (pdir / "transcript.json").write_text(json.dumps({"words": words}, ensure_ascii=False), encoding="utf-8")
-    (pdir / "script.json").write_text(json.dumps({"duration_s": 3.0, "sentences": [{"i": 0, "text": text, "start": 0.3, "end": 2.6}]},
-                                                 ensure_ascii=False), encoding="utf-8")
-    plan = {"outfits": {"a": {"col": [60, 120, 200], "kind": "shirt", "hair": "short"}},
-            "signs": [{"id": "pct", "text": "50%", "bg": [250, 215, 80], "fg": [25, 25, 30]}],
-            "sets": [{"id": "st", "kind": "studio", "at": [0, 0, 0], "col": [0.9, 0.85, 0.7]}],
-            "actors": [{"id": "A", "outfit": "a", "keys": [{"t": 0, "at": [0, 0, 0], "talk": True, "mouth": "smile"},
-                                                           {"t": 1.5, "pose": "point"}]}],
-            "props": [{"sign": "pct", "at": [0.8, 0, 2.0], "size": 0.5, "show": [0.5, 3]}],
-            "emotes": [{"actor": "A", "icon": "idea", "t0": 1.0, "t1": 2.0}],
-            "shots": [{"t0": 0, "t1": 1.5, "frame": {"actor": "A", "size": "medium", "move": "push", "angle": "front"}},
-                      {"t0": 1.5, "t1": 3.0, "frame": {"actor": "A", "size": "close", "move": "orbit_l", "angle": "front"}}]}
-    (pdir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
-    c = B3.check(pdir)
-    assert c["ok"], "check lỗi: " + "; ".join(c["errors"])
-    st = B3.stills(pdir, log=lambda m: None)
-    assert Path(st).exists(), f"không có ảnh tĩnh {st}"
-    from PIL import Image, ImageStat
-    lum = [round(ImageStat.Stat(Image.open(p).convert("L")).mean[0], 1) for p in sorted((pdir / "render").glob("still_*.jpg"))]
-    assert Path(st).stat().st_size > 20_000 and min(lum or [0]) > 12, \
-        f"ảnh tĩnh trống / quá tối: {Path(st).stat().st_size // 1000}KB · độ sáng từng ảnh {lum}"
-    out = B3.render(pdir, log=lambda m: None)
-    q = probe(out)
-    assert (q["w"], q["h"]) == (1080, 1920), f"kích thước {q['w']}x{q['h']}"
-    assert q["audio"], "không có tiếng"
-    assert abs(q["dur"] - 3.0) <= 0.3, f"thời lượng {q['dur']:.2f}"
-    return f"3s {q['fps']}fps · {len(c['warnings'])} gợi ý"
 
 
 # ===================== Motion Maps =====================
@@ -1072,6 +1042,101 @@ def _maps():
     out = M.render(pdir, "SelfTest", "voice.wav", log=lambda m: None, frames=(0, 59))
     q = expect_video(out, 1080, 1920, 2.0, tol=0.15)
     return f"base_maps {len(st['base_maps'])}/{st['base_maps_total']} · độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s"
+
+
+# ===================== Cartoon (explainer-video) =====================
+_EV_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body><script type="module">
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { createRng } from "/core/runtime/motion.js";
+import * as THREE from "three";
+import { ccutSetup, drawSub, drawHeadline } from "/ccut/ccut.js";
+const data = await ccutSetup();
+const st = new ExplainerStage({ id: "e2e", title: "e2e", duration: data.dur, fps: 30, bg: "#203050",
+  events: [{ t: 0.1, sfx: "whoosh", gain: .5 }, { t: 1.0, sfx: "pop", gain: .5 }] });
+const c = st.ctx, rng = createRng(7), army = Array.from({ length: 300 }, () => [rng(), rng()]);
+const v = new THREE.Vector3(1, 2, 2);                      // three nạp được qua importmap
+st.start((t) => {
+  c.fillStyle = "#E9D9B0"; c.fillRect(0, 0, st.W, st.H);
+  for (const [x, y] of army) { const s = 6 + y * 18; c.fillStyle = "#5A3A22"; c.beginPath(); c.arc(x * st.W, st.H * (.4 + y * .2) + Math.sin(t * 6 + x * 40) * 3, s, 0, 7); c.fill(); }
+  drawHeadline(st, t, { kicker: "năm " + Math.round(v.length() * 596), main: "Hành quân", t0: 0, y: st.H * .24 });
+  drawSub(st, t, data.words, { hot: ["thần tốc"] });
+});
+</script></body></html>"""
+
+
+@case("explainer", "Cartoon: Node + Chrome của HyperFrames → cảnh mẫu (font Việt, three, phụ đề theo mốc giọng) → check + ảnh tĩnh → dựng 2 giây có tiếng; thư viện 132 mẫu; init đúng demo; lệch mẫu bị chặn, 2 khung hình")
+def _explainer():
+    from PIL import Image, ImageStat
+    from thagent import explainer as EX
+    if NO_HYPER:
+        return "bỏ qua (--no-hyper)"
+    assert hyper_ready(), f"HyperFrames chưa sẵn sàng: {CTX.get('hyper')}"
+    EX.engine()
+    pdir = WORK / "projects" / "e2e_explainer"
+    shutil.rmtree(pdir, ignore_errors=True); (pdir / "ev").mkdir(parents=True)
+    _clip_voice(pdir, 2.0, EX.ffmpeg())
+    ws = ["Quân", "Tây", "Sơn", "hành", "quân", "thần", "tốc."]
+    (pdir / "transcript.json").write_text(json.dumps({"words": [{"text": w, "start": i * .27, "end": i * .27 + .25} for i, w in enumerate(ws)]},
+                                                     ensure_ascii=False), encoding="utf-8")
+    (pdir / "script.json").write_text(json.dumps({"duration_s": 2.0, "sentences": [{"i": 0, "text": " ".join(ws), "start": 0, "end": 2.0}]},
+                                                 ensure_ascii=False), encoding="utf-8")
+    (pdir / "ev" / "index.html").write_text(_EV_HTML, encoding="utf-8")
+    c = EX.check(pdir, "0.5,1.6")
+    assert c["ok"], f"check báo lỗi: {c['errors']}"
+    assert len(c["events"]) == 2, f"không đọc được events: {c['events']}"
+    lum = round(ImageStat.Stat(Image.open(c["stills"][0]).convert("L")).mean[0], 1)
+    assert lum > 60, f"ảnh tĩnh quá tối ({lum}) — cảnh không vẽ"
+    (pdir / "ev" / "index.html").write_text(_EV_HTML.replace("drawSub(st, t", "Math.random(); drawSub(st, t").replace(
+        'kicker: "năm "', 'kicker: undefinedVar + "năm "'), encoding="utf-8")
+    bad = EX.check(pdir, "0.5")
+    assert not bad["ok"] and any("JS" in e for e in bad["errors"]), f"lỗi JS trong cảnh không bị bắt: {bad['errors']}"
+    (pdir / "ev" / "index.html").write_text(_EV_HTML, encoding="utf-8")
+    outs = EX.render(pdir, log=lambda m: None)
+    q = expect_video(outs[0], 1080, 1920, 2.0, tol=0.15)
+    # thư viện mẫu: 8 mục + YouTube Benchmark + 3D nổi bật, 132 mẫu đủ demo + ảnh xem trước
+    cat = EX.catalog()
+    assert len(cat["styles"]) >= 132 and len(cat["groups"]) == 10, f"thư viện thiếu: {len(cat['styles'])} mẫu, {len(cat['groups'])} nhóm"
+    miss = [s["id"] for s in cat["styles"] if not (EX.ENGINE / "styles" / s["id"] / "demo" / "index.html").exists()
+            or not (EX.ENGINE / "ccut" / "cards" / f"{s['id']}.webp").exists()]
+    assert not miss, f"mẫu thiếu demo / ảnh: {miss[:5]}"
+    # chọn mẫu → init chép đúng demo; cảnh tự vẽ (không theo mẫu) bị chặn "KHÔNG GIỐNG MẪU"; chính demo qua
+    p2 = WORK / "projects" / "e2e_explainer_style"
+    shutil.rmtree(p2, ignore_errors=True); p2.mkdir(parents=True)
+    for f in ("voice.wav", "transcript.json", "script.json"):
+        shutil.copy2(pdir / f, p2 / f)
+    EX.prepare(p2, style="teded-editorial-cutout", formats=["9x16", "16x9"])
+    EX.init(p2)
+    assert "teded-editorial-cutout" in (p2 / "ev" / "index.html").read_text(encoding="utf-8")
+    ok = EX.check(p2, "4,9,15,20")
+    assert ok["ok"], f"demo của chính mẫu không qua check: {ok['errors'][:3]}"
+    sm = ok["style_match"]
+    (p2 / "ev" / "index.html").write_text(_EV_HTML, encoding="utf-8")
+    bad = EX.check(p2, "0.5,1.6")
+    assert any("KHÔNG GIỐNG MẪU" in e for e in bad["errors"]), f"cảnh lệch mẫu không bị chặn: {bad.get('style_match')}"
+    assert any("KHÔNG DÙNG HỆ HÌNH" in e for e in bad["errors"]), f"cảnh tự vẽ lại không bị chặn (giữ mã {bad.get('code_keep')})"
+    # chốt "đúng mẫu" theo mã (chỉ đọc mã, không dựng): mọi demo qua chốt của chính nó; nộp demo mẫu B cho mẫu A → bị chặn
+    H = {s["id"]: (EX.ENGINE / "styles" / s["id"] / "demo" / "index.html").read_text(encoding="utf-8") for s in cat["styles"]}
+
+    def _blocked(a, html):
+        k, o, v, n = EX.style_identity(a, html)
+        return (n >= 6 and k < EX.DIST_MIN) or bool(o and v >= EX.DIST_MIN and v > k + .10)
+    own_bad = [a for a in H if _blocked(a, H[a])]
+    assert not own_bad, f"demo bị chặn oan ở chốt đúng mẫu: {own_bad[:5]}"
+    leak = [(a, b) for a in H for b in H if a != b and not _blocked(a, H[b])]
+    assert not leak, f"nộp nhầm mẫu mà không bị chặn: {leak[:5]}"
+    # init xong mà chưa thay nội dung (mẫu có chữ thoại tiếng Anh) → bị chặn vì còn chữ của demo
+    p3 = WORK / "projects" / "e2e_explainer_leftover"
+    shutil.rmtree(p3, ignore_errors=True); p3.mkdir(parents=True)
+    for f in ("voice.wav", "transcript.json", "script.json"):
+        shutil.copy2(pdir / f, p3 / f)
+    EX.prepare(p3, style="oversimplified-history-stage", formats=["9x16"])
+    EX.init(p3)
+    lo = EX.check(p3, "1.3,10.7,22.5")
+    assert any("CÒN CHỮ" in e for e in lo["errors"]), f"chữ của demo còn sót không bị chặn: {lo['errors'][:3]}"
+    return (f"độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s · {len(cat['styles'])} mẫu · giống mẫu demo {sm} / lệch {bad.get('style_match')}"
+            f" · giữ mã {ok.get('code_keep')} / {bad.get('code_keep')} · bắt chữ demo sót · {len(H) * (len(H) - 1)} cặp nhầm mẫu đều bị chặn")
+
 
 if __name__ == "__main__":
     print(f"C-Cut e2e · python {sys.version.split()[0]} · {sys.platform} · làm việc: {WORK}", flush=True)
