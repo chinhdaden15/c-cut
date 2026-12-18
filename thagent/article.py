@@ -593,7 +593,7 @@ def prepare(pdir, url: str | None = None, a: dict | None = None, log=print) -> d
             a["page"] = pageshots(pdir, a, html_text)
             for k in ("trang.jpg", "dau_trang.jpg"):
                 srcs[f"_bao/{k}"] = a["url"]
-        except Exception as e:
+        except (Exception, SystemExit) as e:     # thiếu logo / trang không chụp được: bỏ qua, dựng tiếp
             log(f"Không chụp được trang báo: {e}")
     if a.get("source") and a.get("url"):
         try:
@@ -601,7 +601,7 @@ def prepare(pdir, url: str | None = None, a: dict | None = None, log=print) -> d
             host = urllib.parse.urlparse(a["url"]).netloc.removeprefix("www.")
             lg = BK.logo(pdir, a["source"], host)
             a["logo"] = str(Path(lg).relative_to(pdir)) if Path(lg).is_absolute() else str(lg)
-        except Exception as e:
+        except (Exception, SystemExit) as e:     # thiếu logo / trang không chụp được: bỏ qua, dựng tiếp
             log(f"Không lấy được logo {a.get('source')}: {e}")
     srcs_f.write_text(json.dumps(srcs, ensure_ascii=False, indent=1), encoding="utf-8")
     (pdir / "article.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")

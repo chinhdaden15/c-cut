@@ -1,5 +1,9 @@
 # Changelog — voice-to-motion
 
+## 1.9.2 — 2026-12-18
+- Cảnh mới `m_portrait`: người thật được nhắc tên → ảnh chân dung THẬT đen trắng trên mẩu giấy xé mép + băng dính, bay lên đúng lúc nói tên; vai trò Playfair nghiêng sát trên tên Anton gradient; 1–3 người, bố cục riêng cho 9:16 và 16:9 (tên không chạm phụ đề).
+- Kiểm `entities.json`: người thật (kind person hoặc lý do kiểu “nhà khoa học”, “không dùng ảnh người”) KHÔNG được ghi `not_entity` → LỖI, phải tìm ảnh chân dung (Wikimedia CC/PD, URL nguồn). Ảnh trong `m_portrait` được tính là ảnh thật của người đó; phụ đề không còn bị tính là chữ trên hình.
+
 ## 1.9.1 — 2026-12-11
 - Bản đồ `mapdraw`: Hoàng Sa, Trường Sa hiện THEO TỶ LỆ (Việt Nam cao ≥ 25% vùng vẽ → chấm đảo, ≥ 40% → thêm nhãn; châu lục / thế giới → không vẽ; `islands=` để ép). Trước đây đảo KHÔNG hiện (thuộc tính SVG `stroke-linejoin=round/>` thiếu ngoặc kép làm thẻ viền không đóng, chấm đảo bị lồng vào trong) — đã sửa cả 4 chỗ trong `thagent/fx.py`; chấm đảo to hơn, nhãn rõ hơn, tự lật sang trái khi gần mép phải; đảo hiện bằng độ mờ (không `scale` trên SVG).
 - Chữ dẫn đứng SÁT chữ chính trong `m_title` / `m_object` (bù `margin-top` âm cho khoảng đệm chừa dấu chồng; chữ dẫn nằm lớp trên).

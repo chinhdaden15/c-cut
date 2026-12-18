@@ -28,11 +28,19 @@ import unicodedata
 from pathlib import Path
 
 FILE = "entities.json"
+# lý do not_entity cho thấy đang né ảnh NGƯỜI (đã bỏ dấu, chữ thường — xem norm)
+PERSON_WHY = ("anh nguoi ", "nguoi that", "nha khoa hoc", "nha vat ly", "nha thien van", "nhan vat", "chan dung", "ca nhan",
+              "nguoi noi tieng", "danh nhan", "ten nguoi", "ceo", "nha sang lap", "tac gia")
 
 
 def norm(t: str) -> list[str]:
     t = unicodedata.normalize("NFC", str(t)).lower()
     return [x for x in re.split(r"[^\w]+", t) if x]
+
+
+def _plain(t) -> str:
+    t = unicodedata.normalize("NFD", str(t or "").lower().replace("đ", "d"))
+    return " ".join(norm("".join(c for c in t if unicodedata.category(c) != "Mn")))
 
 
 def load(pdir) -> list[dict] | None:
@@ -157,6 +165,11 @@ def check(pdir, words: list[tuple[str, float]], scenes: list[dict], real_ok, uni
     out, src = [], sources(pdir)
     lead = LEAD if unit == "s" else LEAD * 30
     dismissed = [e for e in ents if e.get("not_entity")]
+    for e in dismissed:                                          # người thật có tên → BẮT BUỘC ảnh chân dung thật (m_portrait), không được né
+        why = " " + _plain(e.get("not_entity")) + " "
+        if e.get("kind") == "person" or any(f" {k.strip()} " in why for k in PERSON_WHY):
+            out.append(("error", f"{e['name']}: người thật được nhắc tên không được ghi not_entity (“{e['not_entity']}”) — tìm ảnh chân dung thật "
+                                 "(Wikimedia Commons CC/PD, ghi URL trang nguồn), khai kind person + photos, dựng bằng m_portrait"))
     ents = [e for e in ents if not e.get("not_entity")]
     names = {n: e for e in ents for n in [e.get("name", ""), *(e.get("aka") or [])] if n}
     for e in ents:

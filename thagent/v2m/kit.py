@@ -253,6 +253,9 @@ class Kit:
             return True
         side = getattr(self, "side_media", None)         # cảnh không có ảnh / video / bản đồ đặt cạnh chữ → căn giữa cả khung
         i = len(self.scenes) - 1                          # (chia cột trái chữ / phải hình chỉ khi có hình; chỉ chữ + thẻ thì lệch)
+        st = getattr(self, "side_text", None)            # cảnh KHÔNG có chữ (tiêu đề / mô tả) bên trái → hình / trang báo căn GIỮA khung,
+        if st is not None and i < len(st) and not st[i]:  # không nằm lệch cột phải để trống nửa trái
+            return True
         return side is not None and i < len(side) and not side[i]
 
     def zone(self, name):
@@ -860,7 +863,10 @@ class Scene:
                 im["src"] = str(K.pdir / im["src"])
         if p.get("at"):                                  # mốc tuyệt đối (giây voice) → tính từ đầu cảnh
             p["at"] = [round(float(a) - t0, 3) for a in p["at"]]
-        for key in ("pins", "lines", "labels"):           # mẫu toàn khung (thagent/fx.py, m_object): mốc từng ghim / cụm chữ / nhãn
+        for pp in p.get("people") or []:                 # m_portrait: ảnh chân dung trong dự án
+            if isinstance(pp, dict) and isinstance(pp.get("image"), str) and Path(pp["image"]).suffix and not Path(pp["image"]).is_absolute():
+                pp["image"] = str(K.pdir / pp["image"])
+        for key in ("pins", "lines", "labels", "people"):  # mẫu toàn khung (thagent/fx.py, m_object, m_portrait): mốc từng ghim / cụm chữ / nhãn / người
             p[key] = [dict(x, at=round(float(x["at"]) - t0, 3)) if isinstance(x, dict) and "at" in x else x for x in p.get(key) or []] or p.get(key)
         if p.get("hit_at") is not None and t1 is not None:   # hit_at = giây TỪ ĐẦU CẢNH; lỡ đưa giây voice (≥ độ dài cảnh) → đổi, kẻo số đếm chưa tới đích đã sang cảnh
             h = float(p["hit_at"])
@@ -916,6 +922,7 @@ class Scene:
         ics += [str(x) for x in (p.get("icons") or []) if isinstance(x, str)]
         oid = self.add({"type": "hf", "kind": kind, "full": kind in FX.FULL, "space": "screen", "layer": -20,   # trên nền b-roll (-40), dưới chữ
                         "_icons": ics,
+                        "_photos": [str(pp["image"]) for pp in p.get("people") or [] if isinstance(pp, dict) and pp.get("image")],   # ảnh THẬT người được nhắc tên (kiểm entities)
                         "spec": {"layers": [M.layer(sc, K.W, K.H, D)]},
                         "beats": M.beats(sc, D)}, t0, style="fade", d=0.01)
         self.hide(oid, t1, "fade", 0.01)
@@ -1020,8 +1027,8 @@ class Scene:
     def image(self, src, t, label=None, source=None, region="main", w=None, h=None) -> str:
         """ảnh thật (bắt buộc ghi nguồn) hoặc ảnh minh họa có nhãn."""
         K = self.K
-        x, y = K.F.center(region) if not K.centered() else ((K.zone(region)[0] + K.zone(region)[2]) / 2, (K.zone(region)[1] + K.zone(region)[3]) / 2)
-        w = w or K.F.width(region) * 0.8
+        x, y = K.at_zone(region, 0.5, 0.5)
+        w = w or min(K.F.width(region) * 0.8, (K.zone(region)[2] - K.zone(region)[0]) * 0.8)
         h = h or w * (0.62 if not K.V else 0.75)
         return self.add({"type": "image", "src": src, "w": w, "h": h, "r": 24, "label": label, "source": source, "x": x, "y": y - 30,
                          "space": "screen"}, t, "scale", 0.45)
@@ -1632,22 +1639,28 @@ def build(builder_file, content, fmts=None, theme="dark", project_id=None):
     pdir = Path(builder_file).resolve().parent
     want = [a for a in sys.argv[1:] if a in ("9x16", "16x9")] or list(fmts or ("9x16", "16x9"))
     want.sort(key=lambda f: f != "9x16")                  # dọc trước: biết cảnh nào có hình đặt cạnh chữ cho bố cục ngang
-    side = None
+    side = stext = None
     for f in want:
         K = Kit(pdir, f, theme, project_id)
         if f == "16x9":
             if side is None:                              # chỉ dựng ngang: chạy nháp một lượt để biết cảnh nào có hình
                 D = Kit(pdir, f, theme, project_id)
                 content(D)
-                side = _side_media(D)
-            K.side_media = side
+                side, stext = _side_media(D), _side_text(D)
+            K.side_media, K.side_text = side, stext
         content(K)
         if f == "9x16":
-            side = _side_media(K)
+            side, stext = _side_media(K), _side_text(K)
         print("ok", K.save())
 
 
 SIDE_MEDIA = {"image", "video", "basemap", "map", "geo", "region", "bars"}
+
+
+def _side_text(K) -> list[bool]:
+    """mỗi cảnh: có chữ trên hình (tiêu đề / mô tả / số) chiếm cột trái khi dựng ngang — phụ đề, nguồn ảnh không tính."""
+    return [any(o.get("type") == "text" and o.get("space") == "screen" and o.get("role") not in ("caption", "source", "news_source")
+                and not o.get("parent") for o in s.objs) for s in K.scenes]
 
 
 def _side_media(K) -> list[bool]:

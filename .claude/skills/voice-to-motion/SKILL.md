@@ -1,6 +1,6 @@
 ---
 name: voice-to-motion
-version: 1.9.1
+version: 1.9.2
 description: Dựng hoặc chỉnh sửa video motion graphic minh họa từ voice thu sẵn, ưu tiên tiếng Việt và bất động sản. Dùng khi người dùng yêu cầu biến file voice/audio thành video giải thích, infographic động, bản đồ/sơ đồ có diễn hoạt hoặc sửa một đoạn của video đã dựng. Tự phân tích, lập storyboard nội bộ, dựng, kiểm tra và xuất final mà không dừng duyệt. Không tự kích hoạt để tạo voice từ kịch bản, phân tích mẫu đơn thuần hoặc xây app khi chưa được yêu cầu.
 ---
 
@@ -49,6 +49,7 @@ chữ khít, vật thật cắt nền đen trắng, trang trí nhỏ ở mép, c
 |---|---|---|
 | mở đầu, tiêu đề ý, câu khẳng định ngắn | `s.mg("m_title", t0, t1, lead="chữ nhỏ dẫn", word="CHỮ CHÍNH", sub="dòng phụ", style="underline"\|"red"\|"box"\|"serif"\|"glow", image="assets_web/c_x.png", circle="acc", at=[lead, word, sub, image])` | chữ CHÍNH 1–2 từ (≤ 12 ký tự), lead 2–4 từ (tự tách hai đầu dòng), sub ≤ 5 từ |
 | một vật cụ thể + vài đặc điểm | `s.mg("m_object", …, image=…, lead=…, word=…, labels=[{"text","at"}…], circle=…)` | ≤ 4 nhãn, mỗi nhãn ≤ 3 từ, `at` = lúc nói |
+| người thật được nhắc tên (nhà khoa học, nhân vật lịch sử, CEO…) | `s.mg("m_portrait", t0, t1, people=[{"image": "assets_web/p_ten.jpg", "name": "Arno Penzias", "role": "nhà vật lý", "year": "BELL LABS · 1965", "at": giây nói tên}, …])` | 1–3 người; ảnh chân dung THẬT (Wikimedia CC/PD, ghi URL nguồn), xé giấy đen trắng + băng dính; entities.json kind person + photos — KHÔNG ghi not_entity |
 | câu suy ngẫm / triết lý / chuyển ý | `s.mg("m_words", …, lines=[{"text","at","hl"}…], style="serif"?, size="big"?)` | ≤ 4 dòng, mỗi dòng ≤ 6 từ, `hl` = cụm cần nhấn |
 | nhóm người, lựa chọn, giao nhau, một trong số nhiều | `s.mg("m_nodes", …, mode="people"\|"fan"\|"venn", n, items, hl, top, bottom, at)` | sơ đồ chấm + nét mảnh kiểu Vanquish; fan / people: hiện xong thì một con trỏ sáng quét trái → phải, quay ngược, chậm dần rồi khoá vào mục `hl` (`hop=False` để tắt) |
 | trước / sau, rẻ / đắt, A vs B | `s.mg("m_compare", …, a={label,value\|image,sub}, b={…}, title, verdict, at=[a,b,kết])` | b là bên "thắng" (nhãn đỏ) |

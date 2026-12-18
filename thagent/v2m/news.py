@@ -191,7 +191,8 @@ def news_page(s, i: int, t: float, until: float | None = None, region="main", zo
     kx = max(-1.0, min(1.0, (focus[0] - 0.5) * 2 / k))
     ky = max(-1.0, min(1.0, (focus[1] - 0.5) * 2 / k))
     x, y = K.at_zone(region, 0.5, 0.5)
-    w = K.F.width(region) * (0.9 if K.V else 0.86)
+    zx0, zy0, zx1, zy1 = K.zone(region)                 # vùng THẬT (căn giữa khi cảnh không có chữ bên trái)
+    w = min((zx1 - zx0) * (0.9 if K.V else 0.86), (zy1 - zy0) * 0.95 / (0.72 if K.V else 0.62))
     h = w * 0.72 if K.V else w * 0.62
     oid = s.add({"type": "image", "src": f, "w": w, "h": h, "r": 20, "space": "screen", "x": x, "y": y - 20, "shadow": 0.45,
                  "kb": {"z": [1.0, zoom], "pan": [0, 0, kx, ky]}, "layer": 4, "news_page": True}, t, "up", 0.5)

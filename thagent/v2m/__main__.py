@@ -229,8 +229,11 @@ def validate(pdir: Path) -> list[tuple[str, str]]:
         ws = [(w["text"], float(w["start"])) for w in tr.get("words", [])]
         scs = [{"id": sc["id"], "t0": sc["start_s"], "t1": sc["end_s"],
                 "images": [{"file": Path(str(o["src"])).name, "label": o.get("label", ""), "real": o.get("label") == "Hình ảnh thực tế"}
-                           for o in tl.objs.values() if o["type"] in ("image", "video") and o.get("_scene") == sc["id"] and "assets_web/" in str(o.get("src", ""))],
-                "text": " · ".join(str(o.get("text", "")) for o in tl.objs.values() if o["type"] == "text" and o.get("_scene") == sc["id"])}
+                           for o in tl.objs.values() if o["type"] in ("image", "video") and o.get("_scene") == sc["id"] and "assets_web/" in str(o.get("src", ""))]
+                          + [{"file": Path(f).name, "label": "", "real": True} for o in tl.objs.values()           # m_portrait: chân dung thật
+                             if o["type"] == "hf" and o.get("_scene") == sc["id"] for f in o.get("_photos") or [] if "assets_web" in str(f)],
+                "text": " · ".join(str(o.get("text", "")) for o in tl.objs.values() if o["type"] == "text" and o.get("_scene") == sc["id"]
+                                 and o.get("role") != "caption")}       # phụ đề = lời nói (đã kiểm qua mốc từ), không phải chữ trên hình
                for sc in tl.scenes]
         out += E.check(pdir, ws, scs, lambda im: im["real"])
     except FileNotFoundError:

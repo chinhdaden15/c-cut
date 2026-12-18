@@ -18,6 +18,8 @@ Mẫu (mốc "at" = GIÂY từ đầu cảnh; theme "dark"|"paper"; over true đ
              at [lead, word, sub, image]
   m_words    lines [{text, at, hl}] (≤4) — câu nhỏ giữa khung hiện từng từ, từ hl đậm + đỏ (style serif → nghiêng có chân); size "big"
   m_object   image, lead, word, labels [{text, at}] (≤4, chú thích có đường dẫn mảnh chỉ vào vật), circle, at [vật]
+  m_portrait people [{image, name, role, year, at}] (1–3) — NGƯỜI THẬT được nhắc tên: ảnh chân dung thật đen trắng trên mẩu giấy
+             xé mép + băng dính, tên Anton gradient, vai trò Playfair nghiêng sát trên tên; lead / word = tiêu đề chung (tuỳ chọn)
   m_nodes    mode fan|venn|people, n (số nút / người), items [nhãn], hl (chỉ số nút nhấn), top "câu trên", bottom "câu dưới", at [...]
   m_compare  a {label, value, sub, image}, b {…}, title, at [a, b, kết]
   m_number   value_to, decimals, prefix, unit, title (lead), sub, hit_at
@@ -37,7 +39,7 @@ from functools import lru_cache
 from pathlib import Path
 
 ACC = "#FF3B30"
-KINDS = {"m_title", "m_words", "m_object", "m_nodes", "m_compare", "m_number", "m_steps", "m_chart"}
+KINDS = {"m_title", "m_words", "m_object", "m_portrait", "m_nodes", "m_compare", "m_number", "m_steps", "m_chart"}
 
 
 def E(s) -> str:
@@ -520,6 +522,96 @@ def t_object(sc, V, D=None):
     return _frame(sc, V, html), _js(body, D)
 
 
+# ------------------------------------------------------------------ m_portrait — ảnh người thật trên mẩu giấy xé mép
+def _torn(seed: str, jag=1.6, n=26) -> str:
+    """clip-path đa giác mép giấy xé: 4 cạnh lởm chởm ngẫu nhiên (cố định theo seed), cạnh dưới xé sâu hơn."""
+    r = random.Random(seed)
+    pts = []
+    for i in range(n):                                          # trên: trái → phải
+        pts.append((i / (n - 1) * 100, r.uniform(0, jag)))
+    for i in range(1, n // 2):                                  # phải: trên → dưới
+        pts.append((100 - r.uniform(0, jag * .8), i / (n // 2) * 100))
+    for i in range(n):                                          # dưới (xé sâu, răng cưa to): phải → trái
+        pts.append((100 - i / (n - 1) * 100, 100 - r.uniform(0, jag * 2.6) - (r.random() < .25) * r.uniform(1, 3)))
+    for i in range(1, n // 2):                                  # trái: dưới → trên
+        pts.append((r.uniform(0, jag * .8), 100 - i / (n // 2) * 100))
+    return "polygon(" + ",".join(f"{x:.2f}% {y:.2f}%" for x, y in pts) + ")"
+
+
+CSS += """
+.mz .tp{position:absolute;filter:drop-shadow(0 calc(22px*var(--s)) calc(30px*var(--s)) rgba(0,0,0,.5))}
+.mz .tpp{position:absolute;inset:0;background:#EEEAE1;padding:calc(18px*var(--s)) calc(18px*var(--s)) calc(30px*var(--s))}
+.mz .tpp::after{content:"";position:absolute;inset:0;background-image:var(--grn);background-size:calc(160px*var(--s));opacity:.16;mix-blend-mode:multiply}
+.mz .tpi{position:relative;width:100%;height:100%;overflow:hidden;background:#222}
+.mz .tpi>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;filter:grayscale(1) contrast(1.18) brightness(1.02)}
+.mz .tpi::after{content:"";position:absolute;inset:0;background-image:var(--grn);background-size:calc(120px*var(--s));opacity:.22;mix-blend-mode:overlay}
+.mz .tape{position:absolute;left:50%;top:calc(-16px*var(--s));width:34%;height:calc(46px*var(--s));transform:translateX(-50%) rotate(-3deg);
+ background:rgba(236,228,205,.78);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.mz .tpn{position:absolute;white-space:nowrap;text-align:center}
+.mz .tpn .mono{display:block}
+.mz .w2{display:inline-block;white-space:pre}     /* tên / vai trò: không tính vào thời gian giữ đọc theo số chữ (.w) */
+.mz .big .w2{background-image:var(--gr);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+ padding-top:.26em;padding-bottom:.12em;line-height:1.04}
+"""
+
+
+def t_portrait(sc, V, D=None):
+    """người thật được nhắc tên (nhà khoa học, nhân vật lịch sử, CEO…): ảnh chân dung THẬT đen trắng trên mẩu giấy xé mép, băng dính,
+    tên Anton gradient + vai trò Playfair nghiêng sát trên tên. people [{image, name, role, year, at}] (1–3); lead / word = tiêu đề chung."""
+    W, H = _geom(sc, V)
+    ppl = [dict(p) for p in (sc.get("people") or []) if isinstance(p, dict)][:3]
+    if not ppl and sc.get("image"):
+        ppl = [{"image": sc.get("image"), "name": sc.get("name") or sc.get("word", ""), "role": sc.get("role") or sc.get("lead", "")}]
+    n = max(1, len(ppl))
+    grn = _grain()
+    # bố cục: (tâm x %, tâm y %, rộng px, góc xoay) — dọc: 1 người to giữa, 2 người lệch so le chéo, 3 người quạt; ngang: xếp hàng
+    if V:
+        lay = {1: [(50, 38, 580, -2.5)], 2: [(33, 33, 400, -4.5), (67, 47, 400, 3.5)],       # chừa dải phụ đề (~72% trở xuống)
+               3: [(26, 34, 320, -5), (50, 45, 320, 2), (74, 34, 320, 5)]}[n]
+    else:
+        lay = {1: [(50, 39, 380, -2.5)], 2: [(38, 38, 340, -4), (62, 40, 340, 3.5)],      # ngang: tên + năm xong trước dải phụ đề (~82%)
+               3: [(28, 38, 290, -4.5), (50, 41, 290, 2), (72, 38, 290, 4.5)]}[n]
+    html = ""
+    for i, (p, (cx, cy, w, rot)) in enumerate(zip(ppl, lay)):
+        h = w * 1.28
+        img = _img(p.get("image"))
+        x0, y0 = cx * W / 100 - w / 2, cy * H / 100 - h / 2
+        html += (f'<div class="tp tp{i}" style="left:{px(x0)};top:{px(y0)};width:{px(w)};height:{px(h)};transform:rotate({rot}deg)">'
+                 f'<div class=tpp style="clip-path:{_torn(str(p.get("name", "")) + str(i))}"><div class=tpi>'
+                 + (f'<img src="{img}">' if img else "") + '</div></div><div class=tape></div></div>')
+        name = str(p.get("name") or "")
+        role = str(p.get("role") or "")
+        yr = str(p.get("year") or "")
+        ns = _fit(name, (100 if n == 1 else 78 if n == 2 else 58) if V else (80 if n == 1 else 62 if n == 2 else 50), max(w * 1.15, 300) if n > 1 else W * (SAFE if V else .6), weight=400, ls=.012)
+        ny = y0 + h + 34 if not (V and n == 2 and i == 0) else y0 - 30 - ns * 1.7 - (ns * .42 if role else 0)
+        if V and n == 2 and i == 0:                # người trên-trái: tên đặt TRÊN ảnh (dưới là ảnh người thứ hai), đáy khối cách mép ảnh
+            ny = max(120, y0 - 48 - ns * (1.94 if role else 1.22) - (34 if yr else 0))   # đủ chỗ cho băng dính nhô lên
+        bw = w * 1.3 if n > 1 else W * .9         # khối tên chỉ rộng theo thẻ — hai người cạnh nhau không chồng khối
+        html += (f'<div class="tpn tpn{i}" style="left:{px(cx * W / 100 - bw / 2)};width:{px(bw)};top:{px(ny)}">'
+                 + (f'<div class=lead style="font-size:{px(max(40, ns * .55))};position:relative;z-index:2">{_words(role, "w2")}</div>' if role else "")
+                 + f'<div class="big" style="font-size:{px(ns)};margin-top:{px(-ns * .2)}">{_words(name, "w2 nw")}</div>'
+                 + (f'<span class=mono style="font-size:{px(22)};margin-top:{px(6)}">{E(yr)}</span>' if yr else "") + '</div>')
+    head = ""
+    if sc.get("word") and ppl:
+        size = _fit(str(sc["word"]), 120 if V else 96, W * (SAFE if V else .8), weight=400, ls=.012)
+        lead = str(sc.get("lead") or "")
+        head = (f'<div class=th0 style="position:absolute;left:0;right:0;top:{6 if V else 4}%;text-align:center">'
+                + (f'<div class=lead style="font-size:{px(max(36, size * .34))};position:relative;z-index:2">{_words(lead)}</div>' if lead else "")
+                + f'<div class="big" style="font-size:{px(size)};margin-top:{px(4 - size * .2)}">{_words(sc["word"], "w hw")}</div></div>')
+    body = "SLAM(Q('.th0 .hw'),.1);WI(Q('.th0 .lead .w'),.05,.1);" if head else ""
+    for i, p in enumerate(ppl):
+        t = float(p.get("at", _at(sc, i, .15 + i * .7)))
+        rot = lay[i][3]
+        body += (f"tl.fromTo(q('.tp{i}'),{{y:{int(H)},rotation:{rot + (9 if i % 2 else -9)},opacity:0}},"     # chờ hẳn ngoài khung, chưa tới lượt không lộ
+                 f"{{y:0,rotation:{rot},opacity:1,duration:.7,ease:'back.out(1.25)'}},{t:.3f});"
+                 f"tl.from(q('.tp{i} .tape'),{{opacity:0,y:-30,duration:.25,ease:'power2.out'}},{t + .55:.3f});"
+                 f"tl.to(q('.tp{i}'),{{y:-12,rotation:{rot + (.8 if i % 2 else -.8)},duration:DD,ease:'sine.inOut'}},{t + .7:.3f});"
+                 f"WI(Q('.tpn{i} .lead .w2'),{t + .35:.3f},.07);SLAM(Q('.tpn{i} .nw'),{t + .5:.3f});"
+                 f"if(q('.tpn{i} .mono'))tl.from(q('.tpn{i} .mono'),{{opacity:0,duration:.3}},{t + .8:.3f});")
+    html = f'<div style="--grn:url({grn});position:absolute;inset:0">{head}{html}</div>'
+    return _frame(sc, V, html), _js(body, D)
+
+
 # ------------------------------------------------------------------ m_nodes — sơ đồ chấm / nét mảnh (kiểu Vanquish)
 def _person(x, y, s, cls):
     return (f'<g class="{cls}" transform="translate({x:.0f},{y:.0f})"><circle cx="0" cy="{-s * 1.05:.0f}" r="{s * 0.42:.0f}"/>'
@@ -799,7 +891,7 @@ def t_chart(sc, V, D=None):
     return _frame(sc, V, html), _js(js, D)
 
 
-T = {"m_title": t_title, "m_words": t_words, "m_object": t_object, "m_nodes": t_nodes, "m_compare": t_compare,
+T = {"m_title": t_title, "m_words": t_words, "m_object": t_object, "m_portrait": t_portrait, "m_nodes": t_nodes, "m_compare": t_compare,
      "m_number": t_number, "m_steps": t_steps, "m_chart": t_chart}
 
 
@@ -813,7 +905,7 @@ def fx_fn(kind):
 
 def beats(sc: dict, D: float) -> list[float]:
     at = [float(x) for x in sc.get("at") or [] if x is not None]
-    for key in ("lines", "labels", "items"):
+    for key in ("lines", "labels", "items", "people"):
         at += [float(x.get("at")) for x in sc.get(key) or [] if isinstance(x, dict) and x.get("at") is not None]
     if sc.get("hit_at"):
         at.append(float(sc["hit_at"]))
@@ -830,6 +922,9 @@ def sfx(sc: dict, D: float) -> list[tuple[float, str, float]]:
         out += [(float((x if isinstance(x, dict) else {}).get("at", .15 + i * .8)), "pop_02", -19.0) for i, x in enumerate(sc.get("lines") or [])]
     elif k == "m_object":
         out += [(float((x if isinstance(x, dict) else {}).get("at", .8 + i * .55)), "pop_05", -18.0) for i, x in enumerate(sc.get("labels") or [])]
+    elif k == "m_portrait":
+        out += [(float((x if isinstance(x, dict) else {}).get("at", .15 + i * .7)) + .62, "hit_03" if i == 0 else "pop_05", -17.0)
+                for i, x in enumerate(sc.get("people") or [])]
     elif k in ("m_steps", "m_nodes"):
         out += [(t, f"pop_0{(i * 3) % 10}", -18.0) for i, t in enumerate([float(x) for x in sc.get("at") or []])]
     elif k == "m_compare":

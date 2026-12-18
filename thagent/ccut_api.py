@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.4"
+APP_VERSION = "3.0.5"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -2036,7 +2036,7 @@ def _run_queue(settings: dict):
             job["stages"] = STAGES_REVIEW
             try:
                 _run_review(item, pid, job, settings, log)
-            except Exception as e:
+            except (Exception, SystemExit) as e:   # SystemExit (báo lỗi của tool) cũng phải đánh dấu hỏng — không kẹt “đang dựng 0%”
                 if _item_failed(item, job, e):
                     break
             continue
@@ -2044,7 +2044,7 @@ def _run_queue(settings: dict):
             job["stages"] = {"gia-tri": STAGES_GT, MM: STAGES_MM, EV: STAGES_EV}.get(item.get("variant"), STAGES_T2V)
             try:
                 _run_t2v(item, pid, job, settings, log)
-            except Exception as e:
+            except (Exception, SystemExit) as e:   # SystemExit (báo lỗi của tool) cũng phải đánh dấu hỏng — không kẹt “đang dựng 0%”
                 if _item_failed(item, job, e):
                     break
             continue
@@ -2052,7 +2052,7 @@ def _run_queue(settings: dict):
             job["stages"] = STAGES_MM_V
             try:
                 _run_mm_voice(item, pid, job, settings, log)
-            except Exception as e:
+            except (Exception, SystemExit) as e:   # SystemExit (báo lỗi của tool) cũng phải đánh dấu hỏng — không kẹt “đang dựng 0%”
                 if _item_failed(item, job, e):
                     break
             continue
@@ -2060,7 +2060,7 @@ def _run_queue(settings: dict):
             job["stages"] = STAGES_V2M
             try:
                 _run_v2m(item, pid, job, settings, log)
-            except Exception as e:
+            except (Exception, SystemExit) as e:   # SystemExit (báo lỗi của tool) cũng phải đánh dấu hỏng — không kẹt “đang dựng 0%”
                 if _item_failed(item, job, e):
                     break
             continue
@@ -2163,7 +2163,7 @@ def _run_queue(settings: dict):
             if pr.exists():
                 pr.replace(c.dir / "plan_ready.used.json")
             notify("ok", f"Xong {item['name']} → {final.name}")
-        except Exception as e:
+        except (Exception, SystemExit) as e:
             for part in c.dir.rglob("*.part*"):                 # dọn file tạm dở dang
                 part.unlink(missing_ok=True)
             if _item_failed(item, job, e):
