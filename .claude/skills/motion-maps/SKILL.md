@@ -1,6 +1,6 @@
 ---
 name: motion-maps
-version: 1.0.1
+version: 1.0.2
 description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu) xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
 ---
 
@@ -23,7 +23,7 @@ Ví dụ đầy đủ, chạy được: `references/vi-du-palm-river/` (lời, d
 | **Text gõ tay / yêu cầu ngắn** ("làm video Palm River") | Tự nghiên cứu (báo chí chính thống: VnExpress, Tuổi Trẻ, Thanh Niên, VIR, Tiền Phong, cổng thông tin nhà nước) → viết lời → đọc giọng. |
 
 Viết lời: KHÔNG nói giá bán (trừ khi người dùng yêu cầu); nói hạ tầng, tiền (vốn, thương vụ), dự án xung quanh, tiến độ. Số liệu một nguồn → "khoảng", "dự kiến";
-tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết trong `[ ]` để đọc giọng Anh; viết "héc-ta", "ki-lô-mét".
+tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết bình thường, KHÔNG để trong `[ ]` (app bỏ chữ trong ngoặc vuông khi đọc); viết tắt là từ đọc liền (SOHO) app tự đọc liền; viết "héc-ta", "ki-lô-mét".
 
 ## 2. Chia cảnh: BẢN ĐỒ ~60–70% · MOTION GRAPHIC ~30–40%
 - **Bản đồ** chỉ khi câu nói về VỊ TRÍ / khoảng cách / hạ tầng trên mặt đất: ranh dự án, "nằm trong khúc sông", "sát cao tốc", nút giao, ga metro,
@@ -75,6 +75,33 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết tr
   `UnsharpMask(1.4, 70, 2)` sau khi tải (`references/vi-du-palm-river/hd_plates.py`). Bản đồ nền đã cài sẵn: vn_base (z8), hcm_wide,
   hanoi_wide, danang_wide (z13) — dùng cho cảnh toàn quốc / toàn thành phố, không cần tải.
 - Toạ độ: OSM (geocode / Overpass `scripts/osm.py`), KHÔNG tự nhớ toạ độ. Nút giao, cầu, cao tốc lấy hình học OSM.
+- **Địa danh có tên trong lời (BẮT BUỘC từng cái, không được bỏ thành thẻ chữ):** phân khu / dự án lân cận đã công bố (vd Masteri Grand View),
+  phố thương mại (SOHO), trường, sân vận động, TTTM, ga… Lần lượt:
+  1. `python scripts/osm.py find <out.json> "<tên>|<tên tiếng Anh>|<tên viết liền>" <lat> <lon> 3000` — tính cả trạm xe buýt / điểm mang tên nó
+     ("The Global City - Soho Art Avenue" = vị trí phố SOHO);
+  2. không có trên OSM (dự án mới) → THÔNG TIN VỊ TRÍ TRÊN GOOGLE / BÁO: WebSearch "<tên> vị trí" / "<tên> địa chỉ" / "mặt bằng tổng thể
+     <khu đô thị>" → đọc mô tả ("góc đường Đỗ Xuân Hợp và Liên Phường", "mặt tiền đường X", "cạnh công viên Y"), link Google Maps trong
+     bài (toạ độ dạng `@10.80,106.77` hoặc `!3d10.80!4d106.77`), ảnh mặt bằng của chủ đầu tư → đổi thành toạ độ thật:
+     `python scripts/osm.py corner <out.json> "<đường X>" "<đường Y>" <lat> <lon>` (giao lộ hai đường) hoặc `find` (điểm / công viên).
+     Vd Masteri Grand View: báo ghi "góc Đỗ Xuân Hợp × Liên Phường" → corner ra 10.8038,106.7784 = cụm tháp ở góc đó trên ảnh vệ tinh;
+  2b. ĐỐI CHIẾU ảnh vệ tinh: vẽ điểm lên plate (`tgc_lot`…) và Read — phải thấy đúng công trình (tháp đổ bóng, dãy nhà phố, công trường)
+     rồi mới khoanh lô theo mép đất thấy trên ảnh; ghi nguồn mô tả + cách suy ra vào result.json "checked";
+  3. KHOANH LÔ = PEN TOOL BÁM ĐƯỜNG — `scripts/lot.py` (không ước chừng hình bao quanh nhà, không dò trên ảnh thu nhỏ):
+     a. `lot.py osm <rmap> <plate_z18> roads.json` (lưới đường OSM trong plate) → `lot.py crop … <lat> <lon> c.jpg 300 roads.json` → Read:
+        ảnh GỐC + lưới px + tim đường OSM; xác định CON ĐƯỜNG BAO quanh lô / khu;
+     b. ghi `rough.json` = điểm neo đặt ở các NGÃ GIAO của đường bao (theo vòng; khu có bậc thì thêm neo ở bậc) →
+        `lot.py snap … rough.json roads.json lots.json --inset=<m>`: neo hít vào nút giao, ranh chạy THEO ĐÚNG đường giữa hai neo,
+        tự bỏ răng cưa ở nút giao; `--inset` ≈ nửa lòng đường (lô cao tầng 6–10, khu nhà phố 4–6) để ranh nằm MÉP VỈA HÈ — hai lô hai
+        bên một con đường KHÔNG được chạm nhau giữa đường;
+     c. `lot.py check … lots.json chk.jpg roads.json [--khu]` → Read soi TỪNG CẠNH (không lấn lòng đường / dải cây, không cắt dãy nhà,
+        không ôm đất trống; lô đơn: báo LỖI khi lấn đường quá nửa lòng + 3 m) → `lots_local.json` = toạ độ mét cho duan.json (`areas`).
+     Nhà cao tầng trên ảnh vệ tinh NGẢ (nóc lệch khỏi chân) → bám ĐƯỜNG / hàng rào, không bám nóc nhà. Lô không giáp đường (đất trống
+     giữa khu) mới dò tay trên ảnh gốc (`crop`) rồi `check`.
+     Không tô dải đường OSM dày đè lên ranh lô (hình học OSM lệch ảnh vệ tinh vài mét → trông như lô lệch); chỉ biết điểm → ghim `PinPhoto`. Cả hai đều có callout ẢNH THẬT của nơi đó (ảnh báo /
+     chủ đầu tư, ghi nguồn chân video) — tiện ích đã xây (SOHO, TTTM, trường) phải ảnh thật, không phối cảnh;
+  4. tìm hết các bước mà vẫn không định vị được → cảnh motion graphic toàn màn có ẢNH THẬT của nơi đó (không chỉ thẻ chữ + icon), ghi lý do vào
+     result.json "blocked". "Không có toạ độ" chưa qua bước 1–2b là LỖI.
+- Ảnh tĩnh: chụp một lượt CẢ video và Read trước khi ghi plan_ready.json — kể cả khi app nhắc chốt (lời nhắc chốt không miễn bước này).
 - **Ranh dự án dò tay trên tấm lot**: vẽ lên ảnh phóng to 2–4× có lưới (cách làm trong `vi-du-palm-river/prep_pr2.py`), dò SÁT MÉP ĐẤT:
   mép nước sông, mép đường — không bo tròn cả khối, KHÔNG lấn lên đường chung. Phân khu con (vd Palm River) dò phía TRONG mép đường nội khu
   và kiểm diện tích (shoelace) khớp số công bố ±10%. Đối chiếu flycam để chọn đúng lô (ghim bản đồ của chủ đầu tư có thể sai).

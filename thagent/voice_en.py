@@ -62,6 +62,89 @@ def is_english(text: str) -> bool:
     return known / len(words) >= 0.7
 
 
+_TOK = re.compile(r"[A-Za-zÀ-ỹĐđ][A-Za-zÀ-ỹĐđ'’-]*|\d[\d.,]*|[^\sA-Za-zÀ-ỹĐđ\d]+|\s+")
+
+
+def _en_word(w: str, lex: dict) -> int:
+    """2 = chắc tiếng Anh (không dấu, không phải âm tiết Việt); 1 = có thể (viết hoa, có trong từ điển Anh, dáng âm tiết Việt:
+    The, Sun, Park, Home…) — chỉ nhập cụm khi đứng cạnh từ chắc Anh; 0 = tiếng Việt."""
+    from .vi_norm import is_vi_syllable
+    if not re.fullmatch(r"[A-Za-z][A-Za-z'’-]*", w) or _VI.search(w):
+        return 0
+    parts = [x for x in re.split(r"[-'’]", w) if x]
+    if any(not is_vi_syllable(x) for x in parts if len(x) > 1) and (_look(w, lex) or w[0].isupper() or len(w) > 3):
+        return 2
+    if w[0].isupper() and _look(w, lex) and w.lower() not in _VI_PLAIN:
+        return 1
+    if w.lower() in _GLUE:                               # từ nối giữa hai từ Anh (All-in-One, Fit For More, Lord of the Rings)
+        return 1
+    return 0
+
+
+_GLUE = {"in", "of", "for", "the", "and", "on", "at", "to", "by", "with", "a", "an", "or", "is"}
+
+
+def has_english(text: str) -> bool:
+    lex = _lex()
+    return any(_en_word(t, lex) == 2 for t in re.findall(r"[A-Za-z][A-Za-z'’-]*", text or ""))
+
+
+def split_mixed(text: str) -> list[tuple[str, str]]:
+    """câu Việt xen Anh → [("vi"|"en", đoạn)]: cụm tiếng Anh = các từ Anh liền nhau (cho phép “The”, “Sun” viết hoa đứng cạnh);
+    dấu câu theo đoạn trước. Đoạn Việt không có chữ (chỉ dấu) nhập vào đoạn kề."""
+    lex = _lex()
+    toks = _TOK.findall(text or "")
+    kind = []
+    for t in toks:
+        kind.append(_en_word(t, lex) if t.strip() and re.match(r"[A-Za-z]", t) else (-1 if not t.strip() or not re.search(r"\w", t) else 0))
+    # từ “có thể Anh” (1) chỉ thành Anh khi cụm (bỏ qua khoảng trắng / dấu nối) có từ chắc Anh (2)
+    words = [i for i, k in enumerate(kind) if k >= 0]
+    lang = {}
+    j = 0
+    while j < len(words):
+        if kind[words[j]] >= 1:
+            k = j
+            while k + 1 < len(words) and kind[words[k + 1]] >= 1 and all(kind[x] == -1 and not re.search(r"[,;:.!?…]", toks[x]) for x in range(words[k] + 1, words[k + 1])):
+                k += 1
+            run = words[j:k + 1]
+            en = any(kind[x] == 2 for x in run)
+            for x in run:
+                lang[x] = "en" if en else "vi"
+            j = k + 1
+        else:
+            lang[words[j]] = "vi"; j += 1
+    segs: list[list] = []
+    for i, t in enumerate(toks):
+        l = lang.get(i) or (segs[-1][0] if segs else "vi")
+        if segs and segs[-1][0] == l:
+            segs[-1][1] += t
+        else:
+            segs.append([l, t])
+    out = [(l, t.strip()) for l, t in segs if t.strip()]
+    merged: list[list] = []
+    for l, t in out:                                     # đoạn chỉ có dấu câu → dính vào đoạn trước
+        if merged and not re.search(r"\w", t):
+            merged[-1][1] += t
+        else:
+            merged.append([l, t])
+    # đoạn Việt ≤ 2 chữ (VieNeu đọc một hai chữ đứng riêng bị lắp bắp) → cụm Anh kề (cụm ngắn hơn) cho VieNeu đọc chung câu
+    while True:
+        bad = next((i for i, (l, t) in enumerate(merged) if l == "vi" and len(re.findall(r"\w+", t)) <= 2 and len(merged) > 1), None)
+        if bad is None:
+            break
+        nb = [j for j in (bad - 1, bad + 1) if 0 <= j < len(merged) and merged[j][0] == "en"]
+        j = min(nb, key=lambda k: len(re.sub(r"\W", "", merged[k][1])))
+        merged[j][0] = "vi"
+        m2: list[list] = []
+        for l, t in merged:
+            if m2 and m2[-1][0] == l:
+                m2[-1][1] += " " + t
+            else:
+                m2.append([l, t])
+        merged = m2
+    return [(l, t) for l, t in merged]
+
+
 # ---------------- chữ → âm (misaki) ----------------
 def _lex() -> dict:
     global _LEX
@@ -77,7 +160,16 @@ def _pick(v):
     return v.get("DEFAULT") or next(iter(v.values())) if isinstance(v, dict) else v
 
 
+# tên riêng / thương hiệu hay gặp mà từ điển không có (misaki: A=eɪ I=aɪ O=oʊ W=aʊ Y=ɔɪ) — không có thì bị ghép mảnh sai ("Master Eye")
+CUSTOM = {"masteri": "mˈæstəɹi", "masterise": "mˈæstəɹIz", "vinhomes": "vˈɪnhOmz", "vincom": "vˈɪnkɑm", "vingroup": "vˈɪnɡɹup",
+          "cafeland": "kˈæfAlænd", "lumiere": "lumjˈɛɹ", "lumière": "lumjˈɛɹ", "sonasea": "sˈOnəsi", "ecopark": "ˈikOpɑɹk",
+          "novaland": "nˈOvəlænd", "phuquoc": "fu kwˈɑk", "officetel": "ˈɔfɪstɛl", "shophouse": "ʃˈɑphWs", "duplex": "dˈuplɛks",
+          "townhouse": "tˈWnhWs", "midtown": "mˈɪdtWn", "metropole": "mˈɛtɹəpOl", "opus": "ˈOpəs", "cosmo": "kˈɑzmO"}
+
+
 def _look(w: str, lex: dict) -> str | None:
+    if w.lower() in CUSTOM:
+        return CUSTOM[w.lower()]
     for k in (w, w.lower(), w.capitalize(), w.upper()):
         if k in lex and lex[k]:
             return _pick(lex[k])

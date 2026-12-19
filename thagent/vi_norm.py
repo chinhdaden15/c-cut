@@ -184,6 +184,22 @@ def _num_token(tok: str, prev: str) -> str | None:
 CASE_ONLY = {"ai"}    # viết tắt trùng một từ tiếng Việt: chỉ đọc kiểu viết tắt khi viết HOA
 
 
+_ENW = {}
+
+
+def _en_word(w: str) -> bool:
+    """từ IN HOA có trong từ điển tiếng Anh như một TỪ đọc liền (có nguyên âm, phiên âm không phải đánh vần từng chữ)."""
+    k = w.lower()
+    if k not in _ENW:
+        try:
+            from . import voice_en as EN
+            ph = EN._lex().get(k) or ""
+        except Exception:
+            ph = ""
+        _ENW[k] = bool(ph) and bool(re.search(r"[aeiou]", k)) and len(re.findall(r"ˈ|ˌ", ph)) < len(k)
+    return _ENW[k]
+
+
 def _has_vi(w: str) -> bool:
     return any(ord(c) > 127 for c in w)
 
@@ -219,6 +235,8 @@ def _word(w: str) -> str | None:
         return WORDS[w.lower()]
     if _has_vi(w):
         return None
+    if re.fullmatch(r"[A-Z]{3,6}", w) and _en_word(w):      # IN HOA nhưng là TỪ đọc liền (SOHO, NASA, COVID, UNESCO) → đọc như từ, không đánh vần
+        return w.capitalize()
     if re.fullmatch(r"[A-Z]{2,5}", w):                      # chữ viết tắt in hoa → đánh vần kiểu Việt
         return " ".join(LETTER[c] for c in w.lower())
     m = re.fullmatch(r"([A-Z]{2,4})([a-z]{3,})", w)          # "VPcom" kiểu ghép: phần in hoa đánh vần
@@ -263,6 +281,7 @@ def tts_text(text: str) -> str:
             if rep is None:                                  # dãy có số lẫn chữ: đọc từng phần số
                 rep = re.sub(rf"({_NUM})(?:,(\d+))?", lambda q: " " + say_dec(q.group(1), q.group(2)) + " ", core).strip()
                 rep = re.sub(r"\s+", " ", rep.replace("/", " trên ").replace("-", " "))
+                rep = re.sub(r"[A-Za-z]+", lambda q: (LETTER[q.group().lower()] if len(q.group()) == 1 and q.group().isupper() else _word(q.group()) or q.group()), rep)   # "CT2" → "xê tê hai" (không để TTS đoán thành "City")
         elif core:
             rep = _word(core)
             if rep is None and "-" in core and not _has_vi(core):

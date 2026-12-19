@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.5"
+APP_VERSION = "3.0.6"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1211,19 +1211,23 @@ def _tool_count(sess) -> int:
 TOOL_SOFT, TOOL_HARD = 60, 90        # lượt gọi công cụ cho MỘT bước Kế hoạch: mỗi lượt tính lại cả cuộc trò chuyện = tốn giới hạn Claude
 
 
-def _budget(sess, st: dict, job: dict):
+TOOL_MM = (110, 150)                 # Motion Maps: tra OSM từng địa danh, ảnh vệ tinh, ảnh thật từng điểm — cần nhiều lượt hơn
+
+
+def _budget(sess, st: dict, job: dict, item: dict | None = None):
     """ngân sách lượt gọi công cụ: > 60 → nhắc CHỐT; > 90 → ra lệnh dừng sửa, ghi plan_ready.json ngay. Mỗi mức nhắc đúng một lần."""
     n = _tool_count(sess) - st.get("tool0", 0)
-    if n >= TOOL_HARD and not st.get("hard"):
+    soft, hard = TOOL_MM if (item or {}).get("variant") == MM or (item or {}).get("style") == MM else (TOOL_SOFT, TOOL_HARD)
+    if n >= hard and not st.get("hard"):
         st["hard"] = True
         job["log"].append(f"Claude đã dùng {n} lượt công cụ — ra lệnh chốt ngay")
         sess.send(f"ĐÃ DÙNG {n} LƯỢT CÔNG CỤ — QUÁ NHIỀU (tốn giới hạn của người dùng). DỪNG sửa mọi thứ phụ NGAY: cảnh nào còn [error] thì ĐƠN GIẢN HOÁ "
                   "(bỏ khối lỗi, dùng ảnh nền + chữ), chạy verify đúng MỘT lần nữa rồi ghi plan_ready.json bằng bản hiện tại — kể cả còn cảnh báo.", show=False)
-    elif n >= TOOL_SOFT and not st.get("soft"):
+    elif n >= soft and not st.get("soft"):
         st["soft"] = True
         job["log"].append(f"Claude đã dùng {n} lượt công cụ — nhắc chốt")
         sess.send(f"Đã dùng {n} lượt công cụ (mục tiêu ≤ 40). CHỐT: sửa nốt các [error] còn lại trong MỘT lần, chạy verify một lần, rồi ghi plan_ready.json. "
-                  "Không thêm cảnh / hiệu ứng mới, không xem thêm ảnh.", show=False)
+                  "Không thêm cảnh / hiệu ứng mới. Ảnh tĩnh: chụp MỘT lượt cả video và Read để soát (không bỏ bước này).", show=False)
 
 
 def _wait_plan(sess, item, job):
@@ -1235,7 +1239,7 @@ def _wait_plan(sess, item, job):
         if job["cancel"]:
             sess.stop(); raise RuntimeError("cancelled")
         job["activity"] = sess.activity
-        _budget(sess, st, job)
+        _budget(sess, st, job, item)
         if not sess.busy and not sess.plan_ready():
             time.sleep(5)
             if not sess.busy and not sess.plan_ready():

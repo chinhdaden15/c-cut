@@ -259,11 +259,21 @@ def say(text: str, voice_id: str, out: Path | str, speed: float = 1.0) -> Path:
                                  f"{traceback.format_exc()}")
                 except Exception:
                     pass
+        if wav is None and EN.has_english(text):           # câu tiếng Việt XEN tên / cụm tiếng Anh → đoạn Anh đọc bản xứ rồi ghép
+            try:
+                wav = _mixed(text, voice_id, d)
+            except Exception:
+                wav = None
+                try:
+                    import traceback
+                    with open(ROOT / "error.log", "a", encoding="utf-8") as fh:
+                        fh.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} · câu lẫn tiếng Anh ({voice_id}) → đọc bằng VieNeu\n"
+                                 f"{traceback.format_exc()}")
+                except Exception:
+                    pass
     if wav is None:
-        ref = {"speaker_emb": np.asarray(d["speaker_emb"], dtype=np.float32), "codes": np.asarray(d["codes"], dtype=np.int64)}
-        with _LOCK:
-            tts = engine()
-            wav = np.asarray(tts.infer(text, voice=ref, temperature=float(d.get("temperature", 0.7))), dtype=np.float32)
+        text = re.sub(r"\bThe(?= [A-Z][a-z])", "Đờ", text)   # VieNeu đọc "The Global City" thành "thật…" → đọc "Đờ"
+        wav = _vieneu(text, d)
     if d.get("eq"):
         wav = _eq(wav, d["eq"])
     pk = float(np.abs(wav).max()) if len(wav) else 0.0
@@ -280,8 +290,57 @@ def say(text: str, voice_id: str, out: Path | str, speed: float = 1.0) -> Path:
     return out
 
 
+def _vieneu(text: str, d: dict) -> np.ndarray:
+    ref = {"speaker_emb": np.asarray(d["speaker_emb"], dtype=np.float32), "codes": np.asarray(d["codes"], dtype=np.int64)}
+    with _LOCK:
+        tts = engine()
+        return np.asarray(tts.infer(text, voice=ref, temperature=float(d.get("temperature", 0.7))), dtype=np.float32)
+
+
+def _trim(w: np.ndarray, thr: float = 0.012, pad: float = 0.03) -> np.ndarray:
+    a = np.abs(w)
+    i = np.nonzero(a > thr * max(1e-6, float(a.max())) / 0.3)[0] if len(a) else []
+    if not len(i):
+        return w
+    p = int(pad * SR)
+    return w[max(0, i[0] - p): min(len(w), i[-1] + p)]
+
+
+def _mixed(text: str, voice_id: str, d: dict) -> np.ndarray | None:
+    """câu tiếng Việt có tên / cụm tiếng Anh: đoạn Việt → VieNeu; đoạn Anh → giọng bản xứ (Kokoro) đổi sang chất giọng này
+    (Chatterbox VC) — phát âm chuẩn, cùng chất giọng. Ghép: cắt lặng, cân âm lượng theo đoạn Việt, nghỉ ngắn, crossfade 12 ms."""
+    import soundfile as sf
+    from . import voice_en as EN
+    segs = EN.split_mixed(text)
+    if not any(l == "en" for l, _ in segs) or all(l == "en" for l, _ in segs):
+        return None
+    r = _en_ref(voice_id)
+    ra, rsr = sf.read(str(r), dtype="float32")
+    parts = []
+    for lang, t in segs:
+        if lang == "en":
+            w = EN.resample(EN.say_vi_voice(t, d.get("gender", "nam"), ra, rsr), EN.CSR, SR)
+        else:
+            w = _vieneu(t, d)
+        parts.append((lang, _trim(np.asarray(w, np.float32)), t))
+    vi = [w for l, w, _ in parts if l == "vi" and len(w)]
+    tgt = float(np.sqrt(np.mean(np.concatenate(vi) ** 2))) if vi else 0.08
+    out, xf = [], int(0.012 * SR)
+    for i, (lang, w, t) in enumerate(parts):
+        if lang == "en" and len(w):
+            rms = float(np.sqrt(np.mean(w ** 2))) or 1e-6
+            w = w * min(3.0, tgt / rms)
+        if out:
+            gap = 0.16 if re.search(r"[,;:.!?…]\s*$", parts[i - 1][2]) else 0.05     # sau dấu phẩy nghỉ dài hơn
+            out.append(np.zeros(int(gap * SR), np.float32))
+        if len(w) > 2 * xf:
+            w = w.copy(); w[:xf] *= np.linspace(0, 1, xf); w[-xf:] *= np.linspace(1, 0, xf)
+        out.append(w.astype(np.float32))
+    return np.concatenate(out) if out else None
+
+
 _NO_EN = [False]
-ENGINE_TAG = "en-vc-1"      # đổi cách đọc (vd thêm tiếng Anh bản xứ) → bộ đệm “đọc thử” cũ bỏ, không phát lại bản cũ
+ENGINE_TAG = "en-vc-2"      # đổi cách đọc (vd thêm tiếng Anh bản xứ) → bộ đệm “đọc thử” cũ bỏ, không phát lại bản cũ
 EN_REF_TEXT = ("Xin chào các bạn, hôm nay mình sẽ cùng nhau tìm hiểu về thị trường bất động sản "
                "và những điều cần biết trước khi xuống tiền mua nhà.")
 
