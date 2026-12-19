@@ -51,7 +51,7 @@ export async function renderExplainer({
     const fullUrl = `${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(normAspect)}&capture=1${extraQ}`;
     await page.goto(fullUrl, { waitUntil: "networkidle", timeout: 30000 });
     await page.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {
-      timeout: 15000,
+      timeout: Number(process.env.CCUT_READY_MS || 120000),   // cảnh dựng hoạ tiết bằng code có thể khởi động 20–40 s
     });
 
     const pageMeta = await page.evaluate(() => ({

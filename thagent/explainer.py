@@ -362,6 +362,7 @@ def check(pdir: Path, times: str | list | None = None, log=print) -> dict:
         raw = _node(["check", str(html), str(sdir), ",".join(f"{t:.2f}" for t in ts), asp], timeout=600)
         j = json.loads(raw.strip().splitlines()[-1])
         res["errors"] += [tag + e for e in j["issues"]]
+        res["warnings"] += [tag + w for w in j.get("warn") or []]          # khởi động chậm (> 20 s): nhắc tối ưu, không chặn
         if vd and j["stills"] and j["dur"] < vd - .2:
             res["errors"].append(f"cảnh dài {j['dur']:.2f}s nhưng giọng dài {vd:.2f}s — đặt duration = ccut.dur (dùng data.dur từ ccutSetup)")
         sz = (270, 480) if asp == "9:16" else (480, 270)

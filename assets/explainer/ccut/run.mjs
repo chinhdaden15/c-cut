@@ -10,6 +10,8 @@ import { spawn } from "node:child_process";
 
 const [cmd, target, a2, a3, aspect0, fps0] = process.argv.slice(2);
 const aspect = aspect0 || "9:16";
+// cảnh cầu kỳ (dựng hoạ tiết / bản đồ bằng code lúc khởi động) có thể mất 20–40 s khi máy bận → chờ đủ lâu, đo thời gian thật
+const READY_MS = Number(process.env.CCUT_READY_MS || 120000);
 
 function overlap(a, b) {
   const iw = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)), ih = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
@@ -33,9 +35,15 @@ async function check() {
     page.on("console", (m) => { if (m.type() === "error") out.issues.push(`console: ${m.text().slice(0, 200)}`); });
     page.on("requestfailed", (r) => out.issues.push(`không tải được ${r.url().replace(srv.baseUrl, "")}`));
     await page.goto(`${srv.baseUrl}${res.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1`, {waitUntil: "networkidle", timeout: 30000});
-    try { await page.waitForFunction(() => window.READY === true && typeof window.__EXPLAINER_READCHECK__ === "function", null, {timeout: 15000}); }
-    catch (e) { out.issues.push("cảnh không khởi động được (không có window.READY sau 15s — thường do lỗi JS / import sai / quên st.start)");
+    const t0 = Date.now();
+    try { await page.waitForFunction(() => window.READY === true && typeof window.__EXPLAINER_READCHECK__ === "function", null, {timeout: READY_MS}); }
+    catch (e) {
+      const js = out.issues.some((x) => x.startsWith("JS lỗi") || x.startsWith("không tải được"));
+      out.issues.push(js ? `cảnh không khởi động được — sửa lỗi JS / đường import ở trên (không có window.READY sau ${READY_MS / 1000}s)`
+                         : `cảnh không khởi động sau ${READY_MS / 1000}s mà không có lỗi JS — quên gọi st.start(), hoặc vòng lặp lúc khởi động quá nặng`);
       console.log(JSON.stringify(out)); return; }
+    out.ready_s = Math.round((Date.now() - t0) / 100) / 10;
+    if (out.ready_s > 20) out.warn = [`khởi động chậm ${out.ready_s}s — giảm vòng lặp dựng hoạ tiết lúc khởi động (ít điểm hơn, vẽ một lần ra canvas phụ rồi dùng lại)`];
     Object.assign(out, await page.evaluate(() => ({dur: window.DUR || 0, events: window.EV || [], bgm: (window.EXPLAINER_META || {}).bgm || null})));
     if (frac) times = times.map((x) => Math.round(x * out.dur * 100) / 100);
     out.times = times;
@@ -79,7 +87,7 @@ async function render() {                                           // khung →
     const ctx = await browser.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1});
     const page = await ctx.newPage();
     await page.goto(`${srv.baseUrl}${res.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1`, {waitUntil: "networkidle", timeout: 30000});
-    await page.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {timeout: 20000});
+    await page.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {timeout: READY_MS});
     const dur = Number(a3) > 0 ? Number(a3) : await page.evaluate(() => window.DUR || 12);
     const N = Math.max(1, Math.round(dur * fps));
     const ff = spawn(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "-",

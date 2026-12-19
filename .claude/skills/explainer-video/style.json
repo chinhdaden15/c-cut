@@ -1,6 +1,6 @@
 {
   "name": "Cartoon",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "text",
   "summary": "Video hoạt hình / giải thích vẽ thuần bằng code theo giọng đọc tiếng Việt, dựng đúng một trong 132 mẫu người dùng chọn trong thư viện (8 mục + YouTube Benchmark, xem ảnh động + demo chạy thật), khung 9:16 / 16:9; phụ đề + tiêu đề bộ chữ chung, máy quay đi theo lời đọc, tiếng hiệu ứng thật (kho SFX của app)",
   "output": {

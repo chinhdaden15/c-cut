@@ -72,6 +72,27 @@ def _ver() -> str:
         return ""
 
 
+RETIRED_SKILLS = {"minh-hoa"}     # skill đã gỡ khỏi app (Cartoon 3D cũ → explainer-video, 3.0.4) — máy cài trước khi có danh sách skill
+
+
+def _prune_skills(home: Path, names: list[str]):
+    """skill do app cài: xoá sạch thư mục cũ trước khi giải bản mới (file đã bỏ không còn sót); skill có trong danh sách lần
+    trước (hoặc RETIRED_SKILLS) mà bản này không còn → xoá. Skill người dùng tự thêm (không do app cài) giữ nguyên."""
+    sk = home / ".claude" / "skills"
+    ship = {n.split("/")[2] for n in names if n.startswith(".claude/skills/") and len(n.split("/")) > 3}
+    man = sk / ".app_skills.json"
+    try:
+        old = set(json.loads(man.read_text(encoding="utf-8")))
+    except Exception:
+        old = set()
+    for name in (old | RETIRED_SKILLS | ship):
+        d = sk / name
+        if d.is_dir() and (name in ship or name in old or name in RETIRED_SKILLS):
+            shutil.rmtree(d, ignore_errors=True)
+    sk.mkdir(parents=True, exist_ok=True)
+    man.write_text(json.dumps(sorted(ship)), encoding="utf-8")
+
+
 def seed(res: Path, home: Path):
     """chép tài nguyên đi kèm vào thư mục dữ liệu (lần đầu hoặc khi đổi phiên bản); không động vào dự án/cài đặt."""
     src = res / "seed"
@@ -83,6 +104,7 @@ def seed(res: Path, home: Path):
                 shutil.copytree(src / name, home / name, dirs_exist_ok=True)
         shutil.copy2(src / "styles.json", home / "styles.json")
         with zipfile.ZipFile(io.BytesIO(_xor((src / "skill.bin").read_bytes()))) as z:
+            _prune_skills(home, z.namelist())
             for n in z.namelist():
                 dst = home / n
                 dst.parent.mkdir(parents=True, exist_ok=True)

@@ -21,7 +21,7 @@ from . import pipeline as P
 from . import license as L
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.6"
+APP_VERSION = "3.0.7"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -2426,7 +2426,8 @@ def license_get():
             _LIC.update(products=L.products(), at=time.time())
         except Exception:
             pass
-    return {**L.summary(), "products": _LIC["products"] or []}
+    ship = set(L.PAID) | {L.COMBO}                   # chỉ skill có trong app — skill đã gỡ (minh-hoa) dù máy chủ còn dòng cũng không hiện
+    return {**L.summary(), "products": [p for p in _LIC["products"] or [] if p.get("id") in ship]}
 
 
 @router.post("/license/sync")

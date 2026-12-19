@@ -1,6 +1,6 @@
 ---
 name: explainer-video
-version: 1.0.0
+version: 1.0.1
 description: >-
   CARTOON — video hoạt hình / giải thích vẽ thuần bằng code (Canvas 2D + Three.js) theo giọng đọc tiếng Việt của app, dựng ĐÚNG một trong
   132 mẫu phong cách người dùng chọn trong thư viện (8 mục: ra mắt sản phẩm, short viral, AI & công nghệ, điều tra & vụ án, kinh tế & bản đồ,
