@@ -173,17 +173,45 @@ def _marks(phrases) -> list[list[bool]]:
 
 
 def _by_phrases(tl, phrases) -> list[list] | None:
-    """khớp cụm Claude viết vào từ có mốc thời gian (theo số tiếng, bỏ dấu câu); lệch → None (dùng chia tự động)."""
+    """khớp cụm Claude viết vào từ có mốc thời gian theo CHUỖI CHỮ (bỏ dấu câu / khoảng trắng), không theo số mảnh:
+    bản nhận dạng hay tách "$10,000" → "$10" + ",000", "10%" → "10" + "%" — nhiều mảnh gộp thành MỘT chữ của cụm
+    (mốc đầu mảnh đầu → cuối mảnh cuối, chữ hiển thị đúng như phude.json). Lệch lẻ vài chữ (chữ bị cắt khỏi bản dựng,
+    "edit"/"edits") thì dò lại vị trí và đi tiếp — không bỏ cả file; lệch nhiều (>10% số chữ) → None (chia tự động)."""
     k = lambda t: re.sub(r"[^\w]", "", t.lower())
     toks = [x for x in tl if k(x[2])]
-    out, i = [], 0
+    def eat(i, key):                                  # mảnh từ i ghép lại đúng key → vị trí sau đó, không → None
+        j, got = i, ""
+        while j < len(toks) and len(got) < len(key):
+            got += k(toks[j][2]); j += 1
+        return j if got == key else None
+    out, i, miss, nw = [], 0, 0, 0
     for ph in phrases:
-        n = len([w for w in ph.split() if k(w)])
-        seg = toks[i:i + n]
-        if len(seg) < n or [k(x[2]) for x in seg] != [k(w) for w in ph.split() if k(w)]:
-            return None
-        out.append([[x] for x in seg]); i += n
-    return out if i == len(toks) else None
+        row = []
+        for w in ph.split():
+            key = k(w)
+            if not key:
+                continue
+            nw += 1
+            j = eat(i, key)
+            if j is None:                             # lời có chữ thừa (phude bỏ sót) → dò tới 3 mảnh sau
+                for s0 in range(i + 1, min(i + 4, len(toks))):
+                    j = eat(s0, key)
+                    if j is not None:
+                        miss += s0 - i; i = s0
+                        break
+            if j is None and i < len(toks):           # gần giống ("edit" / "edits") → nhận mảnh hiện tại
+                t0 = k(toks[i][2])
+                if min(len(t0), len(key)) >= 3 and (t0.startswith(key) or key.startswith(t0)):
+                    j = i + 1; miss += 1
+            if j is None:                             # chữ không có trong bản dựng (đã cắt) → bỏ chữ đó
+                miss += 1
+                continue
+            row.append([(toks[i][0], toks[j - 1][1], w.replace("*", ""))] if j - i > 1 else [toks[i]])
+            i = j
+        if row:
+            out.append(row)
+    miss += len(toks) - i
+    return out if out and miss <= max(3, nw // 10) else None
 
 
 def chunks(plan, words, phrases: list[str] | None = None) -> list[tuple[int, int, str]]:
