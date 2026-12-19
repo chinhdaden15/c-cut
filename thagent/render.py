@@ -188,7 +188,7 @@ def flash_at(plan: Plan, f: int) -> float:
     o = 0.0
     from .stage import flash_events
     for e in list(plan.fx) + flash_events(plan):
-        if e.type != "flash" or not e.enabled:
+        if e.type != "flash" or not e.enabled or e.params.get("opacity", 0.2) > 0.12:   # loé mạnh = giật mắt → bỏ; chỉ giữ ánh rất nhẹ
             continue
         d = e.end - e.start
         if e.start <= f < e.end:

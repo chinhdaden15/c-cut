@@ -134,6 +134,8 @@ def load_gaze(gaze_file) -> list[dict]:
                     g["demo"] = o.get("kind") == "demo"
                     if g["demo"]:
                         g["cam"] = False
+                    elif o.get("kind") == "talk":          # Claude xem ảnh: vẫn nói vào máy (liếc xuống / khua tay) → không bắt che
+                        g["cam"], g["down"] = True, False
     return gaze
 
 

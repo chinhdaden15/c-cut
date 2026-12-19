@@ -214,17 +214,16 @@ def remap(sounds: list, plan, fps: int) -> list:
 
 
 def prompt_block() -> str:
+    """khối 'đổi mới giữa các video' cho prompt Talking Head — CHỈ đổi mặt trong khuôn mẫu đã duyệt (2026-12-19:
+    không còn gợi ý chữ khổng lồ / callout icon 3D / MG nền blur — kiểu cũ, preflight chặn)."""
     h = history(5)
-    lines = ["\n## ĐỔI MỚI GIỮA CÁC VIDEO (bắt buộc)",
-             "Lõi cố định giữ nguyên (font, 3 tông, phụ đề neo, chữ nhấn đúng mốc, số tiền, logo thật, khung kính).",
-             "Chọn MỘT công thức nhịp hợp nội dung → `plan.recipe`; dùng chủ yếu các kiểu sân khấu / callout / MG / nền trong công thức đó,",
-             "được thêm kiểu khác nhưng không lặp bố cục của video trước. Khổ ngang: chữ sau lưng ≤ 1 lần / 30s (hook, câu bẻ lái `\"turn\": true`).",
-             "Bộ âm `plan.sfx_pack` mặc định theo công thức (mem | cong_nghe | nang_dong | dien_anh); app tự đổi âm + giãn mật độ."]
-    for o, rs in RECIPES.items():
-        lines.append(f"Khổ {'dọc' if o == 'portrait' else 'ngang'}:")
-        lines += [f"- `{k}` {r['name']}: {r['desc']} — sân khấu {', '.join(r['stage'])}; callout {', '.join(r['callouts'])}; MG {', '.join(r['mg'])}; nền {'/'.join(r['bg'])}"
-                  for k, r in rs.items()]
+    lines = ["\n## ĐỔI MỚI GIỮA CÁC VIDEO (bắt buộc) — trong khuôn mẫu đã duyệt",
+             "Lõi cố định: mẫu talking head đã duyệt (ô người nói chữ nhật + thẻ pip hiện lần lượt, cảnh tối giản m_*, chữ dẫn Playfair nghiêng + chữ chính Anton gradient + glow nhẹ,",
+             "phụ đề theo ý, zoom theo từ nhấn, SFX tiết chế, KHÔNG loé trắng). KHÔNG dùng callout kính / icon 3D / chữ khổng lồ sau lưng / mg2 money-checklist-compare nền blur.",
+             "Đổi mặt mỗi video: MÀU NHẤN theo nội dung (`accent` của thẻ + palette chữ), hình ô người nói (portrait ↔ landscape, góc phải ↔ trái `corner: \"tl\"`),",
+             "nền cảnh m_* (`bgv`), bộ kiểu cảnh m_* khác video trước. `plan.recipe` chỉ để chọn bộ âm: "
+             + ", ".join(f"`{k}` {r['name']}" for k, r in RECIPES["portrait"].items()) + "."]
     if h:
-        lines.append("Video GẦN ĐÂY (tránh lặp công thức + bộ kiểu này):")
-        lines += [f"- {x.get('t')} {x.get('pid')}: {x.get('recipe')} · âm {x.get('pack')} · sân khấu {x.get('stage')} · callout {x.get('callouts')} · MG {x.get('mg')}" for x in h]
+        lines.append("Video GẦN ĐÂY (tránh lặp màu nhấn + bộ cảnh):")
+        lines += [f"- {x.get('t')} {x.get('pid')}: {x.get('recipe')} · âm {x.get('pack')} · MG {x.get('mg')}" for x in h]
     return "\n".join(lines) + "\n"

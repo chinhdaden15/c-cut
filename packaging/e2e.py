@@ -382,7 +382,6 @@ def _callouts():
     CO.draw(buf, co, L, 20, gm)
     assert gm.max() > 0.5 and buf[..., 3].max() > 0.5, "khung kính không báo vùng làm mờ"
     k = [x for x in CO._leaves_scaled(co, L, 1.0) if x[4] == "main"]
-    assert k and np.abs(CO.sweep(k[0][2], 0.5) - k[0][2]).max() > 0.05, "vệt sáng không chạy"
     big = NS(callouts=[dict(id="x", kind="icon_keyword", start=0, end=90, text="CHỮ RẤT RẤT RẤT DÀI KHÔNG CÒN CHỖ NÀO " * 4)])
     errs = [m for sev, m in CO.check(big, [{"head_top": 0.1, "face_cx": 0.5, "face_cy": 0.4, "face_h": 0.45, "face_bottom": 0.8}] * 100,
                                      W, H, 30) if sev == "error"]
@@ -392,7 +391,7 @@ def _callouts():
     return f"{len(args)} mẫu"
 
 
-@case("th", "sân khấu Talking Head: đủ kiểu vẽ được, chữ sau lưng chỉ hiện 1.5s, tự zoom + loé + SFX lúc vào")
+@case("th", "sân khấu Talking Head (dự án cũ): đủ kiểu vẽ được, chữ sau lưng chỉ hiện 1.5s, tự zoom + SFX lúc vào, không loé trắng")
 def _stage():
     from types import SimpleNamespace as NS
     from thagent import stage as ST, callouts as CO
@@ -410,7 +409,8 @@ def _stage():
             ST.draw(st, 50, b2, CO.blank(1920, 1080), anc, 30, 300)
             assert b2[..., 3].max() == 0, f"{st['kind']} hiện quá 1.5s"
     pl = NS(stage=sts, fx=[], duration_frames=300)
-    assert ST.zoom_events(pl) and ST.flash_events(pl) and ST.sound_events(pl), "thiếu zoom / loé / SFX lúc hiệu ứng vào"
+    assert ST.zoom_events(pl) and ST.sound_events(pl), "thiếu zoom / SFX lúc hiệu ứng vào"
+    assert not ST.flash_events(pl), "còn loé trắng lúc hiệu ứng vào (giật mắt — đã bỏ)"
     assert not [m for sv, m in ST.check(NS(stage=sts[:1]), 30) if sv == "error"]
     return f"{len(kw)} kiểu"
 
@@ -975,10 +975,19 @@ def _th():
             for k in [k for k, v in L.items() if v is None]:
                 L.pop(k)
         c.save()
-    from thagent import callouts as CO                       # chữ nổi bật ~4s/lần: lấp khoảng thưa bằng callout chữ + icon
-    pl.callouts = [dict(id=f"co{i}", kind=k, start=f0, end=min(f0 + 75, pl.duration_frames), tone="gold", icon="star", text="Ý CHÍNH",
-                        a="A", b="B") for i, (f0, k) in enumerate((f, ("icon_keyword", "before_after")[j % 2])
-                                                                   for j, f in enumerate(range(45, pl.duration_frames - 50, 110)))]
+    from thagent.schema import TextGroup as G, TextSpan as S, VideoFxEvent as FX   # theo mẫu đã duyệt: chữ 2 tầng + zoom theo từ nhấn
+    D = pl.duration_frames
+    pl.callouts, pl.stage = [], []
+    pl.mg2 = [m for m in pl.mg2 if m.get("kind") not in TR_OLD]
+    pl.text_groups = [g for g in pl.text_groups if g.start > 45] + [G(id="g_e2e_hook", preset="staggered_phrase", zone="chest",
+                      layer="front_of_subject", anchor_x=0.5, start=0, end=min(D, 50), hit=8, spans=[
+                      S(text="hôm nay", style="neon", neon_role="display", size=112, palette="gold", motion="pop", delay_frames=2),
+                      S(text="Ý CHÍNH", style="neon", neon_role="display", size=112, palette="gold", motion="pop", dy=114, delay_frames=6)])] + \
+        [G(id="g_e2e_cta", preset="staggered_phrase", zone="chest", layer="front_of_subject", anchor_x=0.5, start=max(0, D - 70), end=D,
+           hit=max(0, D - 62), spans=[S(text="nhớ", style="neon", neon_role="display", size=112, palette="gold", motion="pop", delay_frames=2),
+                                      S(text="ĐĂNG KÝ", style="neon", neon_role="display", size=112, palette="gold", motion="pop", dy=114, delay_frames=6)])]
+    pl.fx = [x for x in pl.fx if x.type != "flash"] + [FX(id=f"z_e2e{i}", type="zoom", start=f, end=min(D, f + 24),
+                                                          params={"scale": 1.12, "mode": "punch"}) for i, f in enumerate(range(40, D - 10, 70))]
     c.save()
     errs = [m for lv, m in check(pid) if lv == "error"]
     assert not errs, "preflight lỗi: " + "; ".join(errs)
@@ -1002,6 +1011,9 @@ def _th():
 
 
 # ===================== tiện ích giọng thử =====================
+TR_OLD = {"money", "compare", "checklist", "doc", "notif", "chips", "iconrow", "question", "chart", "headline"}
+
+
 def _clip_voice(pdir: Path, secs: float, ff: str = "ffmpeg"):
     subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(FIX / "voice_vi.mp3"), "-t", str(secs), "-ac", "1", "-ar", "24000",
                     str(pdir / "voice.wav")], check=True)

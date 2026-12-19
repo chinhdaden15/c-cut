@@ -196,8 +196,6 @@ def design_sound_fx(plan: Plan) -> None:
         if g.preset == "behind_head_title":
             sid = f"sfx_{g.id}"
             sounds.append(SoundEvent(id=sid, asset="impact_soft", linked_event=g.id, hit=g.hit, gain_db=-14, priority=3))
-            fx.append(VideoFxEvent(id=f"fl_{g.id}", type="flash", start=g.hit - 1, end=g.hit + 6,
-                                   params={"opacity": 0.16}, linked_sound=sid))
         elif g.preset in ("number_callout", "keyword_pop"):
             sounds.append(SoundEvent(id=f"sfx_{g.id}", asset="pop_soft", linked_event=g.id, hit=g.hit, gain_db=-16, priority=2))
             fx.append(VideoFxEvent(id=f"zm_{g.id}", type="zoom", start=g.start, end=g.end,

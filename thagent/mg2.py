@@ -76,7 +76,7 @@ import numpy as np
 KINDS = {"chart", "money", "notif", "question", "photos", "doc", "iconrow", "chips", "compare", "checklist", "custom",
          "mapdraw", "tech", "prompt", "devices", "pipeline", "kinetic",
          "headline", "scramble", "drum", "flipstack", "spring", "brand", "webpage", "paper", "clip",
-         "m_title", "m_words", "m_object", "m_nodes", "m_compare", "m_number", "m_steps", "m_chart"}   # 5 kind cuối: chữ động (thagent/textfx.py, học từ ghost-editor)          # 6 kind cuối: cảnh hoạt hình toàn khung (thagent/fx.py)
+         "m_title", "m_words", "m_object", "m_portrait", "m_nodes", "m_compare", "m_number", "m_steps", "m_chart", "pip_cards"}   # 5 kind cuối: chữ động (thagent/textfx.py, học từ ghost-editor)          # 6 kind cuối: cảnh hoạt hình toàn khung (thagent/fx.py)
 DEFAULT_PACK = "minimal"     # 2026-12: mọi cảnh MG phủ khung dựng theo phong cách tối giản (style "classic" để giữ mẫu cũ)
 BGS = {"blur", "gradient", "cream", "charcoal", "dots", "spot", "none"}
 OVERLAY_KINDS = {"pip_cards", "iconrow", "chips", "headline", "scramble", "drum", "flipstack", "spring", "brand", "webpage", "paper"}   # chồng lên hình (textfx: chữ động)
@@ -210,7 +210,6 @@ def _punch(h: float) -> tuple[str, str]:
     """chạm số: khung phóng lên + loé sáng (html bọc ngoài, js)."""
     return ("<div class=hflash style=\"position:absolute;inset:0;background:#fff;opacity:0;z-index:50;pointer-events:none\"></div>",
             f"""tl.fromTo(q('.zm'),{{scale:1}},{{scale:1.14,duration:.28,ease:'power3.out',immediateRender:false}},{h})
-.fromTo(q('.hflash'),{{opacity:.55}},{{opacity:0,duration:.4,ease:'power2.out',immediateRender:false}},{h})
 .fromTo(q('.hit'),{{scale:1}},{{scale:1.18,duration:.14,yoyo:true,repeat:1,ease:'power2.out',immediateRender:false}},{h});""")
 
 
@@ -504,10 +503,7 @@ def sfx(sc: dict, D: float) -> list[tuple[float, str, float]]:
 
 def flash_events(plan) -> list[tuple[int, int, float]]:
     """cảnh MG phủ khung: loé trắng nhẹ lúc vào, loé mạnh hơn lúc trả về người nói (kiểu editor short: sáng loá rồi về cảnh quay)."""
-    out = []
-    for a, b in covers(plan):
-        out += [(a - 2, a + 6, 0.22), (b - 3, b + 7, 0.45)]
-    return out
+    return []      # 2026-12-19 người dùng: "chuyển cảnh lóe lóe giật mắt" — bỏ loé trắng, cảnh MG vào / ra bằng tấm trượt + mờ dần
 
 
 def sound_events(plan) -> list:
@@ -657,6 +653,8 @@ def check(plan, fps: int, open_close: tuple[int, int] | None = None, demo: list[
             out.append(("error", f"{tag}: nền “{s.get('bg')}” không có — chỉ {', '.join(sorted(BGS))}")); continue
         d = (int(s["end"]) - int(s["start"])) / fps
         dmax = 10.0 if s.get("kind") == "custom" and len(s.get("at") or []) >= 3 else 8.0   # vật ẩn dụ có ≥ 3 nhịp đổi theo lời → tới 10s
+        if s.get("kind") == "pip_cards" and len(s.get("cards") or []) >= 2:
+            dmax = 12.0                                            # ô người nói + thẻ hiện lần lượt: dài theo đoạn liệt kê
         from .textfx import KINDS as _TXK
         dmin = 1.5 if s.get("kind") in _TXK else 2.5          # chữ động dài bằng câu nói
         if not dmin <= d <= dmax:
@@ -687,7 +685,7 @@ def check(plan, fps: int, open_close: tuple[int, int] | None = None, demo: list[
     for x, y in zip(scs, scs[1:]):
         if int(y["start"]) < int(x["end"]):
             out.append(("error", f"mg2 {x['id']} và {y['id']} chồng nhau"))
-        elif x["kind"] == y["kind"]:
+        elif x["kind"] == y["kind"] and x["kind"] != "pip_cards":     # ô người nói + thẻ: lặp lại là ngữ pháp của mẫu
             out.append(("warn", f"mg2 {x['id']} và {y['id']}: cùng kiểu “{x['kind']}” liền nhau — đổi kiểu cho đỡ nhàm"))
     if need_rhythm:
         out += rhythm(plan, fps, open_close, demo)

@@ -3,8 +3,7 @@ mọi đoạn nói đều phải có thứ gì đó trên hình, cứ ~5s có m�
 
 1. Phủ kín lời nói: đang nói mà trên hình không có chữ nhấn / callout / hiệu ứng sân khấu / MG quá 1.5s → lỗi.
 2. Nhịp 5s: khoảng giữa hai lần có thứ MỚI xuất hiện (nhóm chữ, callout, hiệu ứng sân khấu, cảnh MG, từng mục trong cảnh MG) ≤ 5s.
-3. Hiệu ứng quanh / sau lưng (plan.stage): ≥ 1 lần mỗi 15s nói (ngoài cảnh MG che kín).
-4. Callout có icon (plan.callouts, tính cả MG2 chồng cạnh người: chips / iconrow): ≥ 1 cái mỗi 10s nói (ngoài cảnh MG che kín).
+3–4. (bỏ 2026-12-19) không bắt chữ khổng lồ / callout icon 3D nữa — kiểu cũ. Nhịp nhấn ≤ 3s (zoom theo từ nhấn, chữ, thẻ pip, mục MG).
 5. Liệt kê — từ liệt kê (first/second/tip/thứ nhất…) phải là CHỮ CHÍNH to; và ("first / second", "thứ nhất / thứ hai", "một là / hai là"…) → phải có đồ hoạ liệt kê đúng lúc đó
    (MG2 checklist / notif / chips / iconrow / compare hoặc callout checklist / trio / step / stat_pair / dos_donts / photo_strip).
 """
@@ -12,7 +11,8 @@ from __future__ import annotations
 
 import re
 
-LIST_MG2 = {"checklist", "notif", "chips", "iconrow", "compare", "photos"}
+LIST_MG2 = {"checklist", "notif", "chips", "iconrow", "compare", "photos", "pip_cards", "m_steps", "m_compare", "m_nodes", "m_words"}
+BEAT_S = 3.0          # nhịp nhấn: cứ ≤ 3s phải có một thứ MỚI (zoom theo từ nhấn, chữ, thẻ, mục MG) — người dùng chốt 2026-12-10
 LIST_CO = {"checklist", "trio", "step", "stat_pair", "dos_donts", "photo_strip", "before_after"}
 ENUM = re.compile(r"^(first(ly)?|second(ly)?|third(ly)?|fourth|fifth|lastly|"
                   r"thứ\s+(nhất|hai|ba|tư|năm)|một\s+là|hai\s+là|ba\s+là|bốn\s+là|"
@@ -33,18 +33,22 @@ def _spans(plan, fps):
 
 def _entries(plan, fps):
     from . import mg as M, mg2 as MG2
-    e = [g.hit for g in plan.text_groups if g.enabled]
+    e = [g.hit for g in plan.text_groups if g.enabled] + [g.start + 3 for g in plan.text_groups if g.enabled]   # chữ dẫn hiện + chữ chính chạm
     e += [int(c["start"]) for c in plan.callouts if c.get("enabled", True)]
     e += [int(c["start"]) + int(round(t)) - int(c["start"]) for c in plan.callouts if c.get("enabled", True) for t in c.get("at") or []
           if int(c["start"]) < int(t) < int(c["end"])]
     e += [int(s["start"]) for s in plan.stage if s.get("enabled", True)]
     e += [int(h["start"]) for h in plan.hf if h.get("enabled", True)]
+    e += [int(x.start) for x in plan.fx if x.enabled and x.type == "zoom"]            # zoom có động cơ theo từ nhấn
+    e += [int(L["start"]) for L in getattr(plan, "layouts", None) or [] if L.get("enabled", True)]   # đổi bố cục (thu người vào ô)
     for m in plan.mg2:
         if not m.get("enabled", True):
             continue
         a, b = int(m["start"]), int(m["end"])
         n = len(m.get("items") or m.get("icons") or m.get("images") or [])
         ts = MG2.at_seconds(m, fps) if m.get("at") else (MG2.delays(m, n, .3, .35) if n else [])
+        ts = list(ts) + [float(c[k]) for c in m.get("cards") or [] if isinstance(c, dict)
+                         for k in ("at", "bar_at") if c.get(k) is not None]          # thẻ pip hiện lần lượt + vạch chạy
         e += [a] + [a + int(t * fps) for t in ts if a + t * fps < b]
     for seg in plan.mg:
         e += [int(s["start"]) for s in seg.get("scenes", [])]
@@ -104,25 +108,12 @@ def check(plan, words, fps: int) -> list[tuple[str, str]]:
     # 2) nhịp ~5s có thứ mới xuất hiện
     prev = 0
     for e in _entries(plan, fps) + [D]:
-        if e - prev > 5 * fps:
-            out.append(("error", f"{T.tc(prev)}→{T.tc(e)}: {(e - prev) / fps:.1f}s không có hiệu ứng / chữ / callout MỚI nào xuất hiện — "
-                                 "cứ ~5s phải có một thứ mới (callout, hiệu ứng sân khấu, chữ nhấn, mục MG…)"))
+        bare = sum(1 for f in range(prev, e) if not any(x <= f < y for x, y in full))   # cảnh MG phủ khung tự chuyển động → không tính
+        if bare > BEAT_S * fps:
+            out.append(("error", f"{T.tc(prev)}→{T.tc(e)}: {bare / fps:.1f}s không có gì MỚI — cứ ≤ {BEAT_S:.0f}s phải có một nhịp nhấn "
+                                 "(zoom theo từ nhấn trong plan.fx, chữ chính, thẻ pip hiện ra, đổi bố cục, mục trong cảnh MG)"))
         prev = max(prev, e)
-    # 3, 4) đủ hiệu ứng sân khấu và callout theo thời gian nói (ngoài MG che kín)
-    talk_f = sum(1 for a, b, _ in talk for f in range(max(0, a), min(D, b)) if not any(x <= f < y for x, y in full))
-    ts = talk_f / fps
-    n_stage = len([s for s in plan.stage if s.get("enabled", True)])
-    n_co = len([c for c in plan.callouts if c.get("enabled", True)]) + \
-        len([m for m in plan.mg2 if m.get("enabled", True) and not MG2.full(m)])   # MG chồng cạnh người (chips / iconrow) = callout
-    from .variety import stage_every
-    se = stage_every(plan)
-    need_st, need_co = int(ts // se), int(ts // 10)
-    if n_stage < need_st:
-        out.append(("error", f"chỉ {n_stage} hiệu ứng quanh / sau lưng (plan.stage) cho {ts:.0f}s nói — cần ≥ {need_st} (1 mỗi {se}s theo công thức nhịp): "
-                             "chữ / số khổng lồ, băng chữ, icon 3D bay quanh, bokeh, đèn rọi"))
-    if n_co < need_co:
-        out.append(("error", f"chỉ {n_co} callout cho {ts:.0f}s nói — cần ≥ {need_co} (1 mỗi 10s): chữ + icon 3D, trước/sau, cảnh báo, "
-                             "số lớn, checklist…"))
+    # 3, 4) (bỏ 2026-12-19) không còn bắt đủ chữ khổng lồ / callout icon 3D — đó là kiểu cũ; nhịp nhấn đã kiểm ở (2)
     # 2b) 10s đầu (hook): MỖI câu phải có chữ nhấn / callout / MG RIÊNG xuất hiện trong lúc nói câu đó
     ents = _entries(plan, fps)
     sent = []
@@ -176,6 +167,6 @@ def check(plan, words, fps: int) -> list[tuple[str, str]]:
         lists += [(int(c["start"]), int(c["end"])) for c in plan.callouts if c.get("enabled", True) and c.get("kind") in LIST_CO]
         miss = [f for f in marks if not any(x - 2 * fps <= f < y for x, y in lists)]
         if miss:
-            out.append(("error", f"người nói đang LIỆT KÊ (mốc {', '.join(T.tc(f) for f in miss[:5])}) mà chưa hiện danh sách — thêm MG2 "
-                                 "checklist / notif / chips / iconrow hoặc callout checklist / trio / step, từng mục hiện đúng lúc nói"))
+            out.append(("error", f"người nói đang LIỆT KÊ (mốc {', '.join(T.tc(f) for f in miss[:5])}) mà chưa hiện danh sách — thu người vào ô "
+                                 "(plan.layouts pip) + mg2 pip_cards, hoặc cảnh m_steps / m_compare, từng mục hiện đúng lúc nói"))
     return out

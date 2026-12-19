@@ -141,6 +141,16 @@ def apply(plan, words, pdir=None) -> list[str]:
     """đưa kế hoạch về đúng công thức đã chốt (sửa tại chỗ, chạy lại nhiều lần vẫn vậy). → nhật ký thay đổi."""
     from . import variety as V
     log = V.apply(plan, plan.fps, Path(pdir).name if pdir else None)   # công thức nhịp + bộ âm (đổi mới giữa các video)
+    for m in getattr(plan, "mg2", None) or []:                         # thẻ pip theo đúng ô người nói (góc, hình) — tránh khối tên đè ô
+        if m.get("kind") != "pip_cards":
+            continue
+        for L in getattr(plan, "layouts", None) or []:
+            if L.get("kind") == "pip" and int(L["start"]) <= int(m["start"]) < int(L["end"]):
+                for k_m, k_l in (("corner", "corner"), ("pip", "shape")):
+                    if L.get(k_l) and m.get(k_m) != L[k_l]:
+                        m[k_m] = L[k_l]
+                        log.append(f"mg2 {m.get('id')}: {k_m} = {L[k_l]} theo ô người nói")
+                break
     tw = _tl_words(plan, words)
     if not tw:
         return log
@@ -279,11 +289,37 @@ def apply(plan, words, pdir=None) -> list[str]:
     return log
 
 
+OLD_MG2 = {"money", "compare", "checklist", "doc", "notif", "chips", "iconrow", "question", "chart", "headline"}
+NEW_HINT = ("theo mẫu đã duyệt: thu người vào ô chữ nhật (plan.layouts pip portrait | landscape) + mg2 pip_cards (thẻ hiện lần lượt), "
+            "cảnh tối giản m_number / m_compare / m_steps / m_nodes / m_chart / m_words / m_object / m_portrait, chữ nhấn 2 tầng "
+            "(chữ dẫn nghiêng + chữ chính), zoom theo từ nhấn (plan.fx zoom) — xem reference/plan_mau_duyet.py")
+
+
+def old_style(plan) -> list[tuple[str, str]]:
+    """kiểu CŨ bị chặn (người dùng 2026-12-19: "sao lại có style cũ… đã nói áp dụng style mới rồi"):
+    callout kính mờ + icon 3D, chữ khổng lồ / bokeh / icon bay sau lưng, MG mg2 kiểu cũ nền blur (money / checklist / compare…)."""
+    out = []
+    for c in getattr(plan, "callouts", None) or []:
+        if c.get("enabled", True):
+            out.append(("error", f"callout {c.get('id')} ({c.get('kind')}): kiểu CŨ (khung kính + icon 3D) — bỏ; {NEW_HINT}"))
+    for st in getattr(plan, "stage", None) or []:
+        if st.get("enabled", True):
+            out.append(("error", f"stage {st.get('id')} ({st.get('kind')}): chữ khổng lồ / hiệu ứng sau lưng là kiểu CŨ — bỏ; {NEW_HINT}"))
+    for m in getattr(plan, "mg2", None) or []:
+        if m.get("enabled", True) and m.get("kind") in OLD_MG2:
+            out.append(("error", f"mg2 {m.get('id')} ({m.get('kind')}): MG kiểu CŨ — đổi sang {NEW_HINT}"))
+    for g in getattr(plan, "text_groups", None) or []:
+        if g.enabled and any(sp.style == "icon" or str(sp.text).startswith("3d:") for sp in g.spans):
+            out.append(("error", f"{g.id}: icon trong nhóm chữ là kiểu CŨ — chữ nhấn chỉ gồm chữ dẫn + chữ chính"))
+    return out
+
+
 def check(plan, words, pdir) -> list[tuple[str, str]]:
     """lỗi chặn dựng (app không tự sửa được)."""
     from . import variety as V
     out = V.check(plan, Path(pdir).name)
     add = lambda m: out.append(("error", m))
+    out += old_style(plan)
     tw = _tl_words(plan, words)
     pdir = Path(pdir)
     if plan.captions and not (pdir / "phude.json").exists() and "heuristic" not in (plan.planner or ""):   # kế hoạch Claude viết

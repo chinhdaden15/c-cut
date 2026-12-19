@@ -378,6 +378,7 @@ def zoom_events(plan) -> list:
 
 
 def flash_events(plan) -> list:
+    return []      # bỏ loé trắng (giật mắt) — chữ sau lưng vào bằng zoom + mờ dần
     from types import SimpleNamespace as NS
     out = [NS(type="flash", enabled=True, start=int(st["start"]), end=int(st["start"]) + 8, params={"opacity": a[2]})
            for st in getattr(plan, "stage", None) or [] if (a := _accent(st)) and a[2] > 0]
