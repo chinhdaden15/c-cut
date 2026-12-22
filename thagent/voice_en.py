@@ -132,7 +132,11 @@ def split_mixed(text: str) -> list[tuple[str, str]]:
         bad = next((i for i, (l, t) in enumerate(merged) if l == "vi" and len(re.findall(r"\w+", t)) <= 2 and len(merged) > 1), None)
         if bad is None:
             break
-        nb = [j for j in (bad - 1, bad + 1) if 0 <= j < len(merged) and merged[j][0] == "en"]
+        nb = [j for j in (bad - 1, bad + 1) if 0 <= j < len(merged) and merged[j][0] == "en"
+              and all(_look(w, lex) for w in re.findall(r"[A-Za-z][A-Za-z']*", merged[j][1]))]   # tên lạ (Zuckerberg) để giọng bản xứ đọc — VieNeu đọc méo
+        if not nb:
+            merged[bad][0] = "keep"
+            continue
         j = min(nb, key=lambda k: len(re.sub(r"\W", "", merged[k][1])))
         merged[j][0] = "vi"
         m2: list[list] = []
@@ -142,7 +146,7 @@ def split_mixed(text: str) -> list[tuple[str, str]]:
             else:
                 m2.append([l, t])
         merged = m2
-    return [(l, t) for l, t in merged]
+    return [("vi" if l == "keep" else l, t) for l, t in merged]
 
 
 # ---------------- chữ → âm (misaki) ----------------
@@ -209,6 +213,56 @@ def _expand(text: str) -> str:
     return text
 
 
+# từ lạ không có trong từ điển (tên riêng: Harvard, Zuckerberg, Moskovitz…) → đọc theo QUY TẮC chữ → âm tiếng Anh, KHÔNG đánh vần
+# (trước đây mảnh 1 chữ cái lấy TÊN chữ cái: "Harvard" → "ha-a-rờ-vi-ây-a-rờ-đi"). Cụm dài khớp trước.
+_G2P = [("tch", "ʧ"), ("sch", "ʃ"), ("igh", "I"), ("augh", "ɔ"), ("ough", "O"), ("eau", "O"),
+        ("ck", "k"), ("ph", "f"), ("th", "θ"), ("sh", "ʃ"), ("ch", "ʧ"), ("ng", "ŋ"), ("gh", "ɡ"), ("qu", "kw"), ("wh", "w"),
+        ("tz", "ts"), ("zz", "z"), ("ll", "l"), ("ss", "s"), ("tt", "t"), ("pp", "p"), ("ff", "f"), ("mm", "m"), ("nn", "n"),
+        ("rr", "ɹ"), ("dd", "d"), ("bb", "b"), ("gg", "ɡ"), ("cc", "k"), ("mc", "mək"),
+        ("ar", "ɑɹ"), ("er", "ɜɹ"), ("ir", "ɜɹ"), ("ur", "ɜɹ"), ("or", "ɔɹ"), ("ee", "i"), ("ea", "i"), ("ie", "i"), ("ei", "A"),
+        ("oo", "u"), ("ou", "W"), ("ow", "O"), ("oa", "O"), ("ai", "A"), ("ay", "A"), ("oi", "Y"), ("oy", "Y"), ("au", "ɔ"),
+        ("aw", "ɔ"), ("ew", "u"), ("ue", "u"),
+        ("a", "æ"), ("b", "b"), ("c", "k"), ("d", "d"), ("e", "ɛ"), ("f", "f"), ("g", "ɡ"), ("h", "h"), ("i", "ɪ"), ("j", "ʤ"),
+        ("k", "k"), ("l", "l"), ("m", "m"), ("n", "n"), ("o", "ɑ"), ("p", "p"), ("q", "k"), ("r", "ɹ"), ("s", "s"), ("t", "t"),
+        ("u", "ʌ"), ("v", "v"), ("w", "w"), ("x", "ks"), ("y", "i"), ("z", "z")]
+
+
+def _rules(w: str, end: bool = True) -> str:
+    lw, i, out = w.lower(), 0, []
+    while i < len(lw):
+        if lw[i] == "c" and i + 1 < len(lw) and lw[i + 1] in "eiy":        # c trước e/i/y = s (Lucifer, Cyrus)
+            out.append("s"); i += 1; continue
+        if lw[i] == "e" and i == len(lw) - 1 and i > 1 and end:             # e câm cuối từ (Blake, Pierre)
+            break
+        if lw[i] == "y" and i == 0:
+            out.append("j"); i += 1; continue
+        for g, ph in _G2P:
+            if lw.startswith(g, i):
+                out.append(ph); i += len(g); break
+        else:
+            i += 1
+    return "ˈ" + "".join(out)
+
+
+def _unknown(p: str, lex: dict) -> str:
+    """từ lạ: ghép mảnh CÓ TRONG TỪ ĐIỂN dài ≥ 4 chữ (Face|mash, The|facebook), phần còn lại đọc theo quy tắc."""
+    lw, i, out, rest = p.lower(), 0, [], ""
+    while i < len(lw):
+        for j in range(len(lw), i + (2 if i == 0 else 3), -1):          # mảnh ≥ 4 chữ (≥ 3 ở đầu từ: The|facebook)
+            q = _look(lw[i:j], lex)
+            if q:
+                if rest:
+                    out.append(_rules(rest, end=False)); rest = ""
+                out.append(q); i = j
+                break
+        else:
+            rest += lw[i]; i += 1
+    if rest:
+        out.append(_rules(rest))
+    s = out[0] + "".join(x.replace("ˈ", "").replace("ˌ", "") for x in out[1:]) if out else ""
+    return re.sub(r"([bdfɡklmnpstvzθʃ])\1", r"\1", s)                  # chỗ nối mảnh ra phụ âm đôi (Zuc|kerberg) → một
+
+
 def phonemes(text: str) -> str:
     lex = _lex()
     vocab = _vocab()
@@ -225,21 +279,10 @@ def phonemes(text: str) -> str:
             parts = tok.split("-")
         for p in parts:
             ph = _look(p, lex)
-            if ph is None and p.isupper() or ph is None and len(p) <= 3:     # viết tắt / từ lạ ngắn → đánh vần
+            if ph is None and (p.isupper() and len(p) <= 5 or len(p) <= 2):     # viết tắt (CEO, AI, USA) / 1–2 chữ → đánh vần
                 ph = " ".join(_pick(lex.get(c.upper()) or lex.get(c.lower()) or "") for c in p if c.isalpha())
-            if ph is None:                                                # từ lạ dài: ghép từ các mảnh có trong từ điển
-                ph, i = "", 0
-                lw = p.lower()
-                while i < len(lw):
-                    for j in range(len(lw), i, -1):
-                        q = _look(lw[i:j], lex) if j - i >= 2 else None
-                        if q:
-                            ph += q.replace("ˈ", "").replace("ˌ", "") if ph else q
-                            i = j
-                            break
-                    else:
-                        ph += _pick(lex.get(lw[i].upper(), ""))
-                        i += 1
+            if ph is None:                                                # từ lạ (tên riêng) → mảnh từ điển + quy tắc phát âm
+                ph = _unknown(p, lex)
             out.append(ph)
     s = " ".join(out)
     s = re.sub(r" ([.,!?;:…])", r"\1", s)

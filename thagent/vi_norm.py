@@ -33,10 +33,27 @@ WORDS = {
     "grab": "gráp", "shopee": "sốp pi", "lazada": "la da đa", "tiki": "ti ki", "tiktok": "tích tốc", "youtube": "diu túp",
     "facebook": "phây búc", "zalo": "da lô", "google": "gu gồ", "iphone": "ai phôn", "samsung": "sam sung", "apple": "áp pồ",
     "vinfast": "vin phát", "vinhomes": "vin hôm", "vingroup": "vin grúp", "vinamilk": "vi na min", "viettel": "viết ten",
-    "fpt": "ép pê tê", "chatgpt": "chát gi pi ti", "openai": "âu pần a i", "claude": "clốt", "canva": "can va", "capcut": "cáp cát",
+    "fpt": "ép pê tê", "chatgpt": "chát gi pi ti", "openai": "âu pần a i", "claude": "cờ lốt", "canva": "can va", "capcut": "cáp cát",
     "evn": "e vê en", "ev": "i vi", "suv": "ét u vê", "toyota": "tô yô ta", "honda": "hon đa", "hyundai": "huyn đai",
     "kia": "ki a", "mazda": "mát đa", "ford": "pho", "tesla": "tét la", "byd": "bê i đi", "wifi": "wai phai", "ok": "ô kê",
+    # từ tiếng Anh người Việt dùng hằng ngày → đọc kiểu Việt cho tự nhiên (không chêm giọng Anh giữa câu Việt);
+    # tên riêng / từ khó (Harvard, Zuckerberg…) vẫn đi đường giọng Anh chuẩn ở voice.py
+    "link": "linh", "links": "linh", "video": "vi đê ô", "videos": "vi đê ô", "clip": "cờ líp", "file": "phai", "files": "phai", "folder": "phôn đơ", "web": "wép", "website": "wép sai",
+    "style": "xờ tai", "zoom": "dum", "click": "cờ líc", "like": "lai", "share": "se", "comment": "còm men", "view": "viu",
+    "sale": "seo", "sales": "seo", "marketing": "ma két tinh", "content": "con ten", "livestream": "lai trim", "live": "lai",
+    "email": "i meo", "mail": "meo", "metro": "mê trô", "flycam": "phờ lai cam", "sonnet": "xon nét", "cartoon": "ca tun",
+    "logo": "lô gô", "trend": "tren", "follow": "phô lô", "studio": "xờ tu đi ô", "camera": "ca mê ra", "laptop": "láp tốp",
+    "hashtag": "hát tắc", "kol": "ca o eo", "koc": "ca o xê", "reels": "riu", "shorts": "sót", "channel": "chen nồ",
+    "c-cut": "xi cắt", "ccut": "xi cắt", "review": "ri viu", "skill": "xờ kiu", "skills": "xờ kiu", "model": "mô đen", "meta": "mê ta", "thefacebook": "đờ phây búc", "facemash": "phây mát",
+    "instagram": "in xờ ta gram", "messenger": "mét xen giơ", "netflix": "nét phờ lích", "spotify": "xờ pô ti phai",
+    "android": "an đờ roi", "windows": "uyn đâu", "macbook": "mác búc", "ipad": "ai pát", "chrome": "crôm",
 }
+
+# cụm tiếng Anh nhiều chữ đọc kiểu Việt (khớp không phân biệt hoa thường, trước khi tách từ)
+PHRASES = {"text to video": "tếch tu vi đê ô", "voice to motion": "voi tu mô sần", "talking head": "tóc kinh hét",
+           "motion maps": "mô sần máp", "motion map": "mô sần máp", "motion graphics": "mô sần gờ ráp phích",
+           "motion graphic": "mô sần gờ ráp phích", "google maps": "gu gồ máp", "news feed": "niu phít",
+           "chữ the": "chữ đờ"}
 
 UNIT = {  # đơn vị dính sau số (khoá viết thường)
     "%": "phần trăm", "đ": "đồng", "₫": "đồng", "vnd": "đồng", "vnđ": "đồng", "k": "nghìn", "tr": "triệu", "ty": "tỷ", "tỷ": "tỷ",
@@ -252,6 +269,8 @@ _SPLIT = re.compile(r"(\s+)")
 def tts_text(text: str) -> str:
     """câu kịch bản → lời đọc thuần chữ tiếng Việt cho TTS (giữ dấu câu để ngắt nghỉ)."""
     text = unicodedata.normalize("NFC", text)
+    for k, v in PHRASES.items():
+        text = re.sub(rf"(?i)(?<![\w-]){re.escape(k)}(?![\w-])", v, text)
     _SPORT[0] = bool(_RE_SPORT.search(text))
     text = re.sub(r"(?i)\b(số|thắng|thua|hòa|hoà|dẫn|bại|vs)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\b", r"\1 \2-\3", text)   # "tỷ số 2 - 1" → "2-1"
     text = re.sub(r"(\d[\d.,]*)\s*([^\d\s–—\-.,;:!?]{1,6}(?:/[^\d\s–—\-.,;:!?]{1,6})?)\s*[–—\-]\s*(\d[\d.,]*)\s*\2(?![\w/])", r"\1–\3\2", text)   # "50km/h–70km/h" → "50–70km/h"

@@ -85,7 +85,26 @@ def managed_chrome() -> str | None:
     trên máy (CI Windows: Chrome hệ thống treo khi chạy --version → HyperFrames báo lỗi)."""
     name = "chrome-headless-shell.exe" if os.name == "nt" else "chrome-headless-shell"
     hits = sorted(CHROME_CACHE.glob(f"chrome-headless-shell/*/*/{name}"))
+    # Ưu tiên ĐÚNG bản HyperFrames của app ghim: bản Chrome mới hơn (do HyperFrames khác trên máy tải) làm chế độ chụp
+    # drawElement hỏng ("DrawElementImage requires the canvas to have the content=drawable attribute") → mọi lần dựng lỗi.
+    pin = _pinned_chrome()
+    for h in hits:
+        if pin and f"-{pin}" in Path(h).parts[-3]:
+            return str(h)
     return str(hits[-1]) if hits else None
+
+
+def _pinned_chrome() -> str | None:
+    """Phiên bản chrome-headless-shell mà gói hyperframes đi kèm app ghim (đọc từ dist, lấy bản cao nhất)."""
+    import re
+    try:
+        dist = TOOL_DIR / "node_modules" / "hyperframes" / "dist"
+        vs = set()
+        for f in dist.glob("*.js"):
+            vs |= set(re.findall(r'"(1\d\d\.0\.\d{4}\.\d+)"', f.read_text(errors="ignore")))
+        return max(vs, key=lambda v: tuple(map(int, v.split(".")))) if vs else None
+    except Exception:
+        return None
 
 
 def browser_wrapper() -> str | None:
@@ -105,6 +124,8 @@ def browser_wrapper() -> str | None:
 
 def env() -> dict:
     e = _base_env()
+    if os.name != "nt" and WRAPPER.parent.exists() and managed_chrome():
+        browser_wrapper()                       # viết lại nếu đang trỏ bản Chrome khác (vd bản cũ trỏ Chrome mới hơn bản ghim)
     if WRAPPER.exists() and os.name != "nt":
         e["HYPERFRAMES_BROWSER_PATH"] = str(WRAPPER)
     elif managed_chrome():

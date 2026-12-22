@@ -527,6 +527,24 @@ def _t2v():
     return f"{len(vids)} video tách đúng · giọng {m['duration_s']:.1f}s · chống lặp hình đúng ngữ cảnh"
 
 
+@case("common", "giọng Việt đọc tên tiếng Anh: tên lạ (Harvard, Zuckerberg, Moskovitz) đọc theo phát âm, không đánh vần; tên lạ không giao cho VieNeu")
+def _en_names():
+    from thagent import voice_en as EN
+    lex = EN._lex()
+    letters = {EN._pick(lex[c]) for c in "RVDS" if c in lex}            # tên chữ cái: "ɑɹ", "vi", "di", "ɛs"
+    for w, want in (("Harvard", "hɑɹvɑɹd"), ("Zuckerberg", "zʌkɜɹbɜɹɡ"), ("Moskovitz", "mɑskɑvɪts")):
+        ph = EN.phonemes(w).replace("ˈ", "").replace("ˌ", "")
+        assert ph == want, f"{w} → {ph} (muốn {want})"
+    assert "vi" not in EN.phonemes("Harvard"), "Harvard còn đánh vần chữ V"
+    assert EN.phonemes("CEO").count(" ") == 2, "viết tắt CEO phải đánh vần"
+    from thagent.vi_norm import tts_text
+    t = tts_text("Dán link bài báo, chọn Text to Video, đăng TikTok và YouTube, sinh viên Harvard.")
+    assert "linh" in t and "tếch tu vi đê ô" in t and "tích tốc" in t and "diu túp" in t and "Harvard" in t, f"từ thông dụng chưa đọc kiểu Việt: {t}"
+    seg = EN.split_mixed("Zuckerberg ra mắt Thefacebook.")
+    assert ("en", "Zuckerberg") in seg, f"tên lạ bị giao cho VieNeu: {seg}"
+    return f"{len(letters)} tên chữ cái không lọt vào tên riêng · {seg}"
+
+
 @case("common", "đa ngôn ngữ: tự nhận tiếng Anh/Trung khi chép lời, ghi language.json, font Noto + vẽ chữ Trung/Ả Rập/Thái, nhãn ảnh đúng ngôn ngữ")
 def _multilang():
     import numpy as np
