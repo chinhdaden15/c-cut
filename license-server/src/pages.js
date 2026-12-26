@@ -26,7 +26,7 @@ function ask(m){return new Promise(res=>{const d=document.createElement('div');d
 
 export const BUY_HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="icon" href="/logo.png"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mua skill C-Cut</title><style>${BASE_CSS}</style></head><body><div class="wrap">
-<h1 style="display:flex;align-items:center;gap:10px"><img src="/logo.png" alt="" width="36" height="36">Mua skill C-Cut</h1><div class="dim"><a href="/huong-dan" style="color:var(--acc)">▶ Xem video hướng dẫn cài đặt</a> · Mua một lần, dùng vĩnh viễn trên 1 máy. Mỗi skill được dùng thử 2 video trước khi mua.</div>
+<h1 style="display:flex;align-items:center;gap:10px"><img src="/logo.png" alt="" width="36" height="36">Mua skill C-Cut</h1><div class="dim"><a href="/huong-dan" style="color:var(--acc)">▶ Xem video hướng dẫn cài đặt</a> · Mua một lần, dùng vĩnh viễn trên 1 máy. Mỗi skill được dùng thử 5 video trước khi mua.</div>
 <div id="step1"><h2>Chọn skill</h2><div id="prods" class="dim">Đang tải…</div>
 <h2>Liên hệ nhận mã (email hoặc số Zalo)</h2><input id="contact" placeholder="vd: ban@gmail.com hoặc 09xx…">
 <div style="margin-top:14px"><button id="go" disabled>Tạo mã chuyển khoản</button></div></div>
@@ -109,7 +109,7 @@ a.btn{display:inline-block;text-decoration:none;background:var(--acc);color:#fff
 a.ghost{background:var(--panel2);color:var(--fg)}ol{padding-left:20px;line-height:1.8;color:var(--fg2)}</style></head><body><div class="wrap">
 <h1 style="display:flex;align-items:center;gap:10px"><img src="/logo.png" alt="" width="36" height="36">Hướng dẫn cài đặt C-Cut</h1><div class="dim">Xem video hướng dẫn đúng máy của bạn, rồi tải file cài ngay bên dưới.</div>
 <div class="tabs"><button data-t="intro">Giới thiệu C-Cut</button><button data-t="win">Windows</button><button data-t="mac">macOS</button></div>
-<div class="pane" id="p_intro"><video controls preload="metadata" playsinline poster="/video/gioithieu.jpg?v=3" src="/video/gioithieu.mp4?v=4"></video>
+<div class="pane" id="p_intro"><video controls preload="metadata" playsinline poster="/video/gioithieu.jpg?v=4" src="/video/gioithieu.mp4?v=5"></video>
 <div class="dl"><span class="dim">Xem C-Cut dựng video thế nào, rồi chọn</span><a class="btn ghost" href="#win" data-go="win">Windows</a><a class="btn ghost" href="#mac" data-go="mac">macOS</a><span class="dim">để xem hướng dẫn cài và tải về.</span></div></div>
 <div class="pane" id="p_win"><video controls preload="metadata" playsinline poster="/video/windows.jpg?v=3" src="/video/windows.mp4?v=3"></video>
 <div class="dl"><a class="btn" href="${DL}C-Cut-Setup.exe">⬇ Tải C-Cut cho Windows</a><span class="dim">Windows 10 / 11 · 64-bit</span></div></div>
@@ -118,7 +118,7 @@ a.ghost{background:var(--panel2);color:var(--fg)}ol{padding-left:20px;line-heigh
 <div class="card" style="margin-top:14px"><b>Chưa biết máy Mac dùng chip gì?</b><ol><li>Bấm biểu tượng quả táo ở góc trên bên trái.</li>
 <li>Chọn <b>Giới thiệu về máy Mac này</b>.</li><li>Thấy dòng <b>Chip Apple M…</b> → tải bản <b>chip M</b>; thấy <b>Bộ xử lý … Intel</b> → tải bản <b>Intel</b>.</li></ol></div></div>
 <div class="card"><b>Cần chuẩn bị</b><ol><li>Ổ đĩa trống ít nhất 10 GB, nên có RAM từ 8 GB.</li><li>Tài khoản Claude gói Pro hoặc Max (trợ lý AI dựng video).</li>
-<li>Mỗi skill được dùng thử 2 video — mua thêm tại <a href="/mua" style="color:var(--acc)">trang mua skill</a>.</li></ol></div>
+<li>Mỗi skill được dùng thử 5 video — mua thêm tại <a href="/mua" style="color:var(--acc)">trang mua skill</a>.</li></ol></div>
 <div class="dl"><a class="btn ghost" href="${DL}Huong.dan.su.dung.C-Cut.pdf">📄 Hướng dẫn sử dụng (PDF)</a>
 <a class="btn ghost" href="https://github.com/chinhdaden15/c-cut-releases/releases/latest">Trang phát hành</a></div>
 </div><script>

@@ -1,6 +1,6 @@
 ---
 name: motion-maps
-version: 1.0.3
+version: 1.0.4
 description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu), hoặc kiểu 3D (toà tháp mọc trên bản đồ theo mặt bằng thật, mở tầng, chọn căn, ngày → đêm), xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
 ---
 
@@ -136,6 +136,8 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
   `{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1 câu>"}` → app tự xuất (~10 phút / 80 giây)
   rồi chép ra thư mục xuất của người dùng. App báo lỗi xuất → sửa đúng cảnh lỗi, ảnh tĩnh lại, ghi lại plan_ready.json.
 - Góp ý sau khi xuất: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại).
+  Thêm `"doan_sua": [[t0, t1], …]` (giây) = các đoạn hình bị đổi, tính cả chuyển cảnh vào / ra → app chỉ dựng lại đoạn đó. Đổi thứ dùng chung
+  (màu, kiểu chữ, nền, bản đồ), đổi độ dài / mốc cảnh hoặc không chắc → bỏ `doan_sua`, app dựng lại cả video.
 - Kiểu 3D: `plan_ready.json` ghi `"comp": "Khu3D"`, chỉ sau khi `m3d.py chot` báo xong (§7).
 
 ## 5b. Clip bản đồ NGẮN chèn vào video khác (Talking Head / Voice to Motion)

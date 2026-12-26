@@ -100,8 +100,9 @@ CONC = max(1, min(4, os.cpu_count() or 1))                  # Remotion từ ch�
 
 
 def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path | None = None,
-           log=print, progress=None, cancel=None, frames: tuple[int, int] | None = None) -> Path:
-    """<pdir>/rmap → <pdir>/out.mp4 (chuỗi JPEG → H.264 + tiếng). progress(u) theo số khung đã dựng."""
+           log=print, progress=None, cancel=None, frames: tuple[int, int] | None = None, fix=None) -> Path:
+    """<pdir>/rmap → <pdir>/out.mp4 (chuỗi JPEG → H.264 + tiếng). progress(u) theo số khung đã dựng.
+    fix = [[t0, t1], …] (giây): chỉ dựng lại các đoạn này trên chuỗi khung của lần xuất trước (render.py tự soát, không an toàn thì dựng cả)."""
     pdir = Path(pdir).resolve()                               # tiến trình con (node, ffmpeg) chạy ở thư mục khác
     kit = pdir / "rmap"
     if not (kit / "package.json").exists() and not (kit / "src").exists():
@@ -115,7 +116,11 @@ def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path |
     total = max(1, int(audio_duration(wav) * FPS)) if not frames else frames[1] - frames[0] + 1
     seq = kit / f"_seq_{comp}"
     out.unlink(missing_ok=True)
-    extra = [f"--frames={frames[0]}-{frames[1]}", f"--concurrency={CONC}"] if frames else []     # thử nhanh một đoạn
+    extra = [f"--frames={frames[0]}-{frames[1]}", f"--concurrency={CONC}"] if frames else ["--keep"]     # frames = thử nhanh một đoạn
+    spec = fix_spec(fix)
+    if spec and not frames:
+        extra.append(f"--sua={spec}")
+    start = time.time()
     p = subprocess.Popen([py(), "-u", str(RENDER), str(kit), comp, str(wav), str(out), *extra], env=_env(), cwd=ROOT,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **_kw())
     tail: list[str] = []
@@ -124,12 +129,17 @@ def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path |
         for line in p.stdout:
             if line.strip():
                 tail.append(line.rstrip()); del tail[:-60]
+                if line.startswith(("Chỉ dựng lại", "Khung ", "Độ dài", "Dựng từng đoạn")):
+                    log(f"Motion Maps: {line.strip()[:200]}")
     t = threading.Thread(target=read, daemon=True); t.start()
     last = -1
     while p.poll() is None:
         if cancel and cancel():
             p.kill(); raise RuntimeError("cancelled")
-        n = len(list(seq.glob("element-*.jpeg"))) if seq.exists() else 0
+        try:                                                 # chuỗi khung lần trước còn đó → chỉ đếm khung dựng ở lần này
+            n = sum(f.stat().st_mtime >= start for f in seq.glob("element-*.jpeg")) if seq.exists() else 0
+        except OSError:
+            n = last
         if progress and n != last:
             last = n; progress(min(0.97, n / total))
         time.sleep(2)
@@ -138,8 +148,32 @@ def render(pdir: Path, comp: str = "DuAn", audio: str | None = None, out: Path |
         raise RuntimeError("Motion Maps: xuất video lỗi:\n" + "\n".join(tail[-25:]))
     if progress:
         progress(1.0)
+    prune_frames(pdir.parent, pdir)
     log(f"Motion Maps: xong {out.name}")
     return out
+
+
+def fix_spec(fix) -> str:
+    """doan_sua trong plan_ready.json ([[t0, t1], …] giây) → "t0-t1,…"; sai dạng → "" (dựng cả video)."""
+    try:
+        out = []
+        for t0, t1 in fix or []:
+            t0, t1 = float(t0), float(t1)
+            if not 0 <= t0 < t1:
+                return ""
+            out.append(f"{t0:.3f}-{t1:.3f}")
+        return ",".join(out)
+    except (TypeError, ValueError):
+        return ""
+
+
+KEEP_FRAMES = 3                                               # số dự án gần nhất còn giữ chuỗi khung (mỗi dự án vài trăm MB)
+
+
+def prune_frames(projects: Path, current: Path) -> None:
+    olds = sorted((d for d in projects.glob("*/rmap/_seq_*") if current not in d.parents), key=lambda d: d.stat().st_mtime, reverse=True)
+    for d in olds[KEEP_FRAMES - 1:]:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 # ---------------- clip bản đồ vệ tinh NGẮN chèn vào video khác (Talking Head: plan.mg2 kind "clip") ----------------

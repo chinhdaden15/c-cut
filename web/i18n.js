@@ -131,7 +131,7 @@
     'Đang dựng — dừng trước khi đổi tài khoản': 'Editing in progress — stop first before switching accounts',
     'Đã đăng xuất — đăng nhập tài khoản mới trong cửa sổ vừa mở, rồi bấm Kiểm tra lại': 'Signed out — sign in with the new account in the window that opened, then click Check again',
     // ---- bản quyền
-    'Bản quyền skill': 'Skill licences', 'Mỗi skill được dùng thử 2 video; mua một lần dùng vĩnh viễn trên máy này.': 'Each skill can be tried on 2 videos; buy once to use it forever on this computer.',
+    'Bản quyền skill': 'Skill licences', 'Mỗi skill được dùng thử 5 video; mua một lần dùng vĩnh viễn trên máy này.': 'Each skill can be tried on 5 videos; buy once to use it forever on this computer.',
     'Đã có mã bản quyền (mua qua fanpage / được tặng)': 'I have a licence code (bought via the fanpage / gifted)', 'Kích hoạt': 'Activate',
     'Mua bằng chuyển khoản': 'Buy by bank transfer', 'Tạo mã QR chuyển khoản': 'Create a transfer QR code',
     'Quét mã bằng app ngân hàng — số tiền và nội dung đã điền sẵn. Skill tự mở khoá khi tiền về (thường dưới 1 phút).': 'Scan with your banking app — amount and reference are pre-filled. The skill unlocks when the payment arrives (usually under 1 minute).',

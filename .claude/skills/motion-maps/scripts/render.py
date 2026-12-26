@@ -2,6 +2,7 @@
 
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn <voice_sfx.wav> <out.mp4> [--concurrency=4]
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap MapClip - <out.mp4>      # "-" = không tiếng (clip chèn vào video khác)
+    … DuAn <wav> <out.mp4> --keep [--sua=5-10,20-22]   # giữ chuỗi khung; --sua: chỉ dựng lại các đoạn (giây) này
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn --still <frame> <out.jpg> [--scale=0.5]
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck      # kiểm kiểu TypeScript (tsc --noEmit)
 Chạy nền khi render cả video (~10 phút / 80 giây)."""
@@ -51,6 +52,85 @@ def remotion(kit: Path, *args, clean: Path | None = None):
         sys.exit(r.returncode)
 
 
+FPS = 30
+
+
+def ranges_of(spec: str, total: int) -> list[list[int]]:
+    """"5-10,20-22.5" (giây) → [[khung đầu, khung cuối]] đã gộp, nới 1 khung mỗi bên."""
+    out: list[list[int]] = []
+    for part in filter(None, spec.split(",")):
+        t0, t1 = (float(x) for x in part.split("-"))
+        f0, f1 = max(0, int(t0 * FPS) - 1), min(total - 1, int(t1 * FPS + 0.999))
+        if f1 >= f0:
+            out.append([f0, f1])
+    out.sort()
+    merged: list[list[int]] = []
+    for r in out:
+        if merged and r[0] <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], r[1])
+        else:
+            merged.append(r)
+    return merged
+
+
+def same_picture(a: Path, b: Path) -> bool:
+    from PIL import Image, ImageChops
+    with Image.open(a) as x, Image.open(b) as y:
+        if x.size != y.size:
+            return False
+        r, g, bl = ImageChops.difference(x.convert("RGB"), y.convert("RGB")).split()
+        h = ImageChops.lighter(ImageChops.lighter(r, g), bl).histogram()
+    return sum(h[33:]) <= sum(h) * 0.001                  # quá 0,1% điểm ảnh khác rõ → khung đã đổi
+
+
+def partial(kit: Path, comp: str, seq: Path, spec: str, gl: str | None) -> bool:
+    """Chỉ dựng lại đoạn sửa vào chuỗi khung của lần xuất trước. False = không an toàn / không làm được → dựng lại cả video.
+    An toàn: cùng độ dài + khung hình, và mỗi giây ngoài đoạn khai sửa lấy một khung dựng thử phải giống khung cũ."""
+    try:
+        meta = json.loads((seq / "meta.json").read_text(encoding="utf-8"))
+        old = {int(f.stem.split("-")[-1]): f for f in seq.glob("element-*.jpeg")}
+        total = meta["frames"]
+        rs = ranges_of(spec, total)
+        if meta.get("comp") != comp or len(old) != total or not rs or sum(b - a + 1 for a, b in rs) > total * 0.7:
+            return False
+    except (OSError, ValueError, KeyError):
+        return False
+    tmp = kit / f"_partial_{comp}"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        n = node()
+        e = dict(os.environ, PATH=str(Path(n).parent) + os.pathsep + os.environ.get("PATH", ""), REMOTION_DISABLE_TELEMETRY="1")
+        for g in ([gl, "swangle"] if gl else [None]):
+            (tmp / "job.json").write_text(json.dumps({"kit": str(kit), "comp": comp, "ranges": rs, "out": str(tmp), "every": FPS, "frames": total,
+                                                      "concurrency": max(1, min(4, os.cpu_count() or 1)), "quality": 94, "gl": g}), encoding="utf-8")
+            if subprocess.run([n, str(HERE.parent / "partial.mjs"), str(tmp / "job.json")], cwd=kit, env=e).returncode == 0:
+                break
+        else:
+            return False
+        info = json.loads((tmp / "info.json").read_text(encoding="utf-8"))
+        if info["frames"] != total or [info["width"], info["height"]] != meta.get("size"):
+            print("Độ dài / khung hình đã đổi → dựng lại cả video", flush=True)
+            return False
+        probes = [(int(f.stem), f) for f in (tmp / "soat").glob("*.jpg")]
+        for i, f in probes:
+            if not any(a <= i <= b for a, b in rs) and not same_picture(f, old[i]):
+                print(f"Khung {i} ({i / FPS:.1f}s) nằm ngoài đoạn khai sửa mà đã đổi → dựng lại cả video", flush=True)
+                return False
+        new = {i: tmp / "sua" / f"{i}.jpg" for a, b in rs for i in range(a, b + 1)}
+        if not probes or not all(f.exists() for f in new.values()):
+            return False
+        for i, f in new.items():
+            f.replace(old[i])
+        print(f"Chỉ dựng lại {len(new)}/{total} khung ({', '.join(f'{a / FPS:.1f}–{(b + 1) / FPS:.1f}s' for a, b in rs)})", flush=True)
+        return True
+    except Exception as ex:                                 # lỗi gì cũng còn đường dựng lại cả video
+        print(f"Dựng từng đoạn không được ({ex}) → dựng lại cả video", flush=True)
+        return False
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     a = sys.argv[1:]
     kit = Path(a[0]).resolve()
@@ -59,7 +139,9 @@ def main():
         print("typecheck ok" if r.returncode == 0 else "typecheck LỖI (xem trên)")
         sys.exit(r.returncode)
     comp = a[1]
-    opts = [x for x in a if x.startswith("--") and x != "--still"]
+    keep = "--keep" in a                                    # giữ chuỗi khung để lần sau chỉ dựng lại đoạn sửa
+    fix = next((x[6:] for x in a if x.startswith("--sua=")), "")
+    opts = [x for x in a if x.startswith("--") and x not in ("--still", "--keep") and not x.startswith("--sua=")]
     a = [x for x in a if not x.startswith("--") or x == "--still"]
     gl = ["--gl=angle"] if comp.startswith("Khu3D") and not any(x.startswith("--gl") for x in opts) else []   # 3D (three.js): không có cờ này Chrome vẽ bằng CPU, chậm ~10 lần
     if a[2] == "--still":
@@ -67,9 +149,11 @@ def main():
         return
     wav, out = (None if a[2] == "-" else Path(a[2]).resolve()), Path(a[3]).resolve()
     seq = kit / f"_seq_{comp}"
-    shutil.rmtree(seq, ignore_errors=True)
-    remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *gl,
-             *(opts or [f"--concurrency={max(1, min(4, os.cpu_count() or 1))}"]), clean=seq)   # không vượt số nhân máy
+    reused = bool(fix) and not opts and partial(kit, comp, seq, fix, "angle" if gl else None)
+    if not reused:
+        shutil.rmtree(seq, ignore_errors=True)
+        remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *gl,
+                 *(opts or [f"--concurrency={max(1, min(4, os.cpu_count() or 1))}"]), clean=seq)   # không vượt số nhân máy
     fr = sorted(seq.glob("element-*.jpeg"))                 # Remotion đặt số khung đủ chữ số theo độ dài composition (00, 0000…)
     if not fr:
         sys.exit("không có khung nào được dựng")
@@ -81,8 +165,14 @@ def main():
     else:
         subprocess.run(vin + ["-i", str(wav), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                               "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-shortest", str(out)], check=True)
-    shutil.rmtree(seq, ignore_errors=True)
-    print(json.dumps({"out": str(out)}))
+    if keep and not opts:
+        from PIL import Image
+        with Image.open(fr[0]) as im:
+            size = list(im.size)
+        (seq / "meta.json").write_text(json.dumps({"comp": comp, "frames": len(fr), "size": size}), encoding="utf-8")
+    else:
+        shutil.rmtree(seq, ignore_errors=True)
+    print(json.dumps({"out": str(out), "partial": reused}))
 
 
 if __name__ == "__main__":

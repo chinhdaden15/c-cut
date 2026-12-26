@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.12"
+APP_VERSION = "3.0.13"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1763,7 +1763,7 @@ def _mm_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
             if n - total[0] >= 10 or u >= 1:
                 total[0] = n; log(f"render frame {n}/1000")
         video = MMK.render(pdir, comp=str(pr.get("comp") or "DuAn"), audio=pr.get("audio"), log=lambda m: log(str(m)),
-                           progress=prog, cancel=lambda: job["cancel"])
+                           progress=prog, cancel=lambda: job["cancel"], fix=pr.get("doan_sua"))
     except (ValueError, RuntimeError) as e:
         if "cancelled" in str(e):
             raise

@@ -1,4 +1,4 @@
-"""Bản quyền skill C-Cut: mọi skill bán (PAID) dùng thử 2 video/skill/máy, mua thì mở khoá vĩnh viễn trên 1 máy.
+"""Bản quyền skill C-Cut: mọi skill bán (PAID) dùng thử 5 video/skill/máy, mua thì mở khoá vĩnh viễn trên 1 máy.
 
 - Mã thiết bị: băm mã phần cứng có sẵn của máy (Windows MachineGuid, Mac IOPlatformUUID) → cài lại app/Windows vẫn ra đúng mã.
 - Máy chủ (license-server/, Cloudflare Worker) KÝ mọi quyền dùng bằng Ed25519; app chỉ giữ khoá công khai → không giả được mã/lượt thử,
@@ -297,7 +297,7 @@ def sync(timeout: float = 12) -> dict:
         # máy chủ là nguồn đúng: chỉ giữ mã còn hiệu lực của máy này (bỏ mã đã thu hồi / gỡ khỏi máy / máy bị khoá)
         d["tokens"] = sorted({tok for tok in [*d.get("tokens", []), *r.get("tokens", [])]
                               if (p := read_token(tok)) and p.get("key") in keys})
-        d.update(revoked=r.get("revoked", []), trials=r.get("trials", {}), trial_limit=r.get("trial_limit", 2), state=r.get("state", ""),
+        d.update(revoked=r.get("revoked", []), trials=r.get("trials", {}), trial_limit=r.get("trial_limit", 5), state=r.get("state", ""),
                  blocked=bool(st.get("blocked")), synced=time.time(), verified=time.time())
         _save(d)
     return d
@@ -325,7 +325,7 @@ def summary() -> dict:
     """trạng thái hiển thị (không gọi mạng): mỗi skill bán → owned / used / limit."""
     d = _load()
     lic = _licenses(d)
-    lim = int(d.get("trial_limit", 2))
+    lim = int(d.get("trial_limit", 5))
     skills = {s: {"name": n, "owned": any(p["product"] in (s, COMBO) for p in lic), "used": int(d.get("trials", {}).get(s, 0)),
                   "limit": lim} for s, n in PAID.items()}
     return {"device": device_id()[:12], "configured": bool(SERVER), "skills": skills, "free": sorted(FREE | (_free(d) & set(PAID))),
@@ -354,8 +354,8 @@ def can_start(skill: str, project) -> None:
         raise LicenseError("BẢN QUYỀN: máy này đã bị khoá — liên hệ người bán")
     if owns(skill):
         return
-    if int(d.get("trials", {}).get(skill, 0)) >= int(d.get("trial_limit", 2)):
-        raise LicenseError(f"BẢN QUYỀN: đã hết {d.get('trial_limit', 2)} video dùng thử {PAID[skill]} — mua để dùng tiếp")
+    if int(d.get("trials", {}).get(skill, 0)) >= int(d.get("trial_limit", 5)):
+        raise LicenseError(f"BẢN QUYỀN: đã hết {d.get('trial_limit', 5)} video dùng thử {PAID[skill]} — mua để dùng tiếp")
 
 
 def require(skill: str, project, log=print) -> str:
@@ -388,7 +388,7 @@ def require(skill: str, project, log=print) -> str:
         d = _load()
         d.setdefault("grants", {})[f"{skill}/{pr}"] = r["grant"]
         d.setdefault("trials", {})[skill] = r.get("used", 0)
-        d["trial_limit"] = r.get("limit", 2)
+        d["trial_limit"] = r.get("limit", 5)
         _save(d)
     log(f"Dùng thử {PAID[skill]}: video {r.get('used')}/{r.get('limit')}")
     return "trial"

@@ -259,7 +259,9 @@ với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/referenc
   không có (chỉ có đường bao toà cũng là không có) thì dựng 2D (DuAn) và báo người dùng gửi kèm mặt bằng tầng / brochure lần sau.
 - Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1-2 câu>"}}
   (kiểu 3D: "comp": "Khu3D", ghi sau khi m3d.py chot báo xong) và {pdir}/result.json (checked / blocked / mat_bang). Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
-Khi người dùng góp ý: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại)."""
+Khi người dùng góp ý: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại), THÊM "doan_sua": [[t0, t1], …]
+(giây) = các đoạn hình bị đổi (cả cảnh được sửa, gồm chuyển cảnh vào / ra) → app chỉ dựng lại đoạn đó, nhanh hơn nhiều. Đổi thứ dùng chung (màu, chữ, nền,
+bản đồ), đổi độ dài / mốc cảnh hoặc không chắc → BỎ "doan_sua" (app dựng lại cả video)."""
 
 SYSTEM_EXPLAINER = """Bạn là agent dựng video CARTOON (video giải thích / hoạt hình vẽ thuần bằng code — Canvas + Three.js) của app C-Cut,
 làm việc trong thư mục app (cwd). Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/explainer-video/SKILL.md MỘT lần (mục "Trong app C-Cut"

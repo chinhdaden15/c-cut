@@ -1038,7 +1038,7 @@ def _clip_voice(pdir: Path, secs: float, ff: str = "ffmpeg"):
 
 
 # ===================== Motion Maps =====================
-@case("maps", "Motion Maps: tự cài bộ dựng (Remotion + Chrome + bản đồ nền) → dự án mới → kiểm kiểu khuôn → ảnh tĩnh → dựng 2 giây có tiếng")
+@case("maps", "Motion Maps: tự cài bộ dựng (Remotion + Chrome + bản đồ nền) → dự án mới → kiểm kiểu khuôn → ảnh tĩnh → dựng 2 giây có tiếng → sửa một đoạn, chỉ dựng lại đoạn đó")
 def _maps():
     from PIL import Image, ImageStat
     from thagent import motion_maps as M
@@ -1070,7 +1070,13 @@ def _maps():
         assert lum[comp] > 25, f"ảnh tĩnh {comp} gần như đen (độ sáng {lum[comp]}) — bản đồ nền không lên"
     _clip_voice(pdir, 2.0)
     out = M.render(pdir, "SelfTest", "voice.wav", log=lambda m: None, frames=(0, 59))
-    q = expect_video(out, 1080, 1920, 2.0, tol=0.15)
+    expect_video(out, 1080, 1920, 2.0, tol=0.15)
+    _clip_voice(pdir, 3.0)                                  # xuất cả (giữ chuỗi khung) → sửa một đoạn: chỉ được dựng lại đoạn đó
+    M.render(pdir, "SelfTest", "voice.wav", log=lambda m: None)
+    logs: list[str] = []
+    out = M.render(pdir, "SelfTest", "voice.wav", log=lambda m: logs.append(str(m)), fix=[[1.0, 1.5]])
+    assert any("Chỉ dựng lại" in x for x in logs), f"không dựng lại được từng đoạn (đã dựng cả video): {logs}"
+    q = expect_video(out, 1080, 1920, 3.0, tol=0.15)
     return f"base_maps {len(st['base_maps'])}/{st['base_maps_total']} · độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s"
 
 

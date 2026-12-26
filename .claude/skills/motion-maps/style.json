@@ -1,6 +1,6 @@
 {
   "name": "Motion Maps",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "kind": "text",
   "summary": "Video dự án BĐS dọc 9:16: bản đồ vệ tinh thật nét cao (ranh dò sát mép đất, tuyến đường vàng theo OSM, ghim + ảnh thật) hoặc kiểu 3D khi có mặt bằng tầng thật (toà tháp mọc, mở tầng, chọn căn, ngày → đêm), motion graphic toàn màn, flycam thật, SFX không nhạc; nhận kịch bản, voice, link bài báo / dự án hoặc text",
   "output": {

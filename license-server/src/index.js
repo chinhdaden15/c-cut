@@ -66,7 +66,7 @@ async function status(env, body) {
   // danh sách skill miễn phí nằm TRONG trạng thái đã ký → app không tự sửa license.json để "miễn phí" được
   const state = await sign(env, { v: 1, t: "st", device: body.device, nonce: String(body.nonce || "").slice(0, 64), keys, blocked: !!dev.blocked, free, iat: now() });
   // skill miễn phí: báo 0 lượt đã dùng → app cũ (chưa biết "free") cũng không chặn vì hết lượt thử
-  return json({ ok: true, blocked: !!dev.blocked, trial_limit: Number(await setting(env, "trial_limit", "2")), free,
+  return json({ ok: true, blocked: !!dev.blocked, trial_limit: Number(await setting(env, "trial_limit", "5")), free,
     trials: Object.fromEntries(results.filter((r) => !free.includes(r.skill)).map((r) => [r.skill, r.n])), tokens: dev.blocked ? [] : await deviceTokens(env, body.device), revoked, state });
 }
 
@@ -75,7 +75,7 @@ async function trial(env, body) {
   if (!DEV_RE.test(device || "") || !/^[\w-]{1,64}$/.test(skill || "") || !/^[\w.-]{1,128}$/.test(project || "")) return err("thiếu/sai tham số");
   const dev = await seen(env, device, body);
   if (dev.blocked) return err("máy này đã bị khoá", 403, { blocked: true });
-  const limit = Number(await setting(env, "trial_limit", "2"));
+  const limit = Number(await setting(env, "trial_limit", "5"));
   const had = await env.DB.prepare("SELECT 1 FROM trial_uses WHERE device = ? AND skill = ? AND project = ?").bind(device, skill, project).first();
   const used = (await env.DB.prepare("SELECT COUNT(*) n FROM trial_uses WHERE device = ? AND skill = ?").bind(device, skill).first()).n;
   const grant = () => sign(env, { v: 1, t: "trial", device, skill, project, iat: now() });   // app kiểm chữ ký → không giả được lượt thử
