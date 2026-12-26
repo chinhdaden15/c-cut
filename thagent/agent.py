@@ -254,8 +254,11 @@ với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/referenc
 - Dự án THẬT phải đúng: ranh dò sát mép đất theo ảnh vệ tinh + nguồn chính thức, số liệu / tên riêng có nguồn (tra web), không toà nhà giả,
   không bịa giá. Thiếu nguồn → nói chung hoặc bỏ, ghi vào result.json "blocked".
 - Ảnh tĩnh MỌI cảnh trước khi xong (render.py --still), Read từng ảnh, sửa hết. KHÔNG render cả video — app tự xuất.
+- KIỂU 3D (SKILL.md §7): khu căn hộ / toà tháp, giọng ≤ ~45 giây → tìm mặt bằng theo ĐỦ các bước references/3d/du-lieu.md §2
+  (tư liệu người dùng ở {pdir}/tu_lieu/ trước). CHỈ dựng 3D khi có MẶT BẰNG TẦNG THẬT (khuôn Khu3D, chỉ viết video.json, lệnh {pdir}/rmap/tools/m3d.py);
+  không có (chỉ có đường bao toà cũng là không có) thì dựng 2D (DuAn) và báo người dùng gửi kèm mặt bằng tầng / brochure lần sau.
 - Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1-2 câu>"}}
-  và {pdir}/result.json (checked / blocked). Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
+  (kiểu 3D: "comp": "Khu3D", ghi sau khi m3d.py chot báo xong) và {pdir}/result.json (checked / blocked / mat_bang). Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
 Khi người dùng góp ý: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại)."""
 
 SYSTEM_EXPLAINER = """Bạn là agent dựng video CARTOON (video giải thích / hoạt hình vẽ thuần bằng code — Canvas + Three.js) của app C-Cut,
@@ -410,6 +413,10 @@ class Session:
         self.activity = ""
         self.lock = threading.Lock()
         self.model = ""
+        self.effort: str | None = None
+        self.bad_models: set[str] = set() # model tài khoản này không dùng được → chạy bằng model dự phòng
+        self.no_effort = False            # Claude Code bản cũ chưa có --effort
+        self.last_msg = ""                # việc vừa giao — giao lại nguyên văn khi phải đổi model
         self.last_evt = time.time()       # lần cuối Claude gửi gì đó (để phát hiện treo)
         self.err_tail = ""
         self.restarts = 0
@@ -438,12 +445,20 @@ class Session:
                "--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED, f"Bash({py_abs}:*)",
                "--append-system-prompt", system_prompt(self.style, self.pid, str(self.dir))]
         from .ccut_api import load_settings
-        self.model = load_settings().get("build_model") or "sonnet"
+        from . import models as M
+        st = load_settings()
+        want = st["build_model"]
+        self.model = next((m for m in [want, *M.FALLBACK] if m not in self.bad_models), want)
+        self.effort = None if self.no_effort else M.effort_for(self.model, st.get("build_effort") if self.model == want else None)
+        if self.effort:
+            cmd += ["--effort", self.effort]
         cmd += ["--model", self.model, "--add-dir", str(self.dir.parent)]   # thư mục dự án có thể nằm ngoài thư mục app
         if self.session_id:
             cmd += ["--resume", self.session_id]
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(x for x in (str(ROOT), os.environ.get("PYTHONPATH")) if x),
                    CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR="1")   # mỗi lệnh Bash quay về thư mục app → `.venv/bin/python` luôn chạy được
+        env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)          # biến này đè lên --effort → chỉ dùng mức chọn trong app
+        self.asked = self.model
         self.proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1,
                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -519,18 +534,50 @@ class Session:
                     self.denied = self.denied or str((x.get("tool_input") or {}).get("command") or x.get("tool_name"))[:200]
                 self.busy = False
                 self.activity = ""
+                if d.get("is_error") and self._model_failed(proc, str(d.get("result") or "")):
+                    continue
                 if d.get("is_error") and _is_limit(str(d.get("result") or "")):
                     self._mark_limited((claude_status().get("limits") or {}))
                 if d.get("is_error"):
                     self._add("claude", f"Lỗi phiên Claude: {d.get('result') or d.get('subtype')}", kind="error")
         proc.wait()
+        again = False
         if self.proc is proc:
             self.busy = False
             self.activity = ""
-            if proc.returncode not in (0, None) and not getattr(proc, "_stopped", False):
+            if proc.returncode not in (0, None):
+                time.sleep(0.3)           # chờ luồng đọc stderr lấy nốt dòng lỗi
+            if "--effort" in self.err_tail and "unknown option" in self.err_tail and not self.no_effort:
+                self.no_effort = True; self.err_tail = ""; again = bool(self.last_msg)
+                self._add("claude", "Claude Code trên máy là bản cũ, chưa chỉnh được mức suy nghĩ — app chạy ở mức mặc định. "
+                          "Cập nhật Claude Code để dùng.", kind="error")
+            elif proc.returncode not in (0, None) and not getattr(proc, "_stopped", False):
                 self._add("claude", "Claude dừng bất thường" + (": " + self.err_tail.strip()[-300:] if self.err_tail.strip() else
                           f" (mã {proc.returncode})"), kind="error")
             self.proc = None
+            if again:
+                self.send(self.last_msg, show=False)
+
+    def _model_failed(self, proc, txt: str) -> bool:
+        """Model đang chọn không dùng được với tài khoản này → báo rõ rồi giao lại việc cho model dự phòng."""
+        from . import models as M
+        if not M.unavailable(txt) or self.asked in self.bad_models:
+            return False
+        self.bad_models.add(self.asked)
+        nm = lambda m: M.BY_ID.get(m, {}).get("name", m)
+        nxt = next((m for m in M.FALLBACK if m not in self.bad_models), None)
+        why = "cần mua thêm credit" if "credits" in txt.lower() else "không dùng được với tài khoản Claude này"
+        self._add("claude", f"Model {nm(self.asked)} {why}" + (f" — app chuyển sang {nm(M.ALIAS.get(nxt, nxt))} để làm tiếp. "
+                  "Đổi model ở ⚙ Cài đặt." if nxt else " — chọn model khác ở ⚙ Cài đặt."), kind="error")
+        if self.proc is proc:
+            self.stop()
+            if nxt and self.last_msg:
+                self.send(self.last_msg, show=False)
+        return True
+
+    def reset_model(self):
+        """đổi cài đặt / bấm chạy lại → thử lại đúng model người dùng chọn."""
+        self.bad_models.clear(); self.no_effort = False
 
     def _mark_limited(self, info: dict):
         r = float(info.get("resetsAt") or 0)
@@ -547,6 +594,7 @@ class Session:
                 self._add("user", text)
             self.busy = True
             self.denied = ""
+            self.last_msg = text
             self.last_evt = time.time()
             msg = {"type": "user", "message": {"role": "user", "content": text}}
             self.proc.stdin.write(json.dumps(msg, ensure_ascii=False) + "\n")

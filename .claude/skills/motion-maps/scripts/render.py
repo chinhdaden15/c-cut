@@ -37,11 +37,16 @@ def ffmpeg() -> str:
     return shutil.which("ffmpeg") or sys.exit("không tìm thấy ffmpeg")
 
 
-def remotion(kit: Path, *args):
+def remotion(kit: Path, *args, clean: Path | None = None):
     n = node()
     cli = kit / "node_modules" / "@remotion" / "cli" / "remotion-cli.js"
     e = dict(os.environ, PATH=str(Path(n).parent) + os.pathsep + os.environ.get("PATH", ""), REMOTION_DISABLE_TELEMETRY="1")
     r = subprocess.run([n, str(cli), *args], cwd=kit, env=e)
+    if r.returncode and "--gl=angle" in args:     # 3D: máy không có GPU / trình điều khiển đồ hoạ lỗi → vẽ lại bằng CPU (chậm hơn nhưng vẫn ra)
+        print("Remotion --gl=angle không dựng được → dựng lại bằng CPU (--gl=swangle, chậm hơn)", flush=True)
+        if clean:
+            shutil.rmtree(clean, ignore_errors=True)
+        r = subprocess.run([n, str(cli), *("--gl=swangle" if x == "--gl=angle" else x for x in args)], cwd=kit, env=e)
     if r.returncode:
         sys.exit(r.returncode)
 
@@ -56,13 +61,15 @@ def main():
     comp = a[1]
     opts = [x for x in a if x.startswith("--") and x != "--still"]
     a = [x for x in a if not x.startswith("--") or x == "--still"]
+    gl = ["--gl=angle"] if comp.startswith("Khu3D") and not any(x.startswith("--gl") for x in opts) else []   # 3D (three.js): không có cờ này Chrome vẽ bằng CPU, chậm ~10 lần
     if a[2] == "--still":
-        remotion(kit, "still", comp, str(Path(a[4]).resolve()), f"--frame={a[3]}", "--log=error", *(opts or ["--scale=0.5"]))
+        remotion(kit, "still", comp, str(Path(a[4]).resolve()), f"--frame={a[3]}", "--log=error", *gl, *(opts or ["--scale=0.5"]))
         return
     wav, out = (None if a[2] == "-" else Path(a[2]).resolve()), Path(a[3]).resolve()
     seq = kit / f"_seq_{comp}"
     shutil.rmtree(seq, ignore_errors=True)
-    remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *(opts or [f"--concurrency={max(1, min(4, os.cpu_count() or 1))}"]))   # không vượt số nhân máy
+    remotion(kit, "render", comp, str(seq), "--sequence", "--image-format=jpeg", "--jpeg-quality=94", "--log=error", "--timeout=180000", *gl,
+             *(opts or [f"--concurrency={max(1, min(4, os.cpu_count() or 1))}"]), clean=seq)   # không vượt số nhân máy
     fr = sorted(seq.glob("element-*.jpeg"))                 # Remotion đặt số khung đủ chữ số theo độ dài composition (00, 0000…)
     if not fr:
         sys.exit("không có khung nào được dựng")

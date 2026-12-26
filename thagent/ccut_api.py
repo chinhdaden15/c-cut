@@ -19,9 +19,10 @@ from pydantic import BaseModel
 
 from . import pipeline as P
 from . import license as L
+from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.11"
+APP_VERSION = "3.0.12"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -55,7 +56,7 @@ STAGES_MULTI = [("analyze", "Phân tích đoạn", 15), ("edl", "Ghép", 10), ("
 
 DEFAULTS = {"project_name": "", "project_dir": str(ROOT / "projects"),
             "export_dir": str(Path.home() / "Videos" / "C-Cut"), "style": "talking-head-style",
-            "build_model": "sonnet",
+            "build_model": M.DEFAULT_MODEL, "build_effort": None,
             "notify_sound": True, "notify_system": True,
             "review": {"category": "san_pham", "style": "truc_tiep", "intensity": "can_bang", "formats": ["9x16", "16x9"],
                        "duration": "", "subtitles": True, "notes": "", "keep": "", "remove": "", "font": ""}}
@@ -128,6 +129,8 @@ def load_settings() -> dict:
     s = dict(DEFAULTS)
     if SETTINGS.exists():
         s.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
+    s["build_model"] = M.resolve(s.get("build_model")) or M.DEFAULT_MODEL      # "sonnet" / "opus" bản cũ → 5.6
+    s["build_effort"] = M.effort_for(s["build_model"], s.get("build_effort"))
     if s.get("style") == "minh-hoa":                  # Cartoon cũ (3D, đã gỡ 2026-12) → Cartoon mới (thư viện mẫu explainer-video)
         s["style"] = "explainer-video"
     if WS.get("export_dir"):
@@ -143,7 +146,8 @@ class SettingsIn(BaseModel):
     project_dir: str | None = None
     export_dir: str | None = None
     style: str | None = None
-    build_model: str | None = None
+    build_model: str | None = None          # mã model trong models.MODELS (hoặc tên ngắn sonnet / opus / haiku / fable)
+    build_effort: str | None = None         # mức suy nghĩ: low | medium | high | xhigh | max (tuỳ model)
     th_formats: list[str] | None = None     # Talking Head: ["9x16"], ["16x9"] hoặc cả hai
     ui_lang: str | None = None            # ngôn ngữ giao diện: vi | en (Claude trao đổi bằng ngôn ngữ này)
     google_maps_key: str | None = None    # Map Tiles API — nền vệ tinh cho cảnh bản đồ
@@ -155,6 +159,10 @@ class SettingsIn(BaseModel):
 
 @router.put("/settings")
 def put_settings(body: SettingsIn):
+    if body.build_model is not None and not M.resolve(body.build_model):
+        raise HTTPException(400, f"Không có model “{body.build_model}”. Chọn một trong: " + ", ".join(M.BY_ID))
+    if body.build_effort is not None and body.build_effort not in M.ALL:
+        raise HTTPException(400, f"Không có mức suy nghĩ “{body.build_effort}”. Chọn một trong: " + ", ".join(M.ALL))
     s = load_settings()
     if "export_dir_global" in s:
         s["export_dir"] = s.pop("export_dir_global")
@@ -164,7 +172,7 @@ def put_settings(body: SettingsIn):
     s.update(upd)
     for k in ("project_dir", "export_dir"):
         Path(str(s[k]).replace("{date}", time.strftime("%Y-%m-%d"))).expanduser().mkdir(parents=True, exist_ok=True)
-    old = load_settings().get("build_model")
+    old = load_settings(); old = (old["build_model"], old["build_effort"])
     SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
     s = load_settings()
     j = STATE.get("job")
@@ -175,9 +183,10 @@ def put_settings(body: SettingsIn):
             if q.get("status") in ("wait", "failed") and q.get("kind") not in ("t2v", "review", "multi"):
                 q["style"] = upd["style"]
         save_queue()
-    if body.build_model and body.build_model != old:      # đổi model → phiên đang rảnh khởi động lại với model mới
+    if (s["build_model"], s["build_effort"]) != old:      # đổi model / mức suy nghĩ → phiên đang rảnh khởi động lại
         from . import agent as A
         for x in A.SESSIONS.values():
+            x.reset_model()
             if not x.busy:
                 x.stop()
     return s
@@ -438,7 +447,7 @@ def ws_rename(body: RenameIn):
 
 # ---------------- hộp thoại chọn file/thư mục của hệ điều hành ----------------
 class PickIn(BaseModel):
-    kind: str = "folder"     # folder | video | zip
+    kind: str = "folder"     # folder | video | zip | script | docs (mặt bằng / brochure: ảnh + PDF)
 
 
 def _job_running() -> bool:
@@ -467,7 +476,8 @@ def pick(body: PickIn):
         if body.kind == "folder":
             r = WINDOW.create_file_dialog(webview.FileDialog.FOLDER)
         else:
-            types = {"zip": ("Zip (*.zip)",), "script": ("Kịch bản (*.txt;*.srt;*.docx;*.md)",)}.get(
+            types = {"zip": ("Zip (*.zip)",), "script": ("Kịch bản (*.txt;*.srt;*.docx;*.md)",),
+                     "docs": ("Mặt bằng / brochure (*.jpg;*.jpeg;*.png;*.webp;*.pdf)",)}.get(
                 body.kind, ("Video và âm thanh (*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.MOV;*.MP4;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg)",)
                 if load_settings().get("style") in (V2M, REVIEW, MM) else ("Video (*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.MOV;*.MP4)",))
             r = WINDOW.create_file_dialog(webview.FileDialog.OPEN, file_types=types)
@@ -476,7 +486,7 @@ def pick(body: PickIn):
         if body.kind == "folder":
             script = 'POSIX path of (choose folder with prompt "Chọn thư mục")'
         else:
-            types = {"zip": '{"zip"}', "script": '{"txt","srt","docx","md"}'}.get(
+            types = {"zip": '{"zip"}', "script": '{"txt","srt","docx","md"}', "docs": '{"public.image","com.adobe.pdf"}'}.get(
                 body.kind, '{"public.movie","public.audio"}' if load_settings().get("style") in (V2M, REVIEW, MM) else '{"public.movie"}')
             script = f'POSIX path of (choose file with prompt "Chọn file" of type {types})'
         r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
@@ -485,7 +495,7 @@ def pick(body: PickIn):
             ps = ("Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.FolderBrowserDialog;"
                   "if($d.ShowDialog() -eq 'OK'){$d.SelectedPath}")
         else:
-            flt = {"zip": "Zip (*.zip)|*.zip", "script": "Kịch bản|*.txt;*.srt;*.docx;*.md"}.get(
+            flt = {"zip": "Zip (*.zip)|*.zip", "script": "Kịch bản|*.txt;*.srt;*.docx;*.md", "docs": "Mặt bằng / brochure|*.jpg;*.jpeg;*.png;*.webp;*.pdf"}.get(
                 body.kind, "Video/âm thanh|*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg"
                 if load_settings().get("style") in (V2M, REVIEW, MM) else "Video|*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.mts")
             ps = (f"Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.OpenFileDialog;"
@@ -635,6 +645,23 @@ def import_style(body: PathIn):
 # ---------------- hàng chờ ----------------
 class PathsIn(BaseModel):
     paths: list[str]
+    docs: list[str] | None = None   # Motion Maps: mặt bằng / brochure / sơ đồ gửi kèm (ảnh, PDF) → <pdir>/tu_lieu
+
+
+DOC_EXT = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
+
+
+def _docs(paths: list[str] | None) -> list[str]:
+    """tư liệu dự án gửi kèm việc Motion Maps: chỉ ảnh + PDF có thật trên máy."""
+    out = []
+    for x in paths or []:
+        f = Path(x).expanduser()
+        if not f.is_file():
+            raise HTTPException(400, f"không có file tư liệu: {x}")
+        if f.suffix.lower() not in DOC_EXT:
+            raise HTTPException(400, f"tư liệu chỉ nhận ảnh (jpg, png, webp) hoặc PDF: {f.name}")
+        out.append(str(f.resolve()))
+    return out
 
 
 def _media_ext() -> set:
@@ -716,10 +743,13 @@ def queue_add(body: PathsIn):
     for raw in body.paths:
         p = Path(raw).expanduser()
         mats = _materials(p) if p.is_dir() and load_settings().get("style") in (V2M, MM) else []
+        docs = _docs(body.docs) if load_settings().get("style") == MM else []
         for f in (_videos(p) if p.is_dir() else [p]):
             if _add_video(f):
                 if mats:
                     STATE["queue"][-1]["materials"] = mats
+                if docs:
+                    STATE["queue"][-1]["docs"] = docs
                 added.append(f.name)
     save_queue()
     return {"added": added, "queue": STATE["queue"]}
@@ -745,10 +775,11 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
 def _materials(d: Path) -> list[str]:
     """tư liệu dùng chung cho Voice to Motion: ảnh ở thư mục gốc + mọi ảnh/video trong thư mục con (b-roll, ảnh trám)."""
-    out = [x for x in d.iterdir() if x.is_file() and x.suffix.lower() in IMG_EXT and not x.name.startswith(".")]
+    ext = IMG_EXT | ({".pdf"} if load_settings().get("style") == MM else set())     # Motion Maps: brochure / mặt bằng PDF
+    out = [x for x in d.iterdir() if x.is_file() and x.suffix.lower() in ext and not x.name.startswith(".")]
     for sub in (x for x in d.iterdir() if x.is_dir() and not x.name.startswith(".")):
         out += [x for x in sub.rglob("*") if x.is_file() and not x.name.startswith(".")
-                and x.suffix.lower() in IMG_EXT | VIDEO_EXT]
+                and x.suffix.lower() in ext | VIDEO_EXT]
     return [str(x) for x in sorted(out)]
 
 
@@ -1025,7 +1056,7 @@ def _flush_stage(job: dict) -> None:
     try:
         with open(ROOT / "timing.log", "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M')}\t{job.get('project')}\t{st}\t"
-                    f"{time.time() - t0:.0f}s\t{load_settings().get('build_model')}\n")
+                    f"{time.time() - t0:.0f}s\t{load_settings()['build_model']} {load_settings()['build_effort'] or ''}\n")
     except Exception:
         pass
 
@@ -1660,13 +1691,27 @@ def _mm_ensure(log):
     MMK.ensure(log=lambda m: log(str(m)), log_file=ROOT / "logs" / "motion_maps_setup.log" if (ROOT / "logs").exists() else None)
 
 
+def _mm_docs(item: dict, pdir: Path) -> list[str]:
+    """tư liệu dự án người dùng gửi (mặt bằng, brochure, ảnh trong thư mục voice) → <pdir>/tu_lieu; trả về tên các file đã có."""
+    src = [Path(x) for x in (item.get("docs") or []) + [m for m in item.get("materials") or [] if Path(m).suffix.lower() in DOC_EXT]]
+    d = pdir / "tu_lieu"
+    for f in src:
+        if f.is_file() and not (d / f.name).exists():
+            d.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, d / f.name)
+    return sorted(x.name for x in d.iterdir() if x.is_file() and x.suffix.lower() in DOC_EXT) if d.exists() else []
+
+
 def _mm_plan(item: dict, pid: str, pdir: Path, sess, job: dict, voice_note: str):
     """giao Claude dựng dự án Remotion <pdir>/rmap theo skill motion-maps (app xuất sau khi có plan_ready.json)."""
     if sess.plan_ready():
         return
     if not sess.messages:
         sess._add("claude", f"Đã nhận {item['name']}. Mình dựng theo Motion Maps: bản đồ vệ tinh dự án + motion graphic, dọc 9:16.", kind="text")
+    docs = _mm_docs(item, pdir)
     sess.send(f"Dựng video MOTION MAPS cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill motion-maps. " + voice_note
+              + (f"Người dùng gửi kèm {len(docs)} tư liệu dự án ở tu_lieu/ ({', '.join(docs[:6])}{'…' if len(docs) > 6 else ''}): "
+                 "xem trước tiên để lấy mặt bằng / đường bao toà / số tầng cho kiểu 3D (references/3d/du-lieu.md §2 bước 0). " if docs else "")
               + ("Có kịch bản / ghi chú dựng gốc ở kich_ban_goc.txt (gợi ý hình). " if (pdir / "kich_ban_goc.txt").exists() else "")
               + ("Có bài báo nguồn ở article.json (số liệu, tên riêng lấy đúng theo bài). " if (pdir / "article.json").exists() else "")
               + _pending_notes(pdir) + "Làm theo quy trình (new_project → dữ liệu → composition → ảnh tĩnh mọi cảnh → SFX) rồi ghi plan_ready.json. "
@@ -1802,6 +1847,7 @@ class T2VIn(BaseModel):
     music_seed: int | None = None    # gia-tri: cùng seed = cùng chủ đề nhạc (kênh nghe quen tai)
     ev_style: str | None = None      # Cartoon (explainer-video): mẫu phong cách người dùng chọn trong thư viện (assets/explainer/ccut/catalog.json)
     music_id: str | None = None      # gia-tri: nhạc thư viện miễn phí "mixkit:<mã>" (ưu tiên hơn nhạc tự sáng tác; tra bằng `v2m musicsearch piano`)
+    docs: list[str] | None = None    # motion-maps: mặt bằng tầng / brochure / sơ đồ tổng thể (ảnh, PDF) → kiểu 3D dựng đúng toà
 
 
 def _gt_speed(voice_id: str, asked: float) -> float:
@@ -1865,6 +1911,7 @@ def t2v_add(b: T2VIn):
             raise HTTPException(400, "music_id phải dạng mixkit:<mã số>, vd mixkit:714")
         if b.tone and b.tone not in ("thien-nhien", "pho-dem", "doi-thuong-am"):
             raise HTTPException(400, "tone phải là thien-nhien | pho-dem | doi-thuong-am")
+    docs = _docs(b.docs) if mm else []
     items = []
     art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article") if not gt else None
     if art:
@@ -1904,7 +1951,7 @@ def t2v_add(b: T2VIn):
             it.update(style="gia-tri", variant="gia-tri", music_ref=str(Path(b.music_ref).expanduser()) if b.music_ref else None,
                       tone=b.tone, music_seed=b.music_seed, music_id=(b.music_id.strip() if b.music_id else None))
         if mm:
-            it.update(style=MM, variant=MM)
+            it.update(style=MM, variant=MM, **({"docs": docs} if docs else {}))
         if ev:
             it.update(style=EV, variant=EV, ev_style=evs)
         it.update(kind="t2v", path=f"t2v:{int(time.time() * 1000)}:{len(STATE['queue'])}", status="wait", project=None,
@@ -2033,6 +2080,7 @@ def _run_queue(settings: dict):
         if pid in A.SESSIONS:                  # bấm chạy lại → đếm lại số lần giao lại việc từ 0
             A.SESSIONS[pid].restarts = 0
             A.SESSIONS[pid].limited_until = 0
+            A.SESSIONS[pid].reset_model()
         _apply_channel(item)
         job.update(project=pid, video=item["name"], stage="analyze" if multi else "ingest", done=[], t0=time.time(),
                    percent=0, eta_s=None, stages=STAGES_MULTI if multi else STAGES)
@@ -2497,13 +2545,16 @@ def state(project: str | None = None):
         if pid in A.SESSIONS or (P.PROJECTS / pid / "chat.json").exists():
             sess = A.get(pid, s["style"]); confirms, activity, busy = sess.confirms(), sess.activity, sess.busy
     alive = bool(pid and pid in A.SESSIONS and A.SESSIONS[pid].alive())
+    cur_model = s["build_model"]
+    if alive and A.SESSIONS[pid].bad_models:      # đang chạy bằng model dự phòng → hiện đúng model đang chạy
+        cur_model = M.resolve(A.SESSIONS[pid].asked) or cur_model
     from . import channels as CH
     for q in STATE["queue"]:           # kênh thực tế của video (người dùng chọn hoặc Claude tự nhận)
         q["ch_now"] = CH.info(P.PROJECTS / q["project"]).get("channel") if q.get("project") else None
     return {"app": {"name": "C-Cut", "version": APP_VERSION}, "workspace": WS or None, "settings": s,
             "client": {"name": CLIENT["name"], "active": client_active()},
             "claude": {"project": pid, "confirms": confirms, "activity": activity, "busy": busy, "usage": usage,
-                       "alive": alive, "model": s.get("build_model") or "sonnet"}, "system": system_status(),
+                       "alive": alive, "model": cur_model, "effort": M.effort_for(cur_model, s["build_effort"] if cur_model == s["build_model"] else None)}, "models": M.MODELS, "system": system_status(),
             "styles": list_styles(), "license": L.summary(), "queue": STATE["queue"], "job": pub_job, "project": project_summary(pid),
             "notifications": STATE["notifications"][-10:]}
 

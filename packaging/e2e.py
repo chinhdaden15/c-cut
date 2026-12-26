@@ -1074,6 +1074,58 @@ def _maps():
     return f"base_maps {len(st['base_maps'])}/{st['base_maps_total']} · độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s"
 
 
+@case("maps", "Motion Maps 3D: dò mặt bằng tầng mẫu (plan3d) + khu đất tự tạo (không cần mạng) → soát (chặn khi thiếu mặt bằng) → ảnh tĩnh → chốt tiếng → dựng 2 giây Khu3D")
+def _maps3d():
+    from PIL import Image, ImageStat
+    from thagent import motion_maps as M
+    M.ensure(log=lambda m: None)
+    pdir = WORK / "projects" / "e2e_maps3d"
+    shutil.rmtree(pdir, ignore_errors=True); pdir.mkdir(parents=True)
+    sc = M.SKILL / "scripts"; ex = M.SKILL / "references" / "3d" / "vi-du-palm-heights"
+
+    def py(*a, timeout=900, cwd=None, ok=True):
+        r = subprocess.run([M.py(), *map(str, a)], cwd=str(cwd or M.ROOT), env={**M._env(), "MM3D_LICH_SU": str(pdir / "lich_su.json")},
+                           capture_output=True, timeout=timeout)
+        out = (r.stdout or b"").decode("utf-8", "replace") + (r.stderr or b"").decode("utf-8", "replace")
+        assert (r.returncode == 0) == ok, f"{Path(str(a[0])).name} {' '.join(map(str, a[1:]))} → mã {r.returncode}\n{out[-2500:]}"
+        return out
+    py(sc / "new_project.py", pdir)
+    kit = pdir / "rmap"; tl = kit / "tools"; m3d = tl / "m3d.py"
+    inp = kit / "input" / "e2e"; inp.mkdir(parents=True)
+    for f in ("plan_cfg.json", "plan_t1.png"):
+        shutil.copy2(ex / f, inp / f)
+    for du in ("e2e", "e2e_trong"):
+        (kit / "public" / "khu3d" / du).mkdir(parents=True)
+    out = py(tl / "plan3d.py", inp / "plan_cfg.json", kit / "public" / "khu3d" / "e2e" / "plan.json")   # mặt bằng tầng thật (T1 Palm Heights)
+    py("-c", "import json, sys; sys.path.insert(0, 'tools'); from mapdata import Frame, plates; fr = Frame(10.7769, 106.7009); "
+             "s = json.dumps({'origin': [10.7769, 106.7009], 'center': [0, 0], 'plates': plates(fr, ['vn_base', 'hcm_wide']), 'water': [], 'roads': [], "
+             "'buildings': [], 'trees': [], 'lots': [{'id': 'lo', 'pts': [[-120, -60], [120, -60], [120, 60], [-120, 60]]}], 'areas': [], 'drives': [], "
+             "'zone': [], 'towers': [{'id': 'T%d' % (i + 1), 'c': [x, 0], 'b': 0, 'floors': 30, 'sx': 1, 'flip': False} for i, x in enumerate((-70, 0, 70))]}); "
+             "[open('public/khu3d/%s/site.json' % d, 'w').write(s) for d in ('e2e', 'e2e_trong')]; "
+             "open('public/khu3d/e2e_trong/plan.json', 'w').write(json.dumps({'footprint': [[-20, -10], [20, -10], [20, 10], [-20, 10]], "
+             "'body': [[-20, -10], [20, -10], [20, 10], [-20, 10]], 'scale': 1, 'size': [40, 20], 'walls': [], 'wood': [], 'units': [], "
+             "'core': [], 'balconies': [], 'furniture': []}))", cwd=kit)
+    v = {"du_an": "e2e", "mau": "", "kieu": {}, "dai": 13.6, "nguon": ["e2e"], "canh": [
+        {"loai": "vi_tri", "tu": 0, "dan": ["Khu đất", "thử nghiệm"], "chinh": "E2E"},
+        {"loai": "mat_bang", "tu": 3.5, "toa": 1, "tang": 15, "can": ["2"], "dan": ["Mặt bằng", "tầng 15"], "chinh": "8 CĂN / TẦNG"},
+        {"loai": "can_ho", "tu": 7.6, "can": ["2"], "dan": ["Căn số 2,", "3 phòng ngủ"]},
+        {"loai": "tong_quan", "tu": 10.2, "dan": ["Tổng quan"], "chinh": "E2E", "goc": "Quy mô", "so": [{"v": 3, "don_vi": "toà", "nhan": "Số toà"}]}]}
+    vj = pdir / "video.json"; vj.write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
+    py(m3d, "chon", vj, "--mau-du-an", "#4ade80")
+    trong = pdir / "trong.json"; trong.write_text(json.dumps({**json.loads(vj.read_text(encoding="utf-8")), "du_an": "e2e_trong"}, ensure_ascii=False), encoding="utf-8")
+    assert "mặt bằng tầng thật" in py(m3d, "kiem", trong, ok=False), "thiếu mặt bằng tầng thật mà bộ soát không chặn 3D"
+    py(m3d, "kiem", vj)
+    py(m3d, "xem", vj, pdir / "xem.jpg", "--giay", "2,6,9")
+    lum = round(ImageStat.Stat(Image.open(pdir / "xem.jpg").convert("L")).mean[0], 1)
+    assert lum > 20, f"ảnh tĩnh 3D gần như đen (độ sáng {lum})"
+    _clip_voice(pdir, 13.6)
+    py(m3d, "chot", vj)
+    assert (kit / "src" / "video3d.json").exists() and (pdir / "voice_sfx.wav").exists(), "chot chưa ghi video3d.json / voice_sfx.wav"
+    out = M.render(pdir, "Khu3D", "voice_sfx.wav", log=lambda m: None, frames=(180, 239))      # giữa cảnh mở tầng
+    q = expect_video(out, 1080, 1920, 2.0, tol=0.15)
+    return f"mặt bằng 8 căn · độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s"
+
+
 # ===================== Cartoon (explainer-video) =====================
 _EV_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body><script type="module">

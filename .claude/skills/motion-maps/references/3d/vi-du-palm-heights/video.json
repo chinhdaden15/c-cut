@@ -1,0 +1,18 @@
+{"du_an":"palm_heights","mau":"16e","kieu":{"mo":"duong_vang","thap":"troi_len","tang":"boc_tung_khoi","can":"vien_vang","chu":"net_to","the":"dai_mau","so":"cot_chong","may":"luot_ngang"},"dai":30,"nguon":["tài liệu bán hàng"],
+ "canh":[
+  {"loai":"vi_tri","tu":0,"dan":["Đứng sát","rạch Giồng Ông Tố"],"chinh":"PALM HEIGHTS"},
+  {"loai":"thap","tu":3.5,"dan":["Ba toà tháp,","mỗi toà"],"chinh":"{35} TẦNG"},
+  {"loai":"tien_ich","tu":7.6,"dan":["Từ đây","chỉ chừng"],"chinh":"VÀI TRĂM MÉT","the":[
+    {"o":[185,110,14],"dan":"Trường Quốc tế Mỹ","chinh":"≈ 440 m","nhan":true},
+    {"o":[-120,118,2],"dan":"Đường Song Hành","chinh":"≈ 290 m"}]},
+  {"loai":"tien_ich","tu":11.2,"dan":["Xuống","dưới nhà"],"chinh":"TIỆN ÍCH","the":[
+    {"o":[-154,-204,1],"dan":"Dưới nhà","chinh":"HỒ BƠI","nhan":true},
+    {"o":[-158,-181,1],"dan":"Cho trẻ em","chinh":"SÂN CHƠI"},
+    {"o":[-100,-236,1],"dan":"Vận động","chinh":"SÂN THỂ THAO"}]},
+  {"loai":"mat_bang","tu":15.5,"toa":1,"tang":20,"can":["2"],"dan":["Tháp T2,","tầng 20"],"chinh":"CĂN SỐ 2"},
+  {"loai":"can_ho","tu":19.5,"can":["2"],"dan":["Căn số 2,","3 phòng ngủ"]},
+  {"loai":"ngay_dem","tu":22,"dan":["Đêm xuống,","cả ba toà"],"chinh":"SÁNG ĐÈN"},
+  {"loai":"tong_quan","tu":25.5,"dan":["Tổng quan","dự án"],"chinh":"PALM HEIGHTS","goc":"Quy mô","so":[
+    {"v":3,"le":0,"don_vi":"tháp","nhan":"Số toà"},
+    {"v":35,"le":0,"don_vi":"tầng","nhan":"Chiều cao"},
+    {"v":8,"le":0,"don_vi":"căn","nhan":"Căn mỗi tầng"}]}]}

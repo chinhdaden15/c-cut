@@ -216,6 +216,7 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
         <div class="row" style="gap:6px"><button class="small tvm on" data-m="script">Có kịch bản</button><button class="small tvm" data-m="request">Chỉ có ý tưởng</button><button class="small tvm" data-m="article">Từ bài báo</button></div>
         <textarea id="tvText" rows="5" style="width:100%;margin-top:6px" placeholder="Dán kịch bản (một hoặc nhiều video — mỗi video bắt đầu bằng “Video 1:”, “Video 2:”…)"></textarea>
         <div class="row" style="gap:8px;margin-top:6px" id="tvFileRow"><button id="tvFile" class="small">Chọn file kịch bản</button><span class="small dim" id="tvFileName"></span></div>
+        <div style="margin-top:6px" id="tvDocsRow" hidden><button id="tvDocs" class="small">+ Mặt bằng / brochure</button><div class="small dim" id="tvDocsName" style="margin-top:4px;overflow-wrap:anywhere">Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).</div></div>
         <div class="row" style="gap:8px;margin-top:6px" id="tvSecRow" hidden><label class="small" style="flex:1">Độ dài video (giây)</label><input id="tvSec" type="number" min="15" max="600" value="60" style="width:90px"></div>
         <div class="row" style="gap:6px;margin-top:8px"><select id="tvFmt" style="flex:1"><option value="both">Cả dọc lẫn ngang</option><option value="9x16">Dọc 9:16</option><option value="16x9">Ngang 16:9</option></select></div>
         <div class="row" id="tvKindRow" style="gap:6px;margin-top:6px"><select id="tvKind" style="flex:1"><option value="">Kiểu video: Thường (motion graphic)</option><option value="gia-tri">Kiểu video: Giá Trị (câu ngẫm, hình thiên nhiên, nhạc piano)</option></select></div>
@@ -338,7 +339,8 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
           <div class="field"><label>Nơi xuất mặc định</label><div class="row"><input id="sOut"><button id="pickOut2">Chọn</button></div></div>
           <div class="field"><label>Ngôn ngữ nói trong clip</label><select id="sLang"><option value="auto">Tự nhận (khuyên dùng)</option><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="pt">Português</option><option value="ru">Русский</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option></select></div>
           <div class="field"><label>Google Maps API key (bản đồ vệ tinh — bật Map Tiles API trong Google Cloud; để trống = bản đồ đường phố OpenStreetMap)</label><input id="sGmap" type="password" autocomplete="off" placeholder="AIza…"></div>
-          <div class="field"><label>Model Claude khi dựng</label><select id="sModel"><option value="sonnet">Sonnet 5.5 — nhanh (khuyên dùng)</option><option value="opus">Opus 5.5 — kỹ hơn, chậm hơn, tốn giới hạn hơn</option></select></div>
+          <div class="field"><label>Model Claude khi dựng</label><select id="sModel" onchange="fillEffort()"></select></div>
+          <div class="field" id="sEffortF"><label>Mức suy nghĩ của Claude</label><select id="sEffort"></select><div class="small dim" style="margin-top:4px">Mức càng cao thì làm càng kỹ, nhưng chậm hơn và tốn giới hạn hơn.</div></div>
           <button class="primary" id="saveSettings" style="padding:8px 16px">Lưu</button>
         </div>
         <div data-p="tools" hidden>
@@ -544,11 +546,15 @@ document.querySelectorAll('.tvm').forEach(b=>b.onclick=()=>{tvMode=b.dataset.m;d
   $('#tvSecRow').hidden=tvMode!=='request';$('#tvFileRow').hidden=tvMode!=='script';
   $('#tvText').placeholder=tvMode==='request'?'Mô tả video bạn muốn, vd: “Video giới thiệu cây son kem lì mới, nhấn mạnh đầu cọ mềm và giữ màu 8 tiếng”':tvMode==='article'?'Dán link bài báo (VnExpress, Tuổi Trẻ, Thanh Niên…). Trang không mở được thì dán tiêu đề + nội dung bài (dòng đầu là tiêu đề). Có thể dặn thêm, vd “nhấn mạnh con số”':'Dán kịch bản (một hoặc nhiều video — mỗi video bắt đầu bằng “Video 1:”, “Video 2:”…)'});
 $('#tvFile').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'script'});if(r.path){tvPath=r.path;$('#tvFileName').textContent=r.path.split(/[\\/]/).pop();$('#tvText').value=''}};
+var tvDocs=[];
+function tvDocsShow(){$('#tvDocsName').innerHTML=tvDocs.length?esc(tvDocs.map(x=>x.split(/[\\/]/).pop()).join(', '))+' <button class="link small" id="tvDocsClr">Bỏ</button>':tr('Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).');
+  const c=$('#tvDocsClr');if(c)c.onclick=()=>{tvDocs=[];tvDocsShow()}}
+$('#tvDocs').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'docs'});if(r.path&&!tvDocs.includes(r.path)){tvDocs.push(r.path);tvDocsShow()}};
 $('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v){openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};
 $('#tvClone').onclick=()=>openVoice();
 let tvMusicPoll=null;
 const tvEN=()=>window.CCUT_LANG==='en';
-function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='explainer-video',mm=$('#tvKind').value==='motion-maps';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mm;$('#tvEvBox').hidden=!mh;
+function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='explainer-video',mm=$('#tvKind').value==='motion-maps';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mm;$('#tvEvBox').hidden=!mh;$('#tvDocsRow').hidden=!mm;
   if(mh){if(!evPick)evPick=localStorage.getItem('ccut_ev_style');evLoad().then(()=>{if(!evStyle(evPick))evPick=null;evSelRender()}).catch(()=>{})}
   document.querySelector('.tvm[data-m="article"]').hidden=gt||mh;if((gt||mh)&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click();
   if(gt)tvMusicLoad()}
@@ -565,12 +571,12 @@ $('#tvAdd').onclick=async()=>{const voice=$('#tvVoice').value,t=$('#tvText').val
   const fm=$('#tvFmt').value,formats=fm==='both'?['9x16','16x9']:[fm];
   const gt=$('#tvKind').value==='gia-tri';
   let b=tvMode==='request'?{request:t,seconds:Number($('#tvSec').value)||60,voice,formats}:tvMode==='article'?{text:t,mode:'article',voice,formats}:{text:tvPath?null:t,path:tvPath,voice,formats};
-  if($('#tvKind').value==='motion-maps')b={...b,style:'motion-maps',formats:['9x16']};
+  if($('#tvKind').value==='motion-maps')b={...b,style:'motion-maps',formats:['9x16'],...(tvDocs.length?{docs:tvDocs}:{})};
   if($('#tvKind').value==='explainer-video'){if(!evPick){evOpen();toast('Chọn một mẫu Cartoon trước');return}b={...b,style:'explainer-video',ev_style:evPick}}
   if(gt){b={...b,style:'gia-tri',formats:['9x16']};const tn=$('#tvTone').value,mu=$('#tvMusic').value;if(tn)b.tone=tn;if(mu)b.music_id=mu}
   if(!(b.request||b.text||b.path)){toast(tvMode==='request'?'Nhập ý tưởng video':tvMode==='article'?'Dán link bài báo':'Dán kịch bản hoặc chọn file');return}
   if(tvMode==='article'||/^\s*https?:\/\/\S+\s*$/.test(t))toast('Đang mở bài báo…');
-  try{const r=await post('/api/ccut/t2v/add',b);toast('Đã thêm '+r.added.length+' video');$('#tvText').value='';tvPath=null;$('#tvFileName').textContent='';refresh()}catch(e){toast(e.message)}};
+  try{const r=await post('/api/ccut/t2v/add',b);toast('Đã thêm '+r.added.length+' video');$('#tvText').value='';tvPath=null;$('#tvFileName').textContent='';tvDocs=[];tvDocsShow();refresh()}catch(e){toast(e.message)}};
 // ---------- thư viện mẫu Cartoon (skill explainer-video) ----------
 let EVCAT=null,evGroup='youtube',evPick=null,evAspect='9:16';
 const evStyle=id=>(EVCAT?.styles||[]).find(s=>s.id===id);
@@ -711,24 +717,32 @@ function renderNotifs(){
 }
 /* Claude: xác nhận + chat */
 function renderConfirms(){}
+const EFF={low:['Thấp','nhanh nhất, ít tốn','Low'],medium:['Trung bình','cân bằng','Medium'],high:['Cao','làm kỹ','High'],xhigh:['Rất cao','chậm hơn, tốn hơn','Very high'],max:['Tối đa','chậm nhất, tốn nhất','Max']};
+const effName=k=>EFF[k][window.CCUT_LANG==='en'?2:0];
+const modelOf=id=>(S.models||[]).find(m=>m.id===id);
+function modelName(id,eff){const m=modelOf(id);return (m?m.name:id)+(eff&&EFF[eff]?' · '+effName(eff):'')}
+function fillModels(id,eff){const o=m=>`<option value="${m.id}">${esc(m.name)}${m.note?' — '+esc(tr(m.note)):''}</option>`,g=k=>(S.models||[]).filter(m=>m.group===k).map(o).join('');
+  $('#sModel').innerHTML=`<optgroup label="${tr('Mới nhất')}">${g('new')}</optgroup><optgroup label="${tr('Đời trước')}">${g('old')}</optgroup>`;$('#sModel').value=id;fillEffort(eff)}
+function fillEffort(eff){const m=modelOf($('#sModel').value),L=m?m.levels:[];
+  $('#sEffortF').hidden=!L.length;$('#sEffort').innerHTML=L.map(k=>`<option value="${k}">${effName(k)} — ${tr(EFF[k][1])}${k===m.rec?' '+tr('(khuyên dùng)'):''}</option>`).join('');
+  if(L.length)$('#sEffort').value=eff&&L.includes(eff)?eff:m.rec}
 function renderUsage(){
   const U=(S.claude&&S.claude.usage)||{},L=U.limits;
-  const MN={sonnet:'Sonnet 5.5',opus:'Opus 5.5'};
   const left=ts=>{let m=Math.max(0,Math.round((ts*1000-Date.now())/60000));const d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m%=60;
     return d?`${d} ngày ${h} giờ`:h?`${h} giờ ${m} phút`:`${m} phút`};
   const at=ts=>{const d=new Date(ts*1000),now=new Date();const t=d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===now.toDateString()?'lúc '+t:t+' '+['CN','T2','T3','T4','T5','T6','T7'][d.getDay()]};
   const lim=(lbl,w)=>{if(!w)return'';const used=Math.min(100,Math.round(100*(w.utilization||0)));const col=used>85?'var(--err,#e5484d)':used>65?'var(--warn)':'var(--ok)';
     return `<div class="lim"><div class="top"><span class="dim">${lbl}</span><span>Đã dùng <b>${used}%</b></span></div><div class="bar"><div style="width:${used}%;background:${col}"></div></div><div class="sub">${w.resetsAt?`Làm mới sau ${left(w.resetsAt)} (${at(w.resetsAt)})`:''}</div></div>`};
-  let h=`<div style="display:flex;justify-content:space-between;margin:3px 0"><span class="dim">Model dựng</span><span>${MN[S.claude.model]||S.claude.model}</span></div>`;
+  let h=`<div style="display:flex;justify-content:space-between;margin:3px 0"><span class="dim">Model dựng</span><span>${esc(modelName(S.claude.model,S.claude.effort))} <button class="link" onclick="openSettings()" title="Đổi model và mức suy nghĩ" style="font-size:13px">Đổi</button></span></div>`;
   const W=L&&L.unifiedWindows;
   h+=W?lim('Giới hạn 5 giờ',W.five_hour)+lim('Giới hạn 7 ngày',W.seven_day):'<div class="dim" style="margin-top:6px">Chưa lấy được giới hạn.</div>';
   if(L&&L.status&&L.status!=='allowed')h+=`<div style="color:var(--warn);margin-top:4px">Đã chạm giới hạn — Claude tạm dừng tới khi làm mới.</div>`;
   $('#usage').innerHTML=h;
   $('#usageAt').textContent=U.limits_at?'số liệu '+(Date.now()/1000-U.limits_at<90?'vừa xong':Math.round((Date.now()/1000-U.limits_at)/60)+' phút trước'):'';
   const c=S.claude,el=$('#cst');let cls='',t;
-  if(c.busy){cls='busy';t='Đang làm · '+(MN[c.model]||c.model)}
+  if(c.busy){cls='busy';t='Đang làm · '+modelName(c.model,c.effort)}
   else if(U.error){cls='err';t=U.error}
-  else if(U.checked_at||U.limits_at){cls='ok';t='Claude sẵn sàng · '+(MN[c.model]||c.model)}
+  else if(U.checked_at||U.limits_at){cls='ok';t='Claude sẵn sàng · '+modelName(c.model,c.effort)}
   else t='Đang kiểm tra Claude…';
   el.className='cst '+cls;$('#cstTxt').textContent=t;
 }
@@ -784,7 +798,7 @@ vdrop.addEventListener('drop',async ev=>{
   }
   refresh()});
 vdrop.onclick=()=>$('#pickVideo').click();
-$('#pickVideo').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'video'});if(r.path){await post('/api/ccut/queue/add',{paths:[r.path]});refresh()}};
+$('#pickVideo').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'video'});if(r.path){const mm=S.settings.style==='motion-maps'&&tvDocs.length;await post('/api/ccut/queue/add',{paths:[r.path],...(mm?{docs:tvDocs}:{})});if(mm){tvDocs=[];tvDocsShow()}refresh()}};
 $('#pickFolder').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'folder'});if(r.path)openFolder(r.path)};
 let F=null;
 async function openFolder(path){
@@ -848,7 +862,7 @@ $('#pedit').onblur=()=>setTimeout(pdone,150);
 $('#newProj').onclick=()=>{if(S.job&&S.job.state==='running'){toast('Đang dựng — dừng trước khi tạo dự án mới');return}openWs()};
 /* cài đặt */
 function openSettings(tab='project'){
-  $('#sProj').value=S.settings.project_dir;$('#sOut').value=S.settings.export_dir;$('#sModel').value=S.settings.build_model||'sonnet';$('#sLang').value=S.settings.asr_language||'auto';$('#sGmap').value=S.settings.google_maps_key||'';$('#sUiLang').value=window.CCUT_LANG||'vi';
+  $('#sProj').value=S.settings.project_dir;$('#sOut').value=S.settings.export_dir;fillModels(S.settings.build_model,S.settings.build_effort);$('#sLang').value=S.settings.asr_language||'auto';$('#sGmap').value=S.settings.google_maps_key||'';$('#sUiLang').value=window.CCUT_LANG||'vi';
   $('#nSound').checked=S.settings.notify_sound;$('#nSys').checked=S.settings.notify_system;
   $('#sysitems').innerHTML=(S.system.items||[]).map(i=>`<div class="sysitem"><span>${esc(i.item)}</span><span class="${i.status==='ok'||i.status==='installed'?'st-done':i.status==='missing'?'st-failed':'st-waiting_claude'}">${esc(i.status)}</span></div>`).join('')||'<div class="empty">Chưa có dữ liệu.</div>';
   selTab(tab);$('#settings').classList.add('show');
@@ -878,7 +892,7 @@ $('#gear').onclick=()=>openSettings();$('#sys').onclick=()=>openSettings('tools'
 $('#closeSettings').onclick=()=>$('#settings').classList.remove('show');
 $('#pickProj').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'folder'});if(r.path)$('#sProj').value=r.path};
 $('#pickOut2').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'folder'});if(r.path)$('#sOut').value=r.path};
-$('#saveSettings').onclick=async()=>{await api('/api/ccut/settings',{method:'PUT',body:JSON.stringify({project_dir:$('#sProj').value.trim(),export_dir:$('#sOut').value.trim(),build_model:$('#sModel').value,asr_language:$('#sLang').value,google_maps_key:$('#sGmap').value.trim()})});toast('Đã lưu cài đặt');$('#settings').classList.remove('show');refresh()};
+$('#saveSettings').onclick=async()=>{await api('/api/ccut/settings',{method:'PUT',body:JSON.stringify({project_dir:$('#sProj').value.trim(),export_dir:$('#sOut').value.trim(),build_model:$('#sModel').value,...($('#sEffort').value?{build_effort:$('#sEffort').value}:{}),asr_language:$('#sLang').value,google_maps_key:$('#sGmap').value.trim()})});toast('Đã lưu cài đặt');$('#settings').classList.remove('show');refresh()};
 $('#saveNotify').onclick=async()=>{await api('/api/ccut/settings',{method:'PUT',body:JSON.stringify({notify_sound:$('#nSound').checked,notify_system:$('#nSys').checked})});toast('Đã lưu');refresh()};
 $('#openSetup')&&($('#openSetup').onclick=()=>{$('#settings').classList.remove('show');openSetup()});
 $('#recheck').onclick=async()=>{toast('Đang kiểm tra công cụ…');await post('/api/ccut/syscheck');await refresh();openSettings('tools')};

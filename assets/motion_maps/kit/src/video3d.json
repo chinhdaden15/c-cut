@@ -1,0 +1,171 @@
+{
+ "du_an": "palm_heights",
+ "mau": "01a",
+ "kieu": {
+  "mo": "tia_sang",
+  "thap": "lap_khoi",
+  "tang": "nhac_len",
+  "can": "vien_vang",
+  "chu": "tung_chu",
+  "the": "mo_ngang",
+  "so": "cay",
+  "may": "xoay_vong"
+ },
+ "dai": 36,
+ "huong": 8,
+ "chu_dat": [
+  {
+   "chu": "PALM CITY",
+   "o": [
+    30,
+    10
+   ],
+   "co": 130,
+   "huong": 90
+  }
+ ],
+ "canh": [
+  {
+   "loai": "vi_tri",
+   "tu": 0,
+   "dan": [
+    "Khu căn hộ",
+    "ven sông"
+   ],
+   "chinh": "PALM HEIGHTS",
+   "duoi": "trong lòng Palm City"
+  },
+  {
+   "loai": "lo_dat",
+   "tu": 5,
+   "dan": [
+    "Khu đất",
+    "sát bờ sông"
+   ],
+   "chinh": "{1,68} HA"
+  },
+  {
+   "loai": "thap",
+   "tu": 8,
+   "dan": [
+    "3 tháp,",
+    "mỗi tháp"
+   ],
+   "chinh": "{35} TẦNG",
+   "duoi": "mọc lên bên sông",
+   "vang": false
+  },
+  {
+   "loai": "tien_ich",
+   "tu": 13,
+   "dan": [
+    "Quanh dự án",
+    "có gì?"
+   ],
+   "chinh": "TIỆN ÍCH LIỀN KỀ",
+   "the": [
+    {
+     "o": [
+      185,
+      110,
+      14
+     ],
+     "dan": "Trong khu Palm City",
+     "chinh": "TRƯỜNG QUỐC TẾ MỸ",
+     "xa": "≈ 440 m"
+    },
+    {
+     "o": [
+      -120,
+      118,
+      2
+     ],
+     "dan": "Song song cao tốc",
+     "chinh": "ĐƯỜNG SONG HÀNH",
+     "xa": "≈ 290 m"
+    },
+    {
+     "o": [
+      -130,
+      -310,
+      1
+     ],
+     "dan": "Trước mặt dự án",
+     "chinh": "RẠCH GIỒNG ÔNG TỐ",
+     "nhan": true
+    }
+   ]
+  },
+  {
+   "loai": "mat_bang",
+   "tu": 18.5,
+   "toa": 0,
+   "tang": 19,
+   "can": [
+    "1",
+    "4",
+    "5",
+    "8"
+   ],
+   "dan": [
+    "Mặt bằng thật",
+    "tháp T1"
+   ],
+   "chinh": "8 CĂN / TẦNG",
+   "duoi": "chỉ 2 và 3 phòng ngủ"
+  },
+  {
+   "loai": "can_ho",
+   "tu": 23.5,
+   "can": [
+    "2"
+   ],
+   "dan": [
+    "Căn góc số 2",
+    "3 phòng ngủ"
+   ],
+   "duoi": "lớn nhất trên tầng"
+  },
+  {
+   "loai": "ngay_dem",
+   "tu": 27,
+   "dan": [
+    "Từ ban ngày",
+    "tới đêm"
+   ],
+   "chinh": "VIEW SÔNG",
+   "duoi": "trọn một ngày"
+  },
+  {
+   "loai": "tong_quan",
+   "tu": 31,
+   "dan": [
+    "Tổng quan",
+    "dự án"
+   ],
+   "chinh": "PALM HEIGHTS",
+   "goc": "Quy mô",
+   "so": [
+    {
+     "v": 1.68,
+     "le": 2,
+     "don_vi": "ha",
+     "nhan": "Diện tích khu đất"
+    },
+    {
+     "v": 3,
+     "don_vi": "tháp",
+     "nhan": "Cao 35 tầng"
+    },
+    {
+     "v": 816,
+     "don_vi": "căn",
+     "nhan": "Tổng số căn hộ"
+    }
+   ]
+  }
+ ],
+ "nguon": [
+  "Trang chủ đầu tư, đã đối chiếu 2026-12-23"
+ ]
+}

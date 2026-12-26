@@ -33,7 +33,7 @@ def chaikin(p, it=3, closed=True):
 
 class Roads:
     def __init__(self, fr, path=KIT / "cache/osm/roads_hcm_east.json"):
-        self.fr = fr; self.ways = json.load(open(path))["elements"]; self.G = {}; self.P = {}
+        self.fr = fr; self.ways = json.load(open(path, encoding="utf-8"))["elements"]; self.G = {}; self.P = {}
         for w in self.ways:
             pts = [(round(g["lat"], 7), round(g["lon"], 7)) for g in w["geometry"]]
             for a, b in zip(pts, pts[1:]):
@@ -65,7 +65,7 @@ class Roads:
 def plates(fr, names):
     out = []
     for name in names:
-        m = json.load(open(KIT / f"public/plates/{name}/meta.json"))
+        m = json.load(open(KIT / f"public/plates/{name}/meta.json", encoding="utf-8"))
         for c in m["chunks"]:
             a = fr.loc(c["north"], c["west"]); b = fr.loc(c["south"], c["east"])
             out.append({"file": c["file"], "x0": a[0], "y0": a[1], "x1": b[0], "y1": b[1], "layer": name.split("_")[-1]})

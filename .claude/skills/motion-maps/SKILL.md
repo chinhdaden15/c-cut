@@ -1,7 +1,7 @@
 ---
 name: motion-maps
-version: 1.0.2
-description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu) xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
+version: 1.0.3
+description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu), hoặc kiểu 3D (toà tháp mọc trên bản đồ theo mặt bằng thật, mở tầng, chọn căn, ngày → đêm), xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
 ---
 
 # Motion Maps — bản đồ vệ tinh + motion graphic (dự án BĐS)
@@ -12,6 +12,10 @@ Lỗi mạng → báo người dùng, chạy lại sau (phần đã tải đư�
 
 Mẫu đã duyệt: Palm River – Palm City (12/2026), Vinhomes Green Paradise, đất nền Cần Giờ.
 Ví dụ đầy đủ, chạy được: `references/vi-du-palm-river/` (lời, dữ liệu, composition, phụ đề, SFX).
+
+**Hai kiểu dựng, chọn ngay sau khi có lời + giọng:**
+- **3D** (`Khu3D`, §7): khu căn hộ / toà tháp cụ thể, giọng ≤ ~45 giây, và tìm được MẶT BẰNG TẦNG THẬT (`references/3d/du-lieu.md`). Mẫu đã duyệt: Palm Heights, Palm River (12/2026).
+- **2D** (`DuAn`, §1–5): đất nền, khu đô thị rộng / hạ tầng vùng, video dài, hoặc không tìm được mặt bằng tầng thật.
 
 ## 1. Đầu vào — nhận MỌI kiểu, quy về cùng một bộ `loi.txt` + `voice.wav` + `transcript.json`
 | Người dùng gửi | Làm |
@@ -132,6 +136,7 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
   `{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1 câu>"}` → app tự xuất (~10 phút / 80 giây)
   rồi chép ra thư mục xuất của người dùng. App báo lỗi xuất → sửa đúng cảnh lỗi, ảnh tĩnh lại, ghi lại plan_ready.json.
 - Góp ý sau khi xuất: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại).
+- Kiểu 3D: `plan_ready.json` ghi `"comp": "Khu3D"`, chỉ sau khi `m3d.py chot` báo xong (§7).
 
 ## 5b. Clip bản đồ NGẮN chèn vào video khác (Talking Head / Voice to Motion)
 Lệnh: `.venv/bin/python -m thagent.motion_maps clip <pdir> spec.json <pdir>/assets_web/map_x.mp4 [--still=f1,f2]`.
@@ -150,5 +155,17 @@ Composition `MapClip` (kit/src/MapClip.tsx), tông tối giản hợp Talking He
 - Dựng clip không tiếng: `scripts/render.py <rmap> MapClip - out.mp4`.
 
 ## 6. Không làm
-- Không radar, không hiệu ứng thừa không hợp lời. Không toà nhà / 3D giả. Không nhạc. Không giá bán (trừ khi được yêu cầu).
+- Không radar, không hiệu ứng thừa không hợp lời. Không toà nhà / 3D giả: toà 3D chỉ dựng khi có mặt bằng tầng thật (§7), luôn ghi
+  "Mô hình 3D minh hoạ". Không nhạc. Không giá bán (trừ khi được yêu cầu).
 - Không dùng giọng nhân bản người thật khi chưa được phép (giọng nội bộ chỉ cho demo).
+
+## 7. Motion Maps 3D (khuôn `Khu3D`: nhà mọc trên bản đồ vệ tinh, mở tầng, chọn căn, ngày → đêm)
+Đọc `references/3d/du-lieu.md` rồi `references/3d/khuon.md`. Ví dụ đã duyệt, đủ dữ liệu: `references/3d/vi-du-palm-heights/`.
+1. `new_project.py <pdir>` như §5 (rmap đã có khuôn 3D + công cụ `rmap/tools/m3d.py`).
+2. **Tìm mặt bằng theo đủ các bước** trong du-lieu.md §2 (tư liệu người dùng gửi ở `<pdir>/tu_lieu/` trước, rồi trang chính thức, rồi tìm web, rồi đối chiếu)
+   → không có mặt bằng tầng thật → quay về kiểu 2D, ghi nơi đã tìm vào result.json "blocked", báo người dùng gửi kèm mặt bằng lần sau.
+3. Dữ liệu: ảnh vệ tinh (`plate.py`) → `plan3d.py` (mặt bằng tầng) → `site3d.py` → `duong_dan.py` + `diem.json` (du-lieu.md §3).
+4. `video.json` → `m3d chon` → `m3d kiem` (tới ĐẠT) → `m3d xem` và MỞ ảnh ra soát → `m3d chot` → `plan_ready.json` với `"comp": "Khu3D"`.
+   KHÔNG viết / sửa mã trong `rmap/src/`: mọi thứ nằm trong `video.json` và dữ liệu dự án.
+5. result.json: `"mat_bang"` (nguồn mặt bằng, đường bao, số tầng), "checked" (ảnh tĩnh đã xem, sai số diện tích căn), "blocked".
+
