@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // C-Cut · trình chạy bộ dựng explainer cho app (gọi từ thagent/explainer.py — Node + Chrome của HyperFrames, CHROME_PATH do app đặt).
 //   node ccut/run.mjs check  <index.html> <thư-mục-ảnh> <t1,t2,…> [aspect]   → JSON {dur, issues[], stills[]}
-//   node ccut/run.mjs render <index.html> <out.mp4> <thời-lượng|-> [aspect] [fps]   → video câm; JSON {ok, out}
+//   node ccut/run.mjs render <index.html> <việc.json> - [aspect] [fps]   → video câm theo ĐOẠN; JSON {ok}
+//     việc = {frames, chunks: [[khung đầu, khung cuối+1, file.mp4]], probes: [khung…], probeDir}: dựng các đoạn (theo thứ tự) và chụp thử
+//     các khung soát (jpg) để app so với bản cũ — khung soát chụp TRƯỚC, app đọc sau khi lệnh xong
 import fs from "node:fs";
 import path from "node:path";
 import { startStaticServer, REPO_ROOT } from "../core/render/server.mjs";
@@ -78,30 +80,36 @@ async function check() {
   console.log(JSON.stringify(out));
 }
 
-async function render() {                                           // khung → JPEG → ffmpeg (video câm; app ghép tiếng sau). In "FRAME n/N" để app báo tiến độ.
+async function render() {                                           // khung → JPEG → ffmpeg (video câm; app nối đoạn + ghép tiếng sau). In "FRAME n/N" để app báo tiến độ.
   const res = resolveTargetUrl(path.resolve(target), "", REPO_ROOT);
   const srv = await startStaticServer({rootDir: REPO_ROOT, extraMount: res.extraMount});
   const browser = await launchHeadlessBrowser();
-  const W = aspect === "9:16" ? 1080 : 1920, H = aspect === "9:16" ? 1920 : 1080, fps = Number(fps0 || 30), outMp4 = path.resolve(a2);
+  const W = aspect === "9:16" ? 1080 : 1920, H = aspect === "9:16" ? 1920 : 1080, fps = Number(fps0 || 30);
+  const job = JSON.parse(fs.readFileSync(path.resolve(a2), "utf8"));
   try {
     const ctx = await browser.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1});
     const page = await ctx.newPage();
     await page.goto(`${srv.baseUrl}${res.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1`, {waitUntil: "networkidle", timeout: 30000});
     await page.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {timeout: READY_MS});
-    const dur = Number(a3) > 0 ? Number(a3) : await page.evaluate(() => window.DUR || 12);
-    const N = Math.max(1, Math.round(dur * fps));
-    const ff = spawn(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "-",
-      "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", outMp4], {stdio: ["pipe", "ignore", "pipe"]});
-    let err = ""; ff.stderr.on("data", (d) => (err += d));
-    const done = new Promise((ok, no) => { ff.on("error", no); ff.on("close", (c) => (c === 0 ? ok() : no(new Error("ffmpeg " + c + ": " + err.slice(-400))))); });
-    for (let f = 0; f < N; f++) {
-      await page.evaluate((s) => window.seekTo(s), f / fps);
-      const buf = await page.screenshot({type: "jpeg", quality: 92});
-      if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once("drain", r));
-      if (f % 15 === 0 || f === N - 1) console.log(`FRAME ${f + 1}/${N}`);
+    const shot = async (f) => { await page.evaluate((s) => window.seekTo(s), f / fps); return page.screenshot({type: "jpeg", quality: 92}); };
+    const N = (job.probes || []).length + job.chunks.reduce((a, c) => a + c[1] - c[0], 0);
+    let n = 0;
+    const tick = () => { if (n++ % 15 === 0 || n === N) console.log(`FRAME ${n}/${N}`); };
+    for (const f of job.probes || []) { fs.writeFileSync(path.join(job.probeDir, `${f}.jpg`), await shot(f)); tick(); }
+    for (const [a, b, out] of job.chunks) {
+      const ff = spawn(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "-",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], {stdio: ["pipe", "ignore", "pipe"]});
+      let err = ""; ff.stderr.on("data", (d) => (err += d));
+      const done = new Promise((ok, no) => { ff.on("error", no); ff.on("close", (c) => (c === 0 ? ok() : no(new Error("ffmpeg " + c + ": " + err.slice(-400))))); });
+      for (let f = a; f < b; f++) {
+        const buf = await shot(f);
+        if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once("drain", r));
+        tick();
+      }
+      ff.stdin.end(); await done;
     }
-    ff.stdin.end(); await done; await ctx.close();
-    console.log(JSON.stringify({ok: true, out: outMp4, frames: N, dur}));
+    await ctx.close();
+    console.log(JSON.stringify({ok: true, frames: N}));
   } finally { await browser.close(); await srv.close(); }
 }
 

@@ -13,7 +13,12 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import segcache as SC
 from .edit import FORMATS, crop_at, crop_box, crop_for, duration, layout, load, media, validate
+
+
+class _Lech(Exception):
+    """đoạn lấy từ kho không còn khớp với hình vẽ lại."""
 
 
 def _ff(cmd: list[str]):
@@ -86,22 +91,33 @@ def _pieces(edit: dict, pdir, fmt: str) -> list[dict]:
     return out
 
 
-def _video(edit, pdir, fmt, work: Path, progress) -> Path:
+def _piece_key(p: dict, fmt: str, fps: int) -> str:
+    """dấu vân tay của một khúc hình: file nguồn, đoạn lấy, khung cắt, chỉnh sáng — trùng thì dùng lại khúc đã cắt."""
+    m = p["m"]
+    vf = _vf(m, fmt, p["crop"], fps, p.get("crop2"), p["dur"], p.get("lift"), p.get("warm", 0.0))
+    return SC.digest([SC.code_sig(__file__), m["path"], SC.file_sig(m["path"]), round(p["in"], 3), max(1, round(p["dur"] * fps)), fps, vf])
+
+
+def _video(edit, pdir, fmt, work: Path, progress, ps: list[dict], store) -> Path:
+    """khúc hình → kho (store) → nối thành base.mp4. Sửa một chỗ chỉ cắt lại khúc của chỗ đó."""
     fps = int(edit.get("fps", 30))
     parts = []
-    ps = _pieces(edit, pdir, fmt)
     for i, p in enumerate(ps):
-        f = work / f"p{i:03d}.mp4"
         nf = max(1, round(p["dur"] * fps))
+        key = p["key"]
+        if store.has(key, nf):
+            parts.append(store.mp4(key))
+            continue
+        f = store.dir / f"tam_{key}.mp4"
         _ff(["ffmpeg", "-v", "error", "-y", "-ss", f"{p['in']:.3f}", "-i", p["m"]["path"], "-frames:v", str(nf), "-an",
              "-filter_complex", f"[0:v]{_vf(p['m'], fmt, p['crop'], fps, p.get('crop2'), p['dur'], p.get('lift'), p.get('warm', 0.0))}[o]", "-map", "[o]", "-c:v", "libx264", "-preset", "veryfast",
              "-crf", "16", "-r", str(fps), str(f)])
-        parts.append(f)
+        store.put(key, f, {"frames": nf})
+        parts.append(store.mp4(key))
         progress(f"build frame {i + 1}/{len(ps)}")
-    lst = work / "list.txt"
-    lst.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
+    store.used([p["key"] for p in ps])
     base = work / "base.mp4"
-    _ff(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(base)])
+    store.concat([p["key"] for p in ps], base)
     # PiP: đè hình nhỏ bo góc (góc trên phải) trong khoảng của nó
     pips = [(s, c) for s in layout(edit) for c in s.get("cutaways", []) if c.get("kind") == "pip"]
     if pips:
@@ -194,52 +210,128 @@ def _audio(edit, pdir, work: Path) -> Path:
     return out
 
 
-def _composite(edit, pdir, fmt, base: Path, audio: Path, out: Path, progress) -> list:
-    """đè lớp chữ RGBA lên hình + ghép tiếng → MP4 H.264/AAC."""
+def _cuts(ps: list[dict], fps: int, n: int) -> list[tuple[int, int]]:
+    """chia khung xuất theo chỗ cắt hình (đoạn ≥ 1,5 s, ≤ 10 s) — đơn vị dựng lại khi sửa."""
+    b, f = [0], 0
+    for p in ps:
+        f += max(1, round(p["dur"] * fps))
+        if f - b[-1] >= 1.5 * fps and n - f >= 1.5 * fps:
+            b.append(f)
+    out = []
+    for x, y in zip(b, b[1:] + [n]):
+        k = max(1, math.ceil((y - x) / (10 * fps)))
+        e = [x + round((y - x) * i / k) for i in range(k + 1)]
+        out += list(zip(e[:-1], e[1:]))
+    return out
+
+
+def _seg_key(edit, pdir, L, hf_items, ps, fps: int, a: int, b: int) -> str:
+    """dấu vân tay của mọi thứ lên hình trong khung [a, b): khúc hình gốc, hình nhỏ (PiP), lớp HyperFrames, chữ / nhãn, spotlight."""
+    from ..v2m.render import seg_key
+    ta, tb = a / fps, (b - 1) / fps
+    M, vid, f = media(pdir), [], 0
+    for p in ps:
+        nf = max(1, round(p["dur"] * fps))
+        if f < b and f + nf > a:
+            vid.append([p["key"], max(a - f, 0), min(b - f, nf)])
+        f += nf
+    if f < b and ps:                      # hình ngắn hơn tiếng: giữ khung cuối
+        vid.append(["cuối", ps[-1]["key"]])
+    pips = [[round(s["t0"] + c["at"] - ta, 4), c["dur"], float(c.get("in", 0)), M[c["src"]]["path"], SC.file_sig(M[c["src"]]["path"])]
+            for s in layout(edit) for c in s.get("cutaways", []) if c.get("kind") == "pip"
+            and s["t0"] + c["at"] <= tb + 0.1 and s["t0"] + c["at"] + c["dur"] >= ta - 0.1]
+    hf = [[it["sig"], it["start"], it["dur"]] for it in hf_items if it["start"] <= tb + 0.1 and it["start"] + it["dur"] >= ta - 0.1]
+    spots = [[sp.at, sp.d, sp.dim, sp.pad, [x for x in sp.pts or [] if ta - 0.2 <= x[0] <= tb + 0.2]]
+             for sp in L.spots if sp.at <= tb and sp.at + sp.d >= ta]
+    spans = [[x, y] for x, y in L.spans if x - 0.02 <= tb and y + 0.02 >= ta]
+    here = Path(__file__).parent
+    return seg_key(L.tb, L.Rb, a, b, [SC.code_sig(*sorted(here.glob("*.py"))), vid, pips, hf, spots, sorted(spans)])
+
+
+def _composite(edit, pdir, fmt, base: Path, audio: Path, out: Path, progress, ps: list[dict], probe: bool = True) -> list:
+    """đè lớp chữ RGBA lên hình + ghép tiếng → MP4 H.264/AAC. Đoạn không có gì đổi so với lần xuất trước dùng nguyên file cũ."""
     from .graphics import Layer
     W, H = FORMATS[fmt]
     fps = int(edit.get("fps", 30))
-    T = duration(edit)
-    n = int(round(T * fps))
+    n = int(round(duration(edit) * fps))
     L = Layer(edit, pdir, fmt)
     from . import hfx
     from ..hyper.overlay import Overlays, over
+    from .edit import face_out
     hf_items = hfx.prerender(edit, pdir, fmt, progress=lambda m: progress(m))     # lớp HyperFrames (alpha) — render 1 lần, lưu đệm
     OV = Overlays(hf_items, W, H, fps)
+    store = SC.Store(Path(pdir) / "review" / "doan" / fmt)
+    L.Rb._prepass()
+    L.Rw._prepass()
+    segs = [(a, b, _seg_key(edit, pdir, L, hf_items, ps, fps, a, b)) for a, b in _cuts(ps, fps, n)]
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(base), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
-    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
-                            "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-                            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out)],
-                           stdin=subprocess.PIPE)
-    from .edit import face_out
-    samples, size = [], W * H * 3
-    last = None
-    try:
-        for f in range(n):
+    size, box = W * H * 3, {"f": 0, "last": None}
+
+    def feed(f):                               # khung f của hình gốc (đọc tuần tự; hết hình → giữ khung cuối)
+        while box["f"] <= f:
             buf = dec.stdout.read(size)
             if len(buf) < size:
-                buf = last if last is not None else bytes(size)
-            last = buf
-            t = f / fps
-            fr = np.frombuffer(buf, np.uint8).reshape(H, W, 3)
-            hg = OV.rgba(t) if OV else None
-            if hg is not None:                     # HyperFrames DƯỚI lớp chữ Review (spotlight tối nền, nhãn, bảng)
-                fr = (np.clip(over(fr.astype(np.float32) / 255, hg), 0, 1) * 255).astype(np.uint8)
-            g = L.rgba(t, (f - 1) / fps if f else None)
-            if g is not None:
-                a = g[..., 3:4]
-                fr = (fr.astype(np.float32) / 255 * (1 - a) + g[..., :3] * a)
-                fr = (np.clip(fr, 0, 1) * 255).astype(np.uint8)
-                if f % 6 == 0:
-                    samples.append((t, list(L.boxes), face_out(pdir, edit, fmt, t)))
-            enc.stdin.write(np.ascontiguousarray(fr).tobytes())
-            if f % 30 == 0:
-                progress(f"finish frame {f}/{n}")
+                buf = box["last"] if box["last"] is not None else bytes(size)
+            box["last"] = buf; box["f"] += 1
+        return np.frombuffer(box["last"], np.uint8).reshape(H, W, 3)
+
+    def draw(f):
+        t, fr = f / fps, feed(f)
+        hg = OV.rgba(t) if OV else None
+        if hg is not None:                     # HyperFrames DƯỚI lớp chữ Review (spotlight tối nền, nhãn, bảng)
+            fr = (np.clip(over(fr.astype(np.float32) / 255, hg), 0, 1) * 255).astype(np.uint8)
+        g = L.rgba(t, (f - 1) / fps if f else None)
+        if g is not None:
+            a = g[..., 3:4]
+            fr = (fr.astype(np.float32) / 255 * (1 - a) + g[..., :3] * a)
+            fr = (np.clip(fr, 0, 1) * 255).astype(np.uint8)
+        return np.ascontiguousarray(fr), g is not None
+    todo = sum(b - a for a, b, k in segs if not store.has(k, b - a))
+    if todo < n:
+        progress(f"Chỉ dựng lại đoạn có thay đổi: {todo}/{n} khung "
+                 f"({SC.spans([(a, b) for a, b, k in segs if not store.has(k, b - a)], fps) or 'không có'}), còn lại giữ nguyên bản cũ")
+    done = bad = 0
+    try:
+        for a, b, key in segs:
+            if store.has(key, b - a):          # soát: vẽ thử khung giữa, khác bản cũ → dựng lại đoạn đó
+                m = (a + b) // 2
+                if probe and not SC.same_picture(draw(m)[0], store.frame(key, m - a, W, H)):
+                    store.drop(key); bad += 1
+                continue
+            miss0 = [sp.miss for sp in L.spots]
+            tmp = store.dir / f"tam_{key}.mp4"
+            enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
+                                    "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
+            samples = []
+            try:
+                for f in range(a, b):
+                    fr, drawn = draw(f)
+                    if drawn and f % 6 == 0:
+                        samples.append((f / fps, list(L.boxes), face_out(pdir, edit, fmt, f / fps)))
+                    enc.stdin.write(fr.tobytes())
+                    if done % 30 == 0:
+                        progress(f"finish frame {done}/{todo}")
+                    done += 1
+            finally:
+                enc.stdin.close(); enc.wait()
+            if enc.returncode:
+                raise RuntimeError("ffmpeg ghép lớp chữ lỗi")
+            store.put(key, tmp, {"frames": b - a, "samples": samples,
+                                 "miss": {f"{sp.at:.3f}": sp.miss - m0 for sp, m0 in zip(L.spots, miss0)}})
     finally:
-        enc.stdin.close(); enc.wait(); dec.kill(); OV.close()
-    if enc.returncode:
-        raise RuntimeError("ffmpeg ghép lớp chữ lỗi")
-    spots = [{"at": round(sp.at, 2), "dur": sp.d, "frames": int(sp.d * fps), "miss": sp.miss} for sp in L.spots]
+        dec.kill(); dec.wait(); OV.close()
+    if bad:                                    # hình gốc chỉ đọc xuôi → lượt sau dựng lại đúng các đoạn vừa bỏ
+        raise _Lech(f"{bad} đoạn")
+    keys = [k for _, _, k in segs]
+    silent = Path(out).with_name(Path(out).stem + "_cam.mp4")
+    store.concat(keys, silent)
+    _ff(["ffmpeg", "-v", "error", "-y", "-i", str(silent), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+         "-shortest", "-movflags", "+faststart", str(out)])
+    silent.unlink(missing_ok=True)
+    stats = [store.stat(k) for k in keys]
+    store.used(keys)
+    samples = [x for s in stats for x in s["samples"]]
+    spots = [{"at": round(sp.at, 2), "dur": sp.d, "frames": int(sp.d * fps), "miss": sum(s["miss"].get(f"{sp.at:.3f}", 0) for s in stats)} for sp in L.spots]
     spots += [{"at": round(it["start"], 2), "dur": round(it["dur"], 2), "engine": "hyperframes", "role": it["role"], "clip": it["path"]}
               for it in hf_items]
     return samples, spots
@@ -367,14 +459,22 @@ def render(pdir, fmts=None, progress=print) -> list[dict]:
     work = vdir / "work"
     work.mkdir()
     audio = _audio(edit, pdir, work)
+    from ..v2m.render import forget_files
+    forget_files()
     res = []
     for fmt in fmts:
         t0 = time.time()
         wf = work / fmt
         wf.mkdir()
-        base = _video(edit, pdir, fmt, wf, progress)
+        ps = _pieces(edit, pdir, fmt)
+        for p in ps:
+            p["key"] = _piece_key(p, fmt, int(edit.get("fps", 30)))
+        base = _video(edit, pdir, fmt, wf, progress, ps, SC.Store(pdir / "review" / "khuc" / fmt))
         out = vdir / f"review_{fmt}.mp4"
-        samples, spots = _composite(edit, pdir, fmt, base, audio, out, progress)
+        try:
+            samples, spots = _composite(edit, pdir, fmt, base, audio, out, progress, ps)
+        except _Lech:                          # đoạn cũ lệch hình → đã bỏ khỏi kho, dựng lại đoạn đó
+            samples, spots = _composite(edit, pdir, fmt, base, audio, out, progress, ps, probe=False)
         qa = check_output(out, edit, fmt, samples, pdir, spots)
         qa["spotlights"] = spots
         qa["warnings"] += [m for s, m in issues if s == "warn"]

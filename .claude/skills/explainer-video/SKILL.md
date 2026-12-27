@@ -1,6 +1,6 @@
 ---
 name: explainer-video
-version: 1.0.1
+version: 1.0.2
 description: >-
   CARTOON — video hoạt hình / giải thích vẽ thuần bằng code (Canvas 2D + Three.js) theo giọng đọc tiếng Việt của app, dựng ĐÚNG một trong
   132 mẫu phong cách người dùng chọn trong thư viện (8 mục: ra mắt sản phẩm, short viral, AI & công nghệ, điều tra & vụ án, kinh tế & bản đồ,
@@ -53,7 +53,9 @@ Bạn (Claude) làm:
    `bgm`: `none` (nên dùng cho video có giọng kể dày) hoặc kiểu nhạc của mẫu (`python -m thagent.explainer style` → `bgm`):
    `minimal_pad` | `docu_drone` | `editorial_pulse` | `bento_warm` | `cyber_grid` | `kinetic_drums` — nhạc tổng hợp, tự nén khi có giọng.
 
-Góp ý của người dùng: chỉ sửa đúng màn được góp ý, check lại, ghi lại plan_ready.json (app xuất lại).
+Góp ý của người dùng: chỉ sửa đúng màn được góp ý, check lại, ghi lại plan_ready.json (app xuất lại). Thêm `"doan_sua": [[t0, t1], …]` (giây) =
+các đoạn hình bị đổi, tính cả chuyển cảnh vào / ra → app chỉ dựng lại đoạn đó. Đổi thứ dùng chung (màu, kiểu chữ, nền), đổi độ dài / mốc cảnh
+hoặc không chắc → bỏ `doan_sua`, app dựng lại cả video.
 
 Lệnh python đúng dạng `.venv/bin/python ...`: không cd, không nối lệnh `&&` `;` `|`, không tiền tố biến môi trường, không gọi node trực tiếp.
 

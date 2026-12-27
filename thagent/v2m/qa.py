@@ -45,8 +45,6 @@ def static(tl: R.Timeline, transcript: dict | None = None) -> list[tuple[str, st
                 out.append(("error" if "giữ liền" in m else "warn", f"{oid}: {m}"))
     # 3) câu kết: hoàn tất sớm, đủ thời gian đọc
     last = tl.scenes[-1]
-    if tl.theme.get("calm"):             # skill Giá Trị: phụ đề cả câu chạy theo giọng tới sát cuối, đuôi nhạc nhỏ dần — không áp luật dồn dập
-        last = {"objects": []}
     keys = [o for o in last.get("objects", []) if o["type"] == "text" and float(o.get("size", 0)) >= 56]
     for o in keys:
         ev = [e for e in tl.events.get(o["id"], []) if e["action"] == "reveal"]
@@ -82,10 +80,9 @@ def static(tl: R.Timeline, transcript: dict | None = None) -> list[tuple[str, st
     # 6) camera: vận tốc không đổi đột ngột ngoài chủ đích
     out += camera_jerk(tl)
     # 8) nhịp hình theo lời: không đứng im quá 3s, không khung trống
-    if not tl.theme.get("calm"):         # video câu ngẫm (Giá Trị): cảnh tĩnh, dài vừa, một kiểu hình là CHỦ ĐÍCH → bỏ luật nhịp / thu hút dồn dập
-        out += rhythm(tl)
-        # 9) độ thu hút: hook, cảnh không quá dài, có điểm nhấn lớn, không lặp kiểu cảnh, không một nền suốt video
-        out += engagement(tl)
+    out += rhythm(tl)
+    # 9) độ thu hút: hook, cảnh không quá dài, có điểm nhấn lớn, không lặp kiểu cảnh, không một nền suốt video
+    out += engagement(tl)
     # 7) nhãn bản đồ cỡ cố định nên có mức chi tiết (lod) để không tụ lại khi zoom xa
     has_map = any(o["type"] in ("map", "geo", "region") for o in tl.objs.values())
     if has_map:
@@ -314,8 +311,9 @@ def scan(tl, step: float = 0.2, progress=None) -> list[tuple[float, list[dict]]]
 
 def determinism(tl, t: float | None = None) -> list[tuple[str, str]]:
     t = tl.duration * 0.53 if t is None else t
-    a = R.still(tl, t)               # renderer đã dựng video
-    b = R.still(tl, t, fresh=True)   # renderer mới hoàn toàn → phải ra đúng frame đó
+    # bỏ lớp HyperFrames: hai lần đều đọc CÙNG một clip nên không kiểm được gì, mà ép dựng clip ngay lúc soát lỗi (vài phút)
+    a = R.still(tl, t, skip_hf=True)               # renderer đã dựng video
+    b = R.still(tl, t, fresh=True, skip_hf=True)   # renderer mới hoàn toàn → phải ra đúng frame đó
     if not np.array_equal(a, b):
         return [("error", f"frame {t:.2f}s dựng 2 lần cho kết quả khác nhau — animation không tất định")]
     return []

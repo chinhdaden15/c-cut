@@ -474,13 +474,100 @@ def _mix(pdir: Path, dur: float, events: list, bgm: str | None, out: Path):
         os.environ["PATH"] = old
 
 
+CHUNK, PROBE = 30, 15                      # đoạn dựng lại (khung) · khoảng cách khung soát ngoài đoạn sửa (0,5 s)
+
+
+def _scene_sig(ev: Path) -> str:
+    """nội dung thư mục cảnh (html, ảnh, dữ liệu) — không đổi gì thì khỏi dựng lại khung nào."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in sorted(x for x in ev.rglob("*") if x.is_file()):
+        h.update(f.relative_to(ev).as_posix().encode()); h.update(f.read_bytes())
+    return h.hexdigest()[:20]
+
+
+def _dirty(fix, n: int) -> list[tuple[int, int]] | None:
+    """doan_sua [[t0, t1], …] giây → khoảng khung; None = không khai / sai dạng → dựng cả."""
+    try:
+        out = [(max(0, int(float(a) * 30) - 1), min(n, int(float(b) * 30) + 2)) for a, b in fix or []]
+        return out if out and all(a < b for a, b in out) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _silent(pdir: Path, f: str, dur: float, out: Path, fix, line, cancel, log):
+    """hình câm của một khung hình. Có bản trước + khai đoạn sửa (doan_sua) → chỉ dựng các đoạn đó; mỗi 0,5 s ngoài đoạn sửa chụp thử một
+    khung so với bản trước, lệch là dựng lại cả video. Mỗi đoạn là một file mp4, đoạn không sửa giữ nguyên file (không nén lại)."""
+    import uuid
+    import numpy as np
+    from PIL import Image
+    from . import segcache as SC
+    n = max(1, round(dur * 30))
+    grid = [(a, min(a + CHUNK, n)) for a in range(0, n, CHUNK)]
+    store = SC.Store(pdir / "render" / "doan" / f)
+    meta_f, ev = store.dir / "ban_truoc.json", pdir / "ev"
+    head = {"n": n, "app": SC.code_sig(ENGINE / "ccut" / "run.mjs", ENGINE / "ccut" / "ccut.js"), "grid": CHUNK}
+    sig = _scene_sig(ev)
+    try:
+        old = json.loads(meta_f.read_text(encoding="utf-8"))
+        keys = old["keys"]
+        if {k: old.get(k) for k in head} != head or len(keys) != len(grid) or not all(store.has(k, b - a) for k, (a, b) in zip(keys, grid)):
+            keys = None
+    except (OSError, ValueError, KeyError):
+        keys = None
+    dirty = [] if keys and old.get("scene") == sig else _dirty(fix, n) if keys else None
+    redo = [i for i, (a, b) in enumerate(grid) if dirty is None or any(x < b and y > a for x, y in dirty)]
+    if len(redo) > len(grid) * 0.7:
+        redo = list(range(len(grid)))
+    part = len(redo) < len(grid)
+    w = Path(store.dir) / "tam_soat"
+    shutil.rmtree(w, ignore_errors=True)
+    w.mkdir()
+
+    def run(idx, probes):
+        new = {i: (uuid.uuid4().hex[:20], store.dir / f"tam_{i}.mp4") for i in idx}
+        (w / "viec.json").write_text(json.dumps({"chunks": [[*grid[i], str(p)] for i, (_, p) in new.items()], "probes": probes, "probeDir": str(w)}),
+                                     encoding="utf-8")
+        _node(["render", str(ev / "index.html"), str(w / "viec.json"), "-", ASPECT[f], "30"], on_line=line, cancel=cancel)
+        return new
+
+    def keep(new, base):
+        for i, (k, p) in new.items():
+            store.put(k, p, {"frames": grid[i][1] - grid[i][0]})
+            base[i] = k
+        return base
+    try:
+        if part:
+            probes = [x for i, (a, b) in enumerate(grid) if i not in redo for x in range(a + PROBE // 2, b, PROBE)]
+            log(f"Chỉ dựng lại đoạn có thay đổi: {sum(grid[i][1] - grid[i][0] for i in redo)}/{n} khung "
+                f"({SC.spans([grid[i] for i in redo], 30) or 'không có'}), còn lại giữ nguyên bản cũ")
+            probes = [] if old.get("scene") == sig else probes          # cảnh y nguyên: khỏi soát
+            new = run(redo, probes) if redo or probes else {}
+            for x in probes:
+                img = np.asarray(Image.open(w / f"{x}.jpg").convert("RGB"))
+                a = x // CHUNK * CHUNK
+                if not SC.same_picture(img, store.frame(keys[x // CHUNK], x - a, img.shape[1], img.shape[0])):
+                    log(f"Khung {x / 30:.1f}s nằm ngoài đoạn khai sửa mà đã đổi → dựng lại cả video")
+                    part = False
+                    break
+            else:
+                keys = keep(new, list(keys))
+        if not part:
+            keys = keep(run(list(range(len(grid))), []), [None] * len(grid))
+        store.concat(keys, out)
+        meta_f.write_text(json.dumps({**head, "scene": sig, "keys": keys}), encoding="utf-8")
+        store.used(keys)
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+
+
 def render(pdir: Path, log=print, progress=None, cancel=None) -> list[Path]:
     """dựng mọi khung hình đã chọn → <pdir>/explainer_9x16.mp4 / explainer_16x9.mp4 (giọng + tiếng hiệu ứng + nhạc nền nếu có)"""
     pdir = Path(pdir).resolve()
     c = check(pdir, log=log)
     if not c["ok"]:
         raise ValueError("cảnh chưa qua kiểm tra:\n" + "\n".join(c["errors"][:20]))
-    ev, rd = pdir / "ev", pdir / "render"; rd.mkdir(exist_ok=True)
+    rd = pdir / "render"; rd.mkdir(exist_ok=True)
     dur = max(c["dur"], c["voice"] or 0)
     mix = rd / "ev_mix.wav"
     pr = json.loads((pdir / "plan_ready.json").read_text(encoding="utf-8")) if (pdir / "plan_ready.json").exists() else {}
@@ -494,7 +581,7 @@ def render(pdir: Path, log=print, progress=None, cancel=None) -> list[Path]:
             if m and progress:
                 progress((k + int(m[1]) / int(m[2])) / len(fm))
         log(f"Đang dựng {ASPECT[f]} · {round(dur * 30)} khung…")
-        _node(["render", str(ev / "index.html"), str(silent), f"{dur:.3f}", ASPECT[f], "30"], on_line=line, cancel=cancel)
+        _silent(pdir, f, dur, silent, pr.get("doan_sua"), line, cancel, log)
         out = pdir / f"explainer_{f}.mp4"
         subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(silent), "-i", str(mix), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
                         "-t", f"{dur:.3f}", "-movflags", "+faststart", str(out)], check=True)

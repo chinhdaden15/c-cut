@@ -196,14 +196,11 @@ def spoken(text: str) -> str:
     return "\n".join(l.strip() for l in body.split("\n")).strip()
 
 
-def sentences(text: str, by_blank: bool = False) -> list[dict]:
-    """[{"text", "para"}] — câu kết bằng . ! ? … hoặc xuống dòng; câu quá dài (>36 từ) cắt ở dấu phẩy.
-    by_blank=True (skill Giá Trị): ĐOẠN = các dòng liền nhau giữa hai dòng trống (dòng xuống hàng vẫn là câu riêng) → nghỉ dài giữa đoạn."""
+def sentences(text: str) -> list[dict]:
+    """[{"text", "para"}] — câu kết bằng . ! ? … hoặc xuống dòng; câu quá dài (>36 từ) cắt ở dấu phẩy."""
     out = []
-    blocks = re.split(r"\n\s*\n", text) if by_blank else re.split(r"\n\s*\n|\n", text)
+    blocks = re.split(r"\n\s*\n|\n", text)
     for pi, para in enumerate(x for x in blocks if x.strip()):
-        if by_blank:
-            para = " ".join(l.strip() for l in para.strip().split("\n") if l.strip())
         para = re.sub(r"^\s*(?:[-•*]|\d+[.)])\s+", "", para.strip())
         for s in re.split(r"(?<=[.!?…])\s+(?=\S)", para):
             s = s.strip()
@@ -390,7 +387,7 @@ def retext(pdir, script: str, min_ratio: float = 0.5, log=print) -> float:
 
 
 # ---------------- dựng giọng ----------------
-def prepare(pdir, src: str, voice_id: str, speed: float = SPEED, progress=print, gap_sent: float | None = None, gap_para: float | None = None, by_blank: bool = False, tail_s: float = 0.0) -> dict:
+def prepare(pdir, src: str, voice_id: str, speed: float = SPEED, progress=print, gap_sent: float | None = None, gap_para: float | None = None, tail_s: float = 0.0) -> dict:
     import soundfile as sf
     from . import voice as V
     from .transcribe import transcribe
@@ -401,7 +398,7 @@ def prepare(pdir, src: str, voice_id: str, speed: float = SPEED, progress=print,
     text = spoken(raw)                                   # chỉ lời đọc — bỏ ghi chú, mốc giờ, link nguồn
     if text != raw.strip():
         (pdir / "script_goc.txt").write_text(raw, encoding="utf-8")   # bản gốc (có link nguồn) để ghi nguồn
-    sents = sentences(text, by_blank)
+    sents = sentences(text)
     if not sents:
         raise T2VError("kịch bản trống")
     (pdir / "script.txt").write_text(text, encoding="utf-8")
@@ -413,14 +410,6 @@ def prepare(pdir, src: str, voice_id: str, speed: float = SPEED, progress=print,
         from . import voice_en as EN
         t = sents[i]["text"]
         V.say(t if EN.is_english(t) else tts_text(t), voice_id, f, 1.0)
-        if by_blank:                                       # skill Giá Trị: cắt im lặng thừa đầu / cuối câu → nhịp nghỉ đúng như đặt (không phụ thuộc đuôi im của model)
-            x, sr_ = sf.read(str(f), dtype="float32")
-            amp = np.abs(x if x.ndim == 1 else x.mean(1))
-            idx = np.nonzero(amp > 0.012)[0]
-            if len(idx):
-                a = max(0, idx[0] - int(0.05 * sr_))
-                b = min(len(amp), idx[-1] + int(0.14 * sr_))
-                sf.write(str(f), x[a:b], sr_)   # câu toàn tiếng Anh: giữ nguyên chữ (bộ đọc tiếng Anh tự đọc số…)   # số / ký hiệu / viết tắt / tên hãng → chữ đọc (phụ đề giữ chữ gốc)
         return f
 
     files = [None] * len(sents)

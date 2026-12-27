@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.1.1"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -42,7 +42,6 @@ STAGES = [("ingest", "Nhập", 8), ("transcribe", "Chép lời", 22), ("matting"
 # Voice to Motion: voice (âm thanh, hoặc tiếng tách từ video) → motion graphic, xuất cả dọc lẫn ngang
 STAGES_REVIEW = [("analyze", "Phân tích", 22), ("select", "Chọn cảnh", 28), ("build", "Dựng", 22), ("finish", "Hoàn thiện", 20),
                  ("check", "Kiểm tra", 4), ("export", "Xuất", 4)]
-STAGES_GT = [("script", "Kịch bản", 8), ("voice", "Giọng + nhạc", 25), ("plan", "Chọn hình", 25), ("render", "Xuất dọc", 42)]
 STAGES_EV = [("script", "Kịch bản", 5), ("voice", "Giọng đọc", 8), ("plan", "Dựng theo mẫu Cartoon", 52), ("render", "Xuất video", 35)]
 STAGES_MM = [("script", "Kịch bản", 5), ("voice", "Giọng đọc", 8), ("plan", "Bản đồ + motion", 45), ("render", "Xuất dọc", 42)]
 STAGES_MM_V = [("ingest", "Nhập", 3), ("transcribe", "Chép lời", 12), ("plan", "Bản đồ + motion", 43), ("render", "Xuất dọc", 42)]
@@ -1202,6 +1201,18 @@ def _plan_mark(pdir: Path) -> float:
     return m
 
 
+def _check_progress(pdir: Path) -> str:
+    """tiến độ thật của lệnh kiểm v2m đang chạy (work/kiem_tra.json) — "" nếu không có lệnh nào đang chạy."""
+    try:
+        d = json.loads((Path(pdir) / "work" / "kiem_tra.json").read_text(encoding="utf-8"))
+        import psutil
+        if time.time() - float(d["t"]) < 900 and psutil.pid_exists(int(d["pid"])):
+            return str(d["text"])
+    except Exception:
+        pass
+    return ""
+
+
 BG_WAIT_MAX = 45 * 60      # lệnh nền của Claude (check --deep, stills…) chạy quá lâu → coi như Claude dừng
 
 
@@ -1214,7 +1225,7 @@ def _on_idle(sess, job, item, st: dict):
     if sess.working_child():
         st["bg"] = st.get("bg") or time.time()
         if time.time() - st["bg"] < BG_WAIT_MAX:
-            job["activity"] = "Claude chờ lệnh chạy nền (kiểm tra / ảnh tĩnh) xong"
+            job["activity"] = _check_progress(sess.dir) or "Claude chờ lệnh chạy nền (kiểm tra / ảnh tĩnh) xong"
             sess.last_evt = time.time()                 # chờ lệnh nền là bình thường — watchdog không coi là treo
             return
     if st.get("bg") and time.time() - st["bg"] < BG_WAIT_MAX:
@@ -1269,7 +1280,7 @@ def _wait_plan(sess, item, job):
         _pause_wait(job)
         if job["cancel"]:
             sess.stop(); raise RuntimeError("cancelled")
-        job["activity"] = sess.activity
+        job["activity"] = _check_progress(sess.dir) or sess.activity
         _budget(sess, st, job, item)
         if not sess.busy and not sess.plan_ready():
             time.sleep(5)
@@ -1480,7 +1491,8 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     """Text to Video: (yêu cầu → Claude viết kịch bản) → app đọc thành giọng (tốc độ 1.1, mốc từng từ) → Claude dựng bằng kit
     Voice to Motion (video minh hoạ thật + motion graphic) → xuất dọc + ngang."""
     from . import agent as A, t2v as TV
-    gt = item.get("variant") == "gia-tri"
+    if item.get("variant") == "gia-tri":             # style Giá Trị đã bỏ (2026-12-27)
+        raise RuntimeError("Style Giá Trị đã được gỡ khỏi C-Cut — thêm lại kịch bản này bằng Text to Video")
     if item.get("variant") == "minh-hoa":            # việc của Cartoon bản cũ (3D, đã gỡ) — Cartoon mới cần chọn mẫu trong thư viện
         raise RuntimeError("Việc này tạo bằng Cartoon bản cũ — thêm lại kịch bản bằng Cartoon mới và chọn một mẫu trong thư viện")
     mm = item.get("variant") == MM                   # style Motion Maps: bản đồ vệ tinh + motion graphic (Remotion, tools/motion_maps)
@@ -1497,7 +1509,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
                 raise RuntimeError(EX.HINT)
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
-    sess = A.get(pid, "gia-tri" if gt else MM if mm else EV if ev else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
+    sess = A.get(pid, MM if mm else EV if ev else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
     job["stage"] = "script"
     script = pdir / "script.txt"
     if item.get("script"):
@@ -1572,45 +1584,16 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     except Exception as e:
         log(f"Không so được kịch bản với giọng cũ: {e}")
     if not (pdir / "transcript.json").exists() or not (pdir / "script.json").exists():
-        if gt:        # Giá Trị: đọc chậm, nghỉ ~0,75s sau câu / ~1,25s giữa đoạn, đuôi lặng 2s cho nhạc nhỏ dần
-            TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or 0.93), progress=log,
-                       gap_sent=0.55, gap_para=1.0, by_blank=True, tail_s=2.0)
-        else:
-            TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or TV.SPEED), progress=log, tail_s=1.5)   # đuôi lặng 1,5 s: câu kết có thời gian đọc (hết lỗi QA "câu kết chỉ còn … s")
+        TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or TV.SPEED), progress=log, tail_s=1.5)   # đuôi lặng 1,5 s: câu kết có thời gian đọc (hết lỗi QA "câu kết chỉ còn … s")
     meta = json.loads((pdir / "script.json").read_text(encoding="utf-8"))
     job["done"].append("voice"); job["stage"] = "plan"
-    if gt and not (pdir / "assets_web" / "m_giatri.mp3").exists():
-        from . import music_gen as MG
-        try:
-            mid = item.get("music_id")
-            if not mid:               # mặc định: NHẠC THƯ VIỆN (danh mục assets/music_catalog.json) — có nhạc mẫu thì chọn bài gần nhất về giọng / nhịp / cảm xúc
-                info = MG.analyze(item["music_ref"]) if item.get("music_ref") else None
-                mid = MG.pick_from_catalog(item.get("tone"), item.get("music_seed"), info)
-            if mid:
-                log(f"Đang tải nhạc thư viện {mid}…")
-                try:
-                    MG.fit_library(pdir, mid, float(meta["duration_s"]), log=log)
-                except Exception as e:                       # tải lỗi → tự sáng tác làm phương án dự phòng
-                    log(f"Không tải được nhạc thư viện ({type(e).__name__}) — tự sáng tác nhạc piano")
-                    MG.make(pdir, float(meta["duration_s"]), item.get("music_ref"), item.get("tone"), item.get("music_seed"), log=log)
-            else:
-                log("Đang sáng tác nhạc nền piano…")
-                MG.make(pdir, float(meta["duration_s"]), item.get("music_ref"), item.get("tone"), item.get("music_seed"), log=log)
-        except Exception as e:         # nhạc lỗi không chặn video: dựng không nhạc, báo rõ
-            log(f"Không sáng tác được nhạc nền ({type(e).__name__}: {str(e)[:120]}) — dựng không nhạc")
-            notify("warn", f"{item['name']}: không tạo được nhạc nền — {str(e)[:120]}")
     if mm:
         _mm_plan(item, pid, pdir, sess, job, f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu "
                  "(script.txt = lời, script.json, transcript.json có mốc từng chữ). ")
         return _mm_render(item, pid, job, settings, log, sess)
     if ev:
         return _ev_run(item, pid, pdir, sess, job, settings, log, meta)
-    if gt and not sess.plan_ready():
-        sess.send(f"Dựng video GIÁ TRỊ cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill gia-tri. "
-                  f"Giọng đọc + nhạc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json). "
-                  + _pending_notes(pdir) + "Chỉ việc chọn hình cho từng câu rồi chạy lệnh giatri — làm theo quy trình rồi ghi plan_ready.json.", show=False)
-        _wait_plan(sess, item, job)
-    elif not sess.plan_ready():
+    if not sess.plan_ready():
         weak = [m["i"] + 1 for m in meta["sentences"] if m.get("match", 1) < 0.6 and len(m["text"].split()) >= 3]
         sess.send(f"Dựng video Text to Video cho `{item['name']}` (dự án `{pid}`, thư mục {pdir}) theo skill text-to-video. "
                   f"Giọng đọc đã xong: voice.wav {meta['duration_s']:.1f}s, {len(meta['sentences'])} câu (script.json, transcript.json). "
@@ -1837,26 +1820,13 @@ class T2VIn(BaseModel):
     request: str | None = None       # yêu cầu sơ sài
     mode: str | None = None          # "article" = link bài báo / nội dung bài dán vào (ô kịch bản chỉ có link cũng tự hiểu)
     seconds: int = 60
-    voice: str | None = None         # Text to Video thường: mặc định nam_huong_dan · skill Giá Trị: PHẢI chọn giọng (không có mặc định)
+    voice: str | None = None         # mặc định nam_huong_dan
     speed: float = 1.1
     formats: list[str] = ["9x16", "16x9"]
     look: str | None = None          # (cũ, bỏ qua)
-    style: str | None = None         # "gia-tri" = skill Giá Trị (video câu ngẫm: giọng chậm, mỗi câu một cảnh, nhạc piano tự sáng tác)
-    music_ref: str | None = None     # gia-tri: nhạc mẫu (đường dẫn) — C-Cut chỉ lấy giọng / nhịp / cảm xúc rồi tự sáng tác bản mới
-    tone: str | None = None          # gia-tri: tông kênh khi không có nhạc mẫu: thien-nhien | pho-dem | doi-thuong-am
-    music_seed: int | None = None    # gia-tri: cùng seed = cùng chủ đề nhạc (kênh nghe quen tai)
+    style: str | None = None         # "motion-maps" | "explainer-video" (Cartoon) | bỏ trống = Text to Video
     ev_style: str | None = None      # Cartoon (explainer-video): mẫu phong cách người dùng chọn trong thư viện (assets/explainer/ccut/catalog.json)
-    music_id: str | None = None      # gia-tri: nhạc thư viện miễn phí "mixkit:<mã>" (ưu tiên hơn nhạc tự sáng tác; tra bằng `v2m musicsearch piano`)
     docs: list[str] | None = None    # motion-maps: mặt bằng tầng / brochure / sơ đồ tổng thể (ảnh, PDF) → kiểu 3D dựng đúng toà
-
-
-def _gt_speed(voice_id: str, asked: float) -> float:
-    """tốc độ đọc của skill Giá Trị: giọng thường 0.93 (≤ 0.95); giọng vốn đã chậm (vd ông già ngộ đạo, native_slow) → 1.10 (đo thật: ở 1.0 chậm hơn giọng nữ 0.93 khoảng 5% và nghe vẫn chậm; 1.07 ≈ nhỉnh hơn giọng nữ ~2%)."""
-    from . import voice as V
-    slow = bool(V.PRESETS.get(voice_id, {}).get("native_slow"))
-    if asked == 1.1:                       # mặc định của API
-        return 1.10 if slow else 0.93
-    return min(asked, 1.10 if slow else 0.95)
 
 
 def _article_item(text: str, forced: bool) -> dict | None:
@@ -1885,13 +1855,9 @@ def t2v_add(b: T2VIn):
     """thêm việc Text to Video: kịch bản (1 hoặc nhiều video) hoặc yêu cầu + số giây."""
     from . import t2v as TV
     from . import voice as V
-    gt0 = (b.style or "").strip().lower() in ("gia-tri", "gia_tri", "giá trị")
-    if not b.voice and gt0:
-        raise HTTPException(400, "Giá Trị: chọn giọng đọc (trường voice) — skill này không có giọng mặc định; xem GET /api/ccut/voices")
     b.voice = b.voice or "nam_huong_dan"
     if b.voice not in [v["id"] for v in V.voices()]:
         raise HTTPException(400, "chọn giọng đọc")
-    gt = (b.style or "").strip().lower() in ("gia-tri", "gia_tri", "giá trị")
     mm = (b.style or "").strip().lower().replace("_", "-") in ("motion-maps", "motion maps", "motionmaps")
     ev = (b.style or "").strip().lower().replace("_", "-") in ("explainer-video", "explainer", "cartoon", "hoat-hinh", "hoạt hình", "hoat hinh", "minh-hoa", "minh họa")
     evs = None
@@ -1902,18 +1868,11 @@ def t2v_add(b: T2VIn):
             raise HTTPException(400, "Cartoon: chọn một mẫu trong thư viện (trường ev_style — danh sách ở GET /api/ccut/ev/catalog)")
         if evs not in EX.catalog_ids():
             raise HTTPException(400, f"không có mẫu Cartoon “{evs}”")
-    if b.style and not gt and not mm and not ev and b.style.strip().lower() not in ("text-to-video", "t2v"):
-        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"gia-tri\", \"motion-maps\", \"explainer-video\" (Cartoon) hoặc bỏ trống)")
-    if gt:
-        if b.music_ref and not Path(b.music_ref).expanduser().is_file():
-            raise HTTPException(400, f"music_ref không có file: {b.music_ref}")
-        if b.music_id and not re.fullmatch(r"(mixkit:)?\d{1,5}", b.music_id.strip()):
-            raise HTTPException(400, "music_id phải dạng mixkit:<mã số>, vd mixkit:714")
-        if b.tone and b.tone not in ("thien-nhien", "pho-dem", "doi-thuong-am"):
-            raise HTTPException(400, "tone phải là thien-nhien | pho-dem | doi-thuong-am")
+    if b.style and not mm and not ev and b.style.strip().lower() not in ("text-to-video", "t2v"):
+        raise HTTPException(400, f"style “{b.style}” không có trong Text to Video (dùng \"motion-maps\", \"explainer-video\" (Cartoon) hoặc bỏ trống)")
     docs = _docs(b.docs) if mm else []
     items = []
-    art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article") if not gt else None
+    art = _article_item((b.request or b.text or "") if not b.path else "", b.mode == "article")
     if art:
         items.append(art)
     elif b.request and b.request.strip() and not (b.text or b.path):
@@ -1947,16 +1906,13 @@ def t2v_add(b: T2VIn):
         if it.get("article"):
             a = it["article"]
             meta0 = f"bài báo {a.get('source') or ''} · {len(ART.body_text(a).split())} từ · tự tóm ~40–90s"
-        if gt:
-            it.update(style="gia-tri", variant="gia-tri", music_ref=str(Path(b.music_ref).expanduser()) if b.music_ref else None,
-                      tone=b.tone, music_seed=b.music_seed, music_id=(b.music_id.strip() if b.music_id else None))
         if mm:
             it.update(style=MM, variant=MM, **({"docs": docs} if docs else {}))
         if ev:
             it.update(style=EV, variant=EV, ev_style=evs)
         it.update(kind="t2v", path=f"t2v:{int(time.time() * 1000)}:{len(STATE['queue'])}", status="wait", project=None,
-                  voice=b.voice, speed=(_gt_speed(b.voice, b.speed) if gt else b.speed),
-                  formats=(["9x16"] if gt or mm else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16"]) if ev else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
+                  voice=b.voice, speed=b.speed,
+                  formats=(["9x16"] if mm else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16"]) if ev else ([f for f in b.formats if f in ("9x16", "16x9")] or ["9x16", "16x9"])),
                   meta=(meta0 if it.get("article") else f"kịch bản {words} từ · ~{words / TV.WPS:.0f}s" if words
                         else f"yêu cầu · ~{it.get('seconds')}s") + " · giọng " +
                   next(v["name"] for v in V.voices() if v["id"] == b.voice))
@@ -2093,7 +2049,7 @@ def _run_queue(settings: dict):
                     break
             continue
         if item.get("kind") == "t2v":
-            job["stages"] = {"gia-tri": STAGES_GT, MM: STAGES_MM, EV: STAGES_EV}.get(item.get("variant"), STAGES_T2V)
+            job["stages"] = {MM: STAGES_MM, EV: STAGES_EV}.get(item.get("variant"), STAGES_T2V)
             try:
                 _run_t2v(item, pid, job, settings, log)
             except (Exception, SystemExit) as e:   # SystemExit (báo lỗi của tool) cũng phải đánh dấu hỏng — không kẹt “đang dựng 0%”
@@ -2153,7 +2109,7 @@ def _run_queue(settings: dict):
                     _pause_wait(job)
                     if job["cancel"]:
                         sess.stop(); raise RuntimeError("cancelled")
-                    job["activity"] = sess.activity
+                    job["activity"] = _check_progress(sess.dir) or sess.activity
                     if sess.denied and not sess.busy and not sess.plan_ready():
                         # bị chặn 1 lệnh không phải lỗi chết: nhắc Claude dùng đúng dạng lệnh rồi làm tiếp
                         cmd = sess.denied
@@ -2743,41 +2699,6 @@ def _voice_call(fn, *a, **k):
         except Exception:
             pass
         raise HTTPException(500, f"Giọng đọc gặp lỗi ({type(e).__name__}: {str(e)[:160]}) — đã ghi vào error.log")
-
-
-_MUSIC_AUTO = {"done": False}
-
-
-@router.get("/music")
-def music_catalog():
-    """danh mục nhạc thư viện miễn phí (Mixkit) đi kèm app — chọn `music_id` cho skill Giá Trị. soft_score cao = nhẹ, hợp nhạc nền dưới giọng."""
-    from . import music_gen as MG
-    rows = [{**{k: r.get(k) for k in ("id", "name", "dur_s", "key", "bpm", "mood", "piano", "soft_score", "suit", "kieu")}, "stored": MG.stored(r["id"])}
-            for r in MG.catalog()]
-    import json as _j
-    try:
-        feat = _j.loads((P.ROOT / "assets" / "music_catalog.json").read_text(encoding="utf-8")).get("featured", {})
-    except Exception:
-        feat = {}
-    if not _MUSIC_AUTO["done"] and not MG.SYNC.get("busy") and rows and not any(r["stored"] for r in rows):
-        _MUSIC_AUTO["done"] = True       # lần đầu: tự tải kho nhạc về máy ở nền (không đóng gói vào app)
-        import threading
-        threading.Thread(target=lambda: MG.sync(100), daemon=True).start()
-    return {"count": len(rows), "stored_count": sum(1 for r in rows if r["stored"]), "sync": dict(MG.SYNC), "featured": feat, "tracks": rows, "license": "Mixkit License — dùng miễn phí cho video, kể cả thương mại, không cần ghi nguồn"}
-
-
-class MusicSyncIn(BaseModel):
-    n: int = 60
-
-
-@router.post("/music/sync")
-def music_sync(b: MusicSyncIn):
-    """tải ~n bài nhạc nhẹ nhất về KHO trên máy (music_lib/mixkit/, ngoại tuyến sau đó) — chạy nền, theo dõi ở GET /music → sync."""
-    from . import music_gen as MG
-    if not MG.SYNC["busy"]:
-        threading.Thread(target=lambda: MG.sync(max(1, min(100, b.n))), daemon=True).start()
-        MG.SYNC.update(busy=True, done=0, total=max(1, min(100, b.n)))
-    return {"sync": dict(MG.SYNC)}
 
 
 @router.get("/voices")

@@ -415,6 +415,85 @@ def _stage():
     return f"{len(kw)} kiểu"
 
 
+@case("common", "kiểm nhanh trước – dựng sau: sửa một cảnh không dựng lại clip khác, có lỗi thì không mở trình duyệt, tua clip đúng khung")
+def _verify_fast():
+    import copy
+    import numpy as np
+    from thagent.hyper.overlay import _Reader
+    from thagent.v2m import __main__ as M, hfbake, render as R
+    d = WORK / "verify_fast"
+    d.mkdir(parents=True, exist_ok=True)
+    tx = lambda i, t: {"id": i, "type": "text", "text": t, "size": 90, "space": "screen", "x": 540, "y": 800, "color": "#FFFFFF"}
+    bar = {**tx("bar", "THANH TIN SUỐT VIDEO"), "y": 1500}
+    tl0 = {"canvas": {"width": 1080, "height": 1920, "fps": 30}, "duration_s": 60, "audio": {"path": "voice.wav"},
+           "scenes": [{"id": f"S{k}", "start_s": 6.0 * k, "end_s": 6.0 * k + 6, "objects": [tx(f"o{k}", f"Cảnh số {k}")]} for k in range(10)]}
+
+    def keys(t):
+        tl = R.Timeline(copy.deepcopy(t), d)
+        hfbake.bake(tl)
+        return {R.hf_spec(tl, o)["job_id"] for o in tl.objs.values() if o["type"] == "hf"}
+    a = keys(tl0)
+    t1 = copy.deepcopy(tl0)
+    t1["scenes"][0]["objects"].insert(0, {**bar, "id": "moi"})             # thêm một chữ vào cảnh ĐẦU → mọi số thứ tự phía sau đổi
+    b = keys(t1)
+    assert len(a) >= 3 and len(b - a) == 1, f"sửa một cảnh mà phải dựng lại {len(b - a)}/{len(b)} clip"
+    # dòng chữ đứng yên suốt video → chỉ chụp lúc nó hiện ra, không chụp cả phút khung giống nhau; có chữ chạy theo lời → chụp đủ
+    t2 = {**copy.deepcopy(tl0), "scenes": [{"id": "S0", "start_s": 0, "end_s": 60, "objects": [bar]}]}
+    for wt, want in ((None, lambda c: c and c < 3), ([0.1, 20.0, 40.0, 50.0], lambda c: not c)):
+        if wt:
+            t2["scenes"][0]["objects"][0]["word_times"] = wt
+        tl = R.Timeline(copy.deepcopy(t2), d)
+        hfbake.bake(tl)
+        c = next(o for o in tl.objs.values() if o["type"] == "hf").get("_clip_s")
+        assert want(c), f"clip dòng chữ đứng yên: {c} s (word_times={wt})"
+    # lớp hiện đúng giây 0: lệnh ẩn và lệnh hiện không được trùng thời điểm (GSAP giữ trạng thái ẩn → dòng nguồn mất hẳn)
+    t3 = copy.deepcopy(t2)
+    t3["scenes"][0]["objects"][0].pop("word_times", None)
+    t3["scenes"][0]["events"] = [{"object_id": "bar", "action": "reveal", "start_s": 0, "end_s": 0.3, "style": "fade"}]
+    tl = R.Timeline(t3, d)
+    hfbake.bake(tl)
+    js = next(o for o in tl.objs.values() if o["type"] == "hf")["spec"]["layers"][0]["js"]
+    assert "{autoAlpha:0},0)" in js and "{autoAlpha:1.0},0.01)" in js, "lớp hiện từ giây 0 bị ẩn hẳn: " + js[-300:]
+    # còn lỗi → không được mở trình duyệt / dựng clip
+    old = M.validate, M._timeline, R.check_hf
+    called = []
+    try:
+        M.validate = lambda p: [("error", "lỗi thử")]
+        M._timeline = lambda p: R.Timeline(copy.deepcopy(tl0), d)
+        R.check_hf = lambda *a, **k: called.append(1) or []
+        iss = M._soat(d, deep=False)
+        assert any(m == "lỗi thử" for _, m in iss) and len(iss) > 1, "phải báo gộp cả lỗi kế hoạch lẫn lỗi soát tĩnh trong một lần"
+        assert not called and not (d / "hf_jobs").exists()
+    finally:
+        M.validate, M._timeline, R.check_hf = old
+    # tua thẳng tới khung cần = đọc tuần tự
+    mov = d / "dem.mov"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=108x192:r=30:d=8", "-c:v", "prores_ks", "-profile:v", "4444",
+                    "-pix_fmt", "yuva444p10le", str(mov)], check=True)
+    r1, r2 = _Reader(str(mov), 108, 192, 30), _Reader(str(mov), 108, 192, 30)
+    seq = {i: r1.frame(i).copy() for i in range(0, 240)}
+    for i in (200, 201, 15, 120, 239, 0):
+        assert np.array_equal(r2.frame(i), seq[i]), f"tua tới khung {i} ra sai hình"
+    assert np.array_equal(r2.frame(500), seq[239]), "quá cuối clip phải giữ khung cuối"
+    r1.close(); r2.close()
+    # hai lớp giống hệt nhau dựng song song → chỉ một lượt chạy tại một thời điểm
+    import threading
+    from thagent.hyper.job import Job
+    now, peak = [0], [0]
+
+    class J(Job):
+        def _run(self, *a, **k):
+            now[0] += 1; peak[0] = max(peak[0], now[0]); time.sleep(0.1); now[0] -= 1
+            return {}
+    tl = R.Timeline(copy.deepcopy(tl0), d)
+    hfbake.bake(tl)
+    sp = R.hf_spec(tl, next(o for o in tl.objs.values() if o["type"] == "hf"))
+    ths = [threading.Thread(target=J(sp, d / "trung").run) for _ in range(3)]
+    [t.start() for t in ths]; [t.join() for t in ths]
+    assert peak[0] == 1, "hai lớp trùng nội dung dựng chồng lên nhau"
+    return f"{len(b)} clip, sửa 1 cảnh dựng lại 1"
+
+
 @case("th", "khung tự nhận theo clip gốc (ngang → 1920×1080 không kéo dãn) + Motion Graphics bản mới (HyperFrames, dọc & ngang, qua bộ kiểm)")
 def _frame_mg2():
     from types import SimpleNamespace as NS
@@ -832,6 +911,48 @@ def _v2m_mg():
     return "2 tỷ lệ + mẫu MG + nền đơn giản"
 
 
+@case("common", "sửa đâu dựng lại đó (kho đoạn): xuất lại y nguyên = 0 khung, sửa một cảnh chỉ dựng cảnh đó, đánh số lại lớp không dựng lại, đoạn cũ hỏng thì tự dựng lại")
+def _sua_doan():
+    import copy
+    import numpy as np
+    from PIL import Image
+    from thagent.v2m import render as R
+    d = WORK / "sua_doan"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    rng = np.random.default_rng(1)
+    for i in range(4):
+        Image.fromarray(np.kron(rng.integers(0, 255, (8, 6, 3), np.uint8), np.ones((40, 40, 1), np.uint8))).save(d / f"i{i}.png")
+    tl0 = {"project_id": "sua", "canvas": {"width": 360, "height": 640, "fps": 30}, "audio": {"path": "", "duration_s": 6.0}, "theme": {"idle": False},
+           "scenes": [{"id": f"S{i}", "start_s": i * 2.0, "end_s": i * 2.0 + 2, "bg": {"color": "#102030"}, "events": [],
+                       "objects": [{"id": f"o{i}", "type": "image", "src": f"i{i}.png", "x": 180, "y": 320, "w": 240, "h": 320, "space": "world",
+                                    "kb": {"z": [1.0, 1.2]}}]} for i in range(3)]}
+
+    def go(t, name):
+        L = []
+        st = R.render_video(R.Timeline(copy.deepcopy(t), d), d / name, L.append, store_dir=d / "kho")
+        r_ = subprocess.run(["ffmpeg", "-v", "error", "-i", str(d / name), "-f", "framemd5", "-"], capture_output=True, text=True).stdout
+        return st, [x.split(",")[-1].strip() for x in r_.splitlines() if not x.startswith("#")]
+    s1, f1 = go(tl0, "a.mp4")
+    assert len(f1) == 180 and s1["rebuilt"] == s1["parts"] == 3, (len(f1), s1["rebuilt"], s1["parts"])
+    s2, f2 = go(tl0, "b.mp4")
+    assert s2["rebuilt"] == 0 and f2 == f1, "xuất lại y nguyên mà vẫn dựng lại / khác hình"
+    t = copy.deepcopy(tl0)
+    t["scenes"][1]["objects"][0]["src"] = "i3.png"
+    t["scenes"][2]["objects"][0]["id"] = "o9"            # số thứ tự lớp nhảy theo
+    s3, f3 = go(t, "c.mp4")
+    assert s3["rebuilt"] == 1 and f3[:60] == f1[:60] and f3[120:] == f1[120:] and f3[60:120] != f1[60:120], (s3["rebuilt"], "phần không sửa bị đổi")
+    time.sleep(0.02)
+    shutil.copyfile(d / "i0.png", d / "i2.png")          # thay file ảnh cùng tên → đúng cảnh dùng ảnh đó dựng lại
+    s4, f4 = go(t, "d.mp4")
+    assert s4["rebuilt"] == 1 and f4[:120] == f3[:120] and f4[120:] != f3[120:], "thay ảnh cùng tên mà không dựng lại"
+    k = json.loads((d / "kho" / "lan_xuat.json").read_text(encoding="utf-8"))[0][0]
+    (d / "kho" / f"{k}.mp4").write_bytes(b"hong")
+    s5, f5 = go(t, "e.mp4")
+    assert s5["rebuilt"] == 1 and f5 == f4, "đoạn cũ hỏng không tự dựng lại"
+    return "3 cảnh · sửa 1 cảnh dựng lại 1 đoạn"
+
+
 # ===================== Review =====================
 def _rv_edit(P, hf=False):
     from thagent.review.edit import media
@@ -904,6 +1025,12 @@ def _review():
         expect_video(v / f"review_{f}.mp4", W, H, T, tol=0.2)
         qa = json.loads((v / f"qa_{f}.json").read_text(encoding="utf-8"))
         assert qa.get("ok") and not qa.get("errors"), f"QA Review {f}: {qa.get('errors')}"
+    e["segments"][0]["texts"][4]["text"] = "Kịch bản khác"       # sửa một chữ → chỉ dựng lại đoạn có chữ đó
+    (P / "review" / "edit.json").write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
+    r = run("thagent.review", "render", P, "9x16", timeout=3600)
+    assert "Chỉ dựng lại đoạn có thay đổi" in r, "sửa một chữ mà Review dựng lại cả video"
+    v2 = sorted((P / "review" / "versions").glob("v*"))[-1]
+    expect_video(v2 / "review_9x16.mp4", 1080, 1920, T, tol=0.2)
     CTX["review_P"] = P
     return f"{T:.1f}s × 2 tỷ lệ, 5 loại chữ + spotlight/nhãn bám track, 2 lĩnh vực"
 
@@ -1182,6 +1309,16 @@ def _explainer():
     (pdir / "ev" / "index.html").write_text(_EV_HTML, encoding="utf-8")
     outs = EX.render(pdir, log=lambda m: None)
     q = expect_video(outs[0], 1080, 1920, 2.0, tol=0.15)
+    # sửa đâu dựng lại đó: khai đoạn sửa → chỉ dựng đoạn đó; khai thiếu → tự phát hiện, dựng cả
+    d_ = json.loads((pdir / "render" / "doan" / "9x16" / "ban_truoc.json").read_text(encoding="utf-8"))["n"] / 30
+    k0 = json.loads((pdir / "render" / "doan" / "9x16" / "ban_truoc.json").read_text(encoding="utf-8"))["keys"]
+    for color, cond, fix, same in (("#C02020", "t >= 1.3 && t < 1.7", [[1.3, 1.7]], True), ("#2020C0", "t >= 0.2 && t < 1.9", [[1.3, 1.7]], False)):
+        (pdir / "ev" / "index.html").write_text(_EV_HTML.replace("  drawSub(st, t", f'  if ({cond}) {{ c.fillStyle = "{color}"; c.fillRect(80, 80, 400, 300); }}\n  drawSub(st, t'),
+                                                encoding="utf-8")
+        EX._silent(pdir, "9x16", d_, pdir / "render" / "sua.mp4", fix, lambda s_: None, None, lambda m: None)
+        k1 = json.loads((pdir / "render" / "doan" / "9x16" / "ban_truoc.json").read_text(encoding="utf-8"))["keys"]
+        assert k1[1] != k0[1] and (k1[0] == k0[0]) == same, f"Cartoon dựng lại sai đoạn: {k0} → {k1}"
+    (pdir / "ev" / "index.html").write_text(_EV_HTML, encoding="utf-8")
     # thư viện mẫu: 8 mục + YouTube Benchmark + 3D nổi bật, 132 mẫu đủ demo + ảnh xem trước
     cat = EX.catalog()
     assert len(cat["styles"]) >= 132 and len(cat["groups"]) == 10, f"thư viện thiếu: {len(cat['styles'])} mẫu, {len(cat['groups'])} nhóm"

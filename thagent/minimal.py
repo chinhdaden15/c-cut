@@ -669,6 +669,14 @@ def t_nodes(sc, V, D=None):
         by = cy + H * (0.07 if V else 0.12)
         top = (cx, cy - H * (0.12 if V else 0.2))
         svg += f'<rect class=nt x="{top[0] - 15:.0f}" y="{top[1] - 15:.0f}" width="30" height="30" fill="var(--ink)"/>'
+        labs = []                                           # nhãn từng nút: (cỡ chữ, các dòng)
+        for x, it in zip(xs, items):
+            fs, ls_ = 38 if V else 30, [str(it)]
+            room = min(span / max(1, n - 1) * 0.94, 2 * min(x - W * 0.07, W * 0.93 - x))     # chỗ trống quanh nút: không tràn khung, không chạm nhãn bên
+            if _tw(ls_[0], 800, 0) * fs > room:             # nhãn dài → xuống dòng, vẫn chật mới thu nhỏ
+                ls_ = _split2(ls_[0]).split("\n")
+                fs = max(22, round(min(fs, room / max(_tw(l_, 800, 0) for l_ in ls_)), 1))
+            labs.append((fs, ls_))
         hop = sc.get("hop", True) and n >= 3               # sáng nhảy lần lượt trái → phải rồi dừng ở mục nhấn
         hl_end = hl
         if hop:
@@ -685,7 +693,9 @@ def t_nodes(sc, V, D=None):
                 svg += f'<rect class="nd nd{i}" x="{x - 12:.0f}" y="{by - 12:.0f}" width="24" height="24" rx="{12 if on else 3}" fill="{col}"/>'
             if i < len(items):
                 ly = by + (s * 2.3 if mode == "people" else 70)
-                svg += f'<text class="nx nx{i}" x="{x:.0f}" y="{ly:.0f}" text-anchor="middle" font-size="{38 if V else 30}" font-weight="{800 if on else 600}" fill="{col}">{E(items[i])}</text>'
+                fs, ls_ = labs[i]
+                body = E(ls_[0]) if len(ls_) == 1 else "".join(f'<tspan x="{x:.0f}" dy="{0 if k == 0 else fs * 1.18:.0f}">{E(l_)}</tspan>' for k, l_ in enumerate(ls_))
+                svg += f'<text class="nx nx{i}" x="{x:.0f}" y="{ly:.0f}" text-anchor="middle" font-size="{fs}" font-weight="{800 if on else 600}" fill="{col}">{body}</text>'
         js += "tl.from(q('.nt'),{scale:0,transformOrigin:'50% 50%',duration:.4,ease:'back.out(3)'}," + f"{max(.1, base - .2):.3f});"
         for i in range(n):
             t = ats[i + 1] if len(ats) > i + 1 else base + 0.12 * i + 0.2
@@ -700,10 +710,9 @@ def t_nodes(sc, V, D=None):
             seq = list(range(n)) + list(range(n - 2, tgt - 1, -1))
             if tgt == n - 1:                                    # đích ở mép phải: quét đi về một lượt rồi mới dừng
                 seq = list(range(n)) + list(range(n - 2, -1, -1)) + list(range(1, n))
-            lfs = 38 if V else 30
             lys = [by + ((min(78, span / n * 0.36) if V else min(60, span / n * 0.34)) * 2.3 if mode == "people" else 70) for _ in range(n)]
-            mws = [max(36.0, _tw(items[k], 700, 0) * lfs) if k < len(items) else 36.0 for k in range(n)]
-            my = lys[0] + 18
+            mws = [max(36.0, max(_tw(l_, 700, 0) for l_ in labs[k][1]) * labs[k][0]) if k < len(labs) else 36.0 for k in range(n)]
+            my = lys[0] + 18 + max([(len(l_) - 1) * f_ * 1.18 for f_, l_ in labs], default=0)
             svg += (f'<rect class=nmk x="{xs[seq[0]] - mws[seq[0]] / 2:.0f}" y="{my:.0f}" width="{mws[seq[0]]:.0f}" height="5" fill="var(--acc)" opacity="0"/>'
                     f'<circle class=nrp cx="{xs[tgt]:.0f}" cy="{by:.0f}" r="12" fill="none" stroke="var(--acc)" stroke-width="3" opacity="0"/>')
             js += ("{const RT=tl,SEQ=" + json.dumps(seq) + ",XS=" + json.dumps([round(x) for x in xs]) + ",MW=" + json.dumps([round(w) for w in mws])

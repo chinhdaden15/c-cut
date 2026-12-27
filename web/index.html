@@ -219,14 +219,8 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
         <div style="margin-top:6px" id="tvDocsRow" hidden><button id="tvDocs" class="small">+ Mặt bằng / brochure</button><div class="small dim" id="tvDocsName" style="margin-top:4px;overflow-wrap:anywhere">Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).</div></div>
         <div class="row" style="gap:8px;margin-top:6px" id="tvSecRow" hidden><label class="small" style="flex:1">Độ dài video (giây)</label><input id="tvSec" type="number" min="15" max="600" value="60" style="width:90px"></div>
         <div class="row" style="gap:6px;margin-top:8px"><select id="tvFmt" style="flex:1"><option value="both">Cả dọc lẫn ngang</option><option value="9x16">Dọc 9:16</option><option value="16x9">Ngang 16:9</option></select></div>
-        <div class="row" id="tvKindRow" style="gap:6px;margin-top:6px"><select id="tvKind" style="flex:1"><option value="">Kiểu video: Thường (motion graphic)</option><option value="gia-tri">Kiểu video: Giá Trị (câu ngẫm, hình thiên nhiên, nhạc piano)</option></select></div>
+        <select id="tvKind" hidden><option value=""></option></select>
         <div id="tvEvBox" hidden><div class="evsel" id="tvEvSel" title="Mở thư viện mẫu Cartoon"><img id="tvEvImg" alt=""><div class="n"><b id="tvEvName">Chưa chọn mẫu</b><i id="tvEvSub">Bấm để mở thư viện 132 mẫu (xem video mẫu, chọn kiểu video)</i></div><button class="small" id="tvEvBtn">Mở thư viện mẫu</button></div></div>
-        <div id="tvGtBox" hidden>
-          <div class="row" style="gap:6px;margin-top:6px"><select id="tvTone" style="flex:1"><option value="">Tông nhạc: tự chọn</option><option value="thien-nhien">Tông nhạc: thiên nhiên (bình yên)</option><option value="pho-dem">Tông nhạc: phố đêm (buồn nhẹ)</option><option value="doi-thuong-am">Tông nhạc: đời thường ấm</option></select></div>
-          <div class="row" style="gap:6px;margin-top:6px"><select id="tvMusic" style="flex:1"><option value="">Nhạc: tự chọn (nhóm piano buồn nhẹ)</option></select></div>
-          <div class="row" style="gap:6px;margin-top:6px"><button class="small" id="tvMusicSync" style="flex:1">Tải nhạc về máy</button></div>
-          <div class="small dim" id="tvMusicNote" style="margin-top:4px"></div>
-        </div>
         <div class="row" style="gap:6px;margin-top:6px"><select id="tvVoice" style="flex:1"></select><button class="small" id="tvPlay" title="Nghe thử giọng">▶</button><button class="small" id="tvClone">Nhân bản giọng</button></div>
         <button class="primary" id="tvAdd" style="margin-top:8px;width:100%">Thêm vào hàng chờ</button>
       </div>
@@ -476,7 +470,7 @@ const VER={};   // mốc sửa của file: xuất lại trùng tên → đườn
 const file=p=>'/api/ccut/file?p='+encodeURIComponent(p)+(VER[p]?'&v='+VER[p]:'');
 function syncVers(){const busy=new Set((S.queue||[]).filter(q=>q.status==='running').flatMap(q=>q.outputs||[q.output]));   // đang xuất: file có thể mới chép dở, chờ xong mới đổi
   for(const[p,v]of Object.entries(S.vers||{}))if(!VER[p]||!busy.has(p))VER[p]=v;
-  document.querySelectorAll('#gal video[data-p],#player video[data-p]').forEach(v=>{const u=file(v.dataset.p);if(v.getAttribute('src')!==u)v.src=u})}
+  document.querySelectorAll('#gal video[data-p],#player video[data-p],.bigview video[data-p]').forEach(v=>{const u=file(v.dataset.p);if(v.getAttribute('src')!==u)v.src=u})}
 function toast(t){const d=document.createElement('div');d.textContent=t;$('#toast').append(d);setTimeout(()=>d.remove(),4500)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 const fmt=s=>s==null?'':(s>=60?Math.round(s/60)+' phút':Math.round(s)+' giây');
@@ -539,7 +533,6 @@ function renderT2V(){const st=S.settings.style,lock=TV_LOCK[st]?st:'',mm=st==='m
   // Motion Maps nhận thêm file voice / video (chỉ lấy tiếng) → giữ ô kéo thả
   const k=$('#tvKind');for(const v in TV_LOCK)if(v!==lock)k.querySelector(`[value="${v}"]`)?.remove();
   if(lock&&!k.querySelector(`[value="${lock}"]`))k.insertAdjacentHTML('beforeend',`<option value="${lock}">${TV_LOCK[lock]}</option>`);
-  $('#tvKindRow').hidden=!!lock;
   if(lock&&k.value!==lock){k.value=lock;tvKindApply()}else if(!lock)tvKindApply();   // bỏ khoá (Cartoon/Motion Maps → Text to Video): ẩn khung mẫu Cartoon, hiện lại Từ bài báo
   $('#srcBox').hidden=on&&!mm;$('#srcTitle').textContent=mm?'Kịch bản hoặc file voice':on?'Kịch bản':'Video gốc';
   $('#vdrop').textContent=mm?'Hoặc kéo thả file voice / video (chỉ lấy tiếng) vào đây':'Kéo thả file hoặc thư mục vào đây';
@@ -556,28 +549,16 @@ function tvDocsShow(){$('#tvDocsName').innerHTML=tvDocs.length?esc(tvDocs.map(x=
 $('#tvDocs').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'docs'});if(r.path&&!tvDocs.includes(r.path)){tvDocs.push(r.path);tvDocsShow()}};
 $('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v){openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};
 $('#tvClone').onclick=()=>openVoice();
-let tvMusicPoll=null;
 const tvEN=()=>window.CCUT_LANG==='en';
-function tvKindApply(){const gt=$('#tvKind').value==='gia-tri',mh=$('#tvKind').value==='explainer-video',mm=$('#tvKind').value==='motion-maps';$('#tvGtBox').hidden=!gt;$('#tvFmt').hidden=gt||mm;$('#tvEvBox').hidden=!mh;$('#tvDocsRow').hidden=!mm;
+function tvKindApply(){const mh=$('#tvKind').value==='explainer-video',mm=$('#tvKind').value==='motion-maps';$('#tvFmt').hidden=mm;$('#tvEvBox').hidden=!mh;$('#tvDocsRow').hidden=!mm;
   if(mh){if(!evPick)evPick=localStorage.getItem('ccut_ev_style');evLoad().then(()=>{if(!evStyle(evPick))evPick=null;evSelRender()}).catch(()=>{})}
-  document.querySelector('.tvm[data-m="article"]').hidden=gt||mh;if((gt||mh)&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click();
-  if(gt)tvMusicLoad()}
-async function tvMusicLoad(){try{const m=await api('/api/ccut/music');const cur=$('#tvMusic').value;
-  const opt=t=>`<option value="${t.id}">${t.stored?'✓ ':''}${esc(t.name)} · ${esc(t.key)} · ${Math.floor(t.dur_s/60)}:${String(t.dur_s%60).padStart(2,'0')}</option>`;
-  const A=m.tracks.filter(t=>t.kieu==='A'),B=m.tracks.filter(t=>t.kieu!=='A');
-  $('#tvMusic').innerHTML='<option value="">Nhạc: tự chọn (nhóm piano buồn nhẹ)</option>'+(A.length?'<optgroup label="Piano buồn nhẹ — kiểu mặc định">'+A.map(opt).join('')+'</optgroup>':'')+(B.length?'<optgroup label="Piano tông hy vọng — chọn tay">'+B.map(opt).join('')+'</optgroup>':'');
-  if(cur)$('#tvMusic').value=cur;
-  const sy=m.sync||{};if(!sy.busy&&m.stored_count===0&&!window._tvAutoSync){window._tvAutoSync=1;post('/api/ccut/music/sync',{n:100}).then(()=>setTimeout(tvMusicLoad,1500)).catch(()=>{})}$('#tvMusicNote').textContent=sy.busy?`Đang tải nhạc về máy… ${sy.done}/${sy.total}`:`${m.stored_count}/${m.count} bài đã có trên máy (✓ = dựng không cần mạng)`;
-  clearTimeout(tvMusicPoll);if(sy.busy)tvMusicPoll=setTimeout(tvMusicLoad,2500)}catch(e){$('#tvMusicNote').textContent=e.message}}
+  document.querySelector('.tvm[data-m="article"]').hidden=mh;if(mh&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click()}
 $('#tvKind').onchange=tvKindApply;
-$('#tvMusicSync').onclick=async()=>{try{await post('/api/ccut/music/sync',{n:100});toast('Đang tải nhạc về máy…');tvMusicLoad()}catch(e){toast(e.message)}};
 $('#tvAdd').onclick=async()=>{const voice=$('#tvVoice').value,t=$('#tvText').value.trim();if(!voice){openVoice();toast('Tải bộ giọng đọc trước');return}
   const fm=$('#tvFmt').value,formats=fm==='both'?['9x16','16x9']:[fm];
-  const gt=$('#tvKind').value==='gia-tri';
   let b=tvMode==='request'?{request:t,seconds:Number($('#tvSec').value)||60,voice,formats}:tvMode==='article'?{text:t,mode:'article',voice,formats}:{text:tvPath?null:t,path:tvPath,voice,formats};
   if($('#tvKind').value==='motion-maps')b={...b,style:'motion-maps',formats:['9x16'],...(tvDocs.length?{docs:tvDocs}:{})};
   if($('#tvKind').value==='explainer-video'){if(!evPick){evOpen();toast('Chọn một mẫu Cartoon trước');return}b={...b,style:'explainer-video',ev_style:evPick}}
-  if(gt){b={...b,style:'gia-tri',formats:['9x16']};const tn=$('#tvTone').value,mu=$('#tvMusic').value;if(tn)b.tone=tn;if(mu)b.music_id=mu}
   if(!(b.request||b.text||b.path)){toast(tvMode==='request'?'Nhập ý tưởng video':tvMode==='article'?'Dán link bài báo':'Dán kịch bản hoặc chọn file');return}
   if(tvMode==='article'||/^\s*https?:\/\/\S+\s*$/.test(t))toast('Đang mở bài báo…');
   try{const r=await post('/api/ccut/t2v/add',b);toast('Đã thêm '+r.added.length+' video');$('#tvText').value='';tvPath=null;$('#tvFileName').textContent='';tvDocs=[];tvDocsShow();refresh()}catch(e){toast(e.message)}};
@@ -665,7 +646,7 @@ function resetProject(){
 }
 let curOut=null;
 function bigView(){const v=$('#player video');if(!v)return;const t=v.currentTime;v.pause();
-  const d=document.createElement('div');d.className='bigview';d.innerHTML=`<video controls autoplay src="${v.src}"></video><button class="close" aria-label="Thu lại">✕</button>`;
+  const d=document.createElement('div');d.className='bigview';d.innerHTML=`<video controls autoplay data-p="${esc(v.dataset.p||'')}" src="${v.src}"></video><button class="close" aria-label="Thu lại">✕</button>`;
   const bv=d.querySelector('video');bv.currentTime=t;
   const close=()=>{v.currentTime=bv.currentTime;d.remove();removeEventListener('keydown',esc_)};
   const esc_=e=>{if(e.key==='Escape')close()};
@@ -689,7 +670,7 @@ function renderGal(){const it=galItems(),per=galPer(),pages=Math.max(1,Math.ceil
   $('#gal').innerHTML=show.map((x,i)=>`<div class="gv"><video controls preload="metadata" data-p="${esc(x.path)}" src="${file(x.path)}"></video><div class="gn" title="${esc(x.name)}">${esc(x.name)} · ${x.fmt}</div>
     <div class="gb"><button data-a="big" data-i="${i}">⤢</button><button data-a="save" data-i="${i}">⬇ Lưu</button><button data-a="dir" data-i="${i}">📂</button></div></div>`).join('');
   $('#gal').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const x=show[+b.dataset.i],v=$('#gal').querySelectorAll('video')[+b.dataset.i];
-    if(b.dataset.a==='big'){$('#player').innerHTML=`<video src="${v.src}"></video>`;$('#player video').currentTime=v.currentTime;v.pause();bigView()}
+    if(b.dataset.a==='big'){$('#player').innerHTML=`<video data-p="${esc(x.path)}" src="${v.src}"></video>`;$('#player video').currentTime=v.currentTime;v.pause();bigView()}
     else if(b.dataset.a==='save'){try{const r=await post('/api/ccut/output/save',{path:x.path});if(r.saved)toast('Đã lưu: '+r.saved)}catch(e){toast(e.message)}}
     else{try{await post('/api/ccut/output/reveal',{path:x.path})}catch(e){toast(e.message)}}})}
 $('#galPrev').onclick=()=>{galPage=Math.max(0,galPage-1);galKey='';renderGal()};
@@ -702,6 +683,9 @@ function renderProject(){
   if(!p){return}
   const th=$('#thumbs');th.innerHTML=p.stills.map(s=>`<img src="${file(s)}" alt="">`).join('');$('#thumbsEmpty').hidden=p.stills.length>0;
   th.querySelectorAll('img').forEach(i=>i.onclick=()=>{$('#player').innerHTML=`<img src="${i.src}" style="width:100%;height:100%;object-fit:contain">`});
+  // xuất lại thành bản mới (v001 → v002): phim đang mở không còn là bản nào hiện có → thay bằng bản mới, kể cả khung đang phóng to
+  const pv=$('#player video'),cur=new Set([p.output,...(p.outputs||[]).map(o=>o.path),...galItems().map(x=>x.path)]);
+  if(p.output&&pv&&pv.dataset.p&&!cur.has(pv.dataset.p))[pv,...document.querySelectorAll('.bigview video')].forEach(v=>{if(!cur.has(v.dataset.p)){v.dataset.p=p.output;v.src=file(p.output)}});
   if(p.output&&!$('#player video')){$('#player').innerHTML=`<video controls data-p="${esc(p.output)}" src="${file(p.output)}"></video>`}
   $('#pacts').hidden=!p.output;curOut=p.final||p.output;
   // Voice to Motion: chuyển xem bản dọc / ngang

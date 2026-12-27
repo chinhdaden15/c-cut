@@ -21,6 +21,7 @@ import numpy as np
 
 BAKE = {"text", "rect", "circle", "icon", "counter", "line"}
 VERSION = "3"            # đổi cách dựng HTML → mã băm clip đổi → clip cũ tự hết hạn
+TAG = "Q9Z"              # tên tạm của phần tử trong lúc dựng HTML
 CHUNK = 20.0             # giây tối đa của một clip lớp trên cùng
 
 EASE = {"out": "power3.out", "inout": "power2.inOut", "in": "power2.in", "back": "back.out(1.7)", "linear": "none",
@@ -98,6 +99,24 @@ def groups(tl) -> list[list[str]]:
         if run:
             out.append(run)
     return [g for g in out if g]
+
+
+def _settle(tl, ids, v0: float, v1: float) -> float:
+    """giây (trên timeline) từ đó cả nhóm ĐỨNG YÊN tới hết v1. Chỉ rút ngắn khi chắc chắn: lớp còn lại tới cuối phải là khung / chữ trơn
+    không nhịp thở, không chữ chạy theo lời; ngoài ra trả v1 (chụp đủ như cũ)."""
+    end = v0
+    for i in ids:
+        o = tl.objs[i]
+        a, b = float(o["_vis"][0]), float(o["_vis"][1])
+        if b < v1 - 1e-3:
+            end = max(end, b)                          # lớp tắt trước cuối nhóm: mọi chuyển động nằm trong lúc nó hiện
+            continue
+        idle = o.get("idle", tl.theme.get("idle", False))
+        if o["type"] not in ("rect", "circle", "text") or (idle and o["type"] != "text") or o.get("_kw") or o.get("kstyle") \
+                or any(o.get(k) for k in ("word_times", "highlight", "highlight_t", "karaoke")):
+            return v1
+        end = max([end, a] + [float(e.get("end_s", e["start_s"] + 0.4)) for e in tl.events.get(i, [])])
+    return min(end + 0.6, v1)
 
 
 def _overlaps(tl, o, run) -> bool:
@@ -461,8 +480,11 @@ class _Scene:
     def anim(self, oid, o, base, pid):
         sel = f"#{pid}"
         v0, v1 = o["_vis"]
+        # lớp vào hình đúng giây 0 của clip: lệnh ẩn / hiện / hiệu ứng vào trùng một thời điểm → GSAP giữ trạng thái ẩn, lớp mất hẳn
+        # (dòng "Nguồn: <báo>" từng không bao giờ hiện) → dời 1/100 giây
+        at0 = 0.01 if self.t(v0) <= 0 and any(e["action"] == "reveal" and self.t(e["start_s"]) <= 0 for e in self.tl.events.get(oid, [])) else 0.0
         if o.get("parent") not in self.ids or self.tl.events.get(oid):
-            self.js.append(f"tl.set('{sel}',{{autoAlpha:0}},0);tl.set('{sel}',{{autoAlpha:{_num(base.get('opacity'), 1)}}},{self.t(v0)});")
+            self.js.append(f"tl.set('{sel}',{{autoAlpha:0}},0);tl.set('{sel}',{{autoAlpha:{_num(base.get('opacity'), 1)}}},{max(self.t(v0), at0)});")
             if v1 < self.t1 - 1e-3:
                 self.js.append(f"tl.set('{sel}',{{autoAlpha:0}},{self.t(v1)});")
         bx, by = _num(base.get("x")), _num(base.get("y"))
@@ -471,6 +493,8 @@ class _Scene:
             a = self.t(e["start_s"])
             d = max(self.t(e.get("end_s", e["start_s"] + 0.4)) - a, 0.01)
             act = e["action"]
+            if act == "reveal":
+                a = max(a, at0)
             st = e.get("style")
             if st in ("pop", "scale") and str(self.tl.theme.get("look", "")).startswith("toi_gian"):
                 st = "blur"                                           # tối giản: nhoè → nét, không nảy bật
@@ -584,12 +608,12 @@ def bake(tl) -> int:
     tl._baked = True
     pos = {oid: i for i, oid in enumerate(tl.order)}
     built = []
-    for gi, ids in enumerate(groups(tl)):
+    for ids in groups(tl):
         v0 = max(min(tl.objs[i]["_vis"][0] for i in ids), 0.0)
         v1 = min(max(tl.objs[i]["_vis"][1] for i in ids), tl.duration)
         if v1 - v0 < 1 / tl.fps:
             continue
-        sc = _Scene(tl, ids, v0, v1, tag=str(gi))
+        sc = _Scene(tl, ids, v0, v1, tag=TAG)            # tên tạm — đặt lại theo thứ tự TRONG clip ở layer()
         body = sc.build()
         built.append(dict(ids=ids, v0=v0, v1=v1, hi=max(pos[i] for i in ids), lo=min(pos[i] for i in ids),
                           html=f'<div class="bkroot" style="position:absolute;inset:0">{body}</div>', js=JS_FMT + "".join(sc.js)))
@@ -603,10 +627,18 @@ def bake(tl) -> int:
         if not g["top"]:
             top_until.append(g)
 
-    def layer(g, start):
-        return {"id": f"bk{g['lo']}", "type": "html", "start": round(start, 3), "duration": round(g["v1"] - g["v0"], 3), "x": 0, "y": 0,
+    def layer(g, start, k=0, dur=None):
+        # tên phần tử chỉ theo thứ tự trong CHÍNH clip này (không theo số thứ tự cảnh / object của cả video): tách, thêm, bớt cảnh
+        # khác → clip không đổi giữ nguyên mã băm, dùng lại bản đã dựng (trước đây đổi số là dựng lại cả thanh tin 60 s)
+        g = dict(g, html=g["html"].replace(f"b{TAG}_", f"b{k}_"), js=g["js"].replace(f"b{TAG}_", f"b{k}_"))
+        return {"id": f"bk{k}", "type": "html", "start": round(start, 3), "duration": round(dur or g["v1"] - g["v0"], 3), "x": 0, "y": 0,
                 "anchor": "top-left", "w": tl.W, "h": tl.H, "html": g["html"], "css": CSS,
                 "js": "const _P=tl;{const tl=gsap.timeline();" + g["js"] + "_P.add(tl,S);}", "z": 1}
+
+    def still_from(g):
+        """phần sau đứng yên (vd dòng "Nguồn: …" suốt 60 s) → độ dài cần chụp, sau đó giữ khung cuối; None = chụp đủ."""
+        cut = round(_settle(tl, g["ids"], g["v0"], g["v1"]) - g["v0"], 3)
+        return cut if g["v1"] - g["v0"] - cut > 1.5 else None
 
     n = 0
     chunks, cur = [], []                             # nhóm trên cùng gộp theo đoạn ≤ CHUNK giây: ảnh tĩnh chỉ dựng đoạn cần, xuất thì song song
@@ -619,9 +651,10 @@ def bake(tl) -> int:
     for k, tops in enumerate(chunks):
         M0, M1 = min(g["v0"] for g in tops), max(g["v1"] for g in tops)
         gid = f"_bk_top{k}"
+        cut = still_from(tops[0]) if len(tops) == 1 else None
         tl.objs[gid] = {"id": gid, "type": "hf", "kind": "baked", "space": "screen", "_layer": 1e9 + k, "_nocheck": True,
-                        "spec": {"layers": [layer(g, g["v0"] - M0) for g in tops]},
-                        "_vis": (M0, M1), "_scene": "", "_s0": M0, "_s1": M1}
+                        "spec": {"layers": [layer(g, g["v0"] - M0, j, cut) for j, g in enumerate(tops)]},
+                        "_vis": (M0, M1), "_clip_s": cut, "_scene": "", "_s0": M0, "_s1": M1}
         tl.order.append(gid)
         n += 1
     for g in built:
@@ -630,9 +663,10 @@ def bake(tl) -> int:
         if g["top"]:
             continue
         first = g["ids"][0]
+        cut = still_from(g)
         gid = f"_bk{n}_{hashlib.md5(first.encode()).hexdigest()[:4]}"
         tl.objs[gid] = {"id": gid, "type": "hf", "kind": "baked", "space": "screen", "_layer": tl.objs[first]["_layer"], "_nocheck": True,
-                        "spec": {"layers": [layer(g, 0)]}, "_vis": (g["v0"], g["v1"]),
+                        "spec": {"layers": [layer(g, 0, dur=cut)]}, "_vis": (g["v0"], g["v1"]), "_clip_s": cut,
                         "_scene": tl.objs[first]["_scene"], "_s0": g["v0"], "_s1": g["v1"]}
         tl.order.insert(tl.order.index(first), gid)
         n += 1

@@ -20,15 +20,24 @@ class _Reader:
         self.idx = -1
         self.cur = None
 
-    def _open(self):
-        self.proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", self.path, "-vf", f"fps={self.fps},scale={self.W}:{self.H}",
+    def _open(self, i: int = 0):
+        """mở từ khung i (tua thẳng, không giải mã từ đầu clip — ảnh tĩnh ở giây 50 của lớp 60 s)."""
+        ss = ["-ss", f"{(i - 0.25) / self.fps:.6f}"] if i > 0 else []
+        self.proc = subprocess.Popen(["ffmpeg", "-v", "error", *ss, "-i", self.path, "-vf", f"fps={self.fps},scale={self.W}:{self.H}",
                                       "-f", "rawvideo", "-pix_fmt", "rgba", "-"], stdout=subprocess.PIPE)
-        self.idx = -1
+        self.idx = i - 1
 
     def frame(self, i: int):
-        if self.proc is None or i < self.idx:
-            self.close(); self._open()
         n = self.W * self.H * 4
+        if self.proc is None or i < self.idx or i > self.idx + 2 * self.fps:
+            self.close(); self._open(i)
+            if i > 0:
+                buf = self.proc.stdout.read(n)
+                if len(buf) == n:
+                    self.cur = np.frombuffer(buf, np.uint8).reshape(self.H, self.W, 4)
+                    self.idx = i
+                    return self.cur
+                self.close(); self._open()             # quá cuối clip → đọc tuần tự như cũ (giữ khung cuối)
         while self.idx < i:
             buf = self.proc.stdout.read(n)
             if len(buf) < n:
@@ -39,7 +48,9 @@ class _Reader:
 
     def close(self):
         if self.proc:
-            self.proc.kill(); self.proc = None
+            self.proc.kill()
+            self.proc.stdout.close(); self.proc.wait()
+            self.proc = None
 
 
 class Overlays:

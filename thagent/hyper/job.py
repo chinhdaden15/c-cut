@@ -20,6 +20,8 @@ from . import compose, runtime, spec as S
 
 MAX_ATTEMPTS = 2
 CHECK_TIMEOUT = 240
+_LOCKS: dict = {}
+_LOCKS_LOCK = threading.Lock()
 
 
 class HyperError(RuntimeError):
@@ -80,8 +82,16 @@ class Job:
         return (self.dir / "CANCEL").exists()
 
     # ---------- chạy ----------
-    def run(self, progress=print, timeout: float | None = None, check: bool = True, force: bool = False,
-            check_only: bool = False) -> dict:
+    def run(self, *a, **kw) -> dict:
+        """hai lớp giống hệt nhau (cùng nội dung → cùng thư mục job) dựng song song trong một tiến trình: lớp sau chờ lớp trước rồi
+        dùng lại kết quả, không ghi đè file của nhau."""
+        with _LOCKS_LOCK:
+            lk = _LOCKS.setdefault(str(self.dir.resolve()), threading.RLock())
+        with lk:
+            return self._run(*a, **kw)
+
+    def _run(self, progress=print, timeout: float | None = None, check: bool = True, force: bool = False,
+             check_only: bool = False) -> dict:
         """check_only: chỉ kiểm (spec, lint, trình duyệt soát bố cục — chữ tràn khung…) không dựng video; nhớ theo mã băm."""
         s = self.spec
         out = Path(s["output"]["path"])
@@ -107,14 +117,16 @@ class Job:
         proj = self.dir / "project"
         self._save(stage="compose")
         compose.build(s, proj)
-        self._save(stage="lint")
-        r = runtime.run_cli(["lint", "--json", "."], cwd=proj, timeout=120)
-        lint = _json(r.stdout)
-        (self.dir / "lint.json").write_text(json.dumps(lint, ensure_ascii=False, indent=1), encoding="utf-8")
-        if not lint or lint.get("errorCount", 1) > 0:
-            raise HyperError("lint lỗi: " + json.dumps((lint or {}).get("findings", r.stderr[-500:]), ensure_ascii=False)[:800],
-                             self._save(status="failed", stage="lint", error=lint))
-        if check:
+        seen = not force and st.get("checked") == h          # đúng nội dung này đã soát đạt (check --deep / verify) → không soát lại
+        if not seen:
+            self._save(stage="lint")
+            r = runtime.run_cli(["lint", "--json", "."], cwd=proj, timeout=120)
+            lint = _json(r.stdout)
+            (self.dir / "lint.json").write_text(json.dumps(lint, ensure_ascii=False, indent=1), encoding="utf-8")
+            if not lint or lint.get("errorCount", 1) > 0:
+                raise HyperError("lint lỗi: " + json.dumps((lint or {}).get("findings", r.stderr[-500:]), ensure_ascii=False)[:800],
+                                 self._save(status="failed", stage="lint", error=lint))
+        if check and not seen:
             self._save(stage="check")
             args = ["check", "--json", "--no-contrast", "--samples", "7", "."]
             if s["background"] != "transparent":

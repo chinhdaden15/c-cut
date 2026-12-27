@@ -298,13 +298,52 @@ def safe_area(tl: R.Timeline) -> list[str]:
     return warns
 
 
-def sheet(tl: R.Timeline, times: list[float], out: Path, cols=6):
+def _tien_do(pdir: Path, text: str):
+    """tiến độ thật của lệnh kiểm (app hiện ở thẻ Tiến trình thay vì "đang chạy lệnh") → work/kiem_tra.json."""
+    try:
+        f = Path(pdir) / "work" / "kiem_tra.json"
+        f.parent.mkdir(exist_ok=True)
+        tmp = f.with_name(f"kiem_tra.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"pid": os.getpid(), "t": time.time(), "text": text}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, f)
+    except OSError:
+        pass
+
+
+def _soat(pdir: Path, deep: bool = True, progress=print) -> list[tuple[str, str]]:
+    """soát từ NHANH đến CHẬM: mọi lỗi tìm được không cần dựng clip (vài giây – 1 phút) báo hết trong MỘT lần; còn lỗi thì dừng ở đó,
+    hết lỗi mới mở trình duyệt soát lớp hoạt hình."""
+    err = lambda xs: any(s == "error" for s, _ in xs)
+    _tien_do(pdir, "Đang soát lỗi kế hoạch")
+    issues = validate(pdir)
+    try:
+        tl = _timeline(pdir)
+        issues += Q.static(tl)
+        if deep:
+            def scan_prog(m):
+                a, _, b = str(m).split()[-1].partition("/")
+                if a.isdigit() and b.isdigit():
+                    _tien_do(pdir, f"Đang soát bố cục từng khung {round(100 * int(a) / max(int(b), 1))}%")
+                progress(m)
+            issues += Q.frames(tl, Q.scan(tl, 0.2, scan_prog))
+            if not err(issues):
+                issues += Q.determinism(tl)
+    except Exception:
+        if not err(issues):          # timeline hỏng thì lỗi của validate đã nói rõ; còn lại là lỗi thật của app
+            raise
+        return issues
+    if deep and not err(issues):
+        issues += R.check_hf(tl, lambda m: _tien_do(pdir, f"Đang soát cảnh hoạt hình {m.split()[-1]}"))
+    return issues
+
+
+def sheet(tl: R.Timeline, times: list[float], out: Path, cols=6, progress=print):
     tiles = []
     from .hfbake import bake
     bake(tl)                                       # dựng trước SONG SONG chỉ những clip HyperFrames có mặt ở các mốc cần chụp
     need = [oid for oid, o in tl.objs.items() if o["type"] == "hf" and any(o["_vis"][0] <= t <= o["_vis"][1] for t in times)]
     if need:
-        R.prerender_hf(tl, ids=need)
+        R.prerender_hf(tl, progress, ids=need)
     for t in times:
         im = R.still(tl, min(max(t, 0), tl.duration - 1 / tl.fps))
         tw, th_ = (270, 480) if tl.H >= tl.W else (480, 270)
@@ -312,6 +351,7 @@ def sheet(tl: R.Timeline, times: list[float], out: Path, cols=6):
         im = cv2.cvtColor(im, cv2.COLOR_RGB2BGR)
         cv2.putText(im, f"{t:.2f}s", (8, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
         tiles.append(im)
+    R.close_stills(tl)
     while len(tiles) % cols:
         tiles.append(np.zeros_like(tiles[0]))
     rows = [np.hstack(tiles[i:i + cols]) for i in range(0, len(tiles), cols)]
@@ -332,10 +372,7 @@ def verify(pdir, fmt="9x16", *ts):
         print("builder lỗi — sửa build_timeline.py rồi chạy lại verify")
         return
     FMT["value"] = fmt
-    issues = validate(pdir)
-    if not any(s == "error" for s, _ in issues):
-        tl = _timeline(pdir)
-        issues += Q.static(tl) + Q.frames(tl, Q.scan(tl, 0.2, lambda *a: None)) + Q.determinism(tl) + R.check_hf(tl, lambda *a: None)
+    issues = _soat(pdir, progress=lambda *a: None)
     for sv, m in issues:
         print(f"[{sv}] {m}")
     ne = sum(s == "error" for s, _ in issues)
@@ -347,14 +384,24 @@ def verify(pdir, fmt="9x16", *ts):
     pts = [float(t) for t in ts] or [round(dur * (i + 0.5) / 12, 1) for i in range(12)]
     import contextlib, io
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):   # bỏ dòng tiến độ (đỡ tốn chữ trả về cho Claude)
-        out = sheet(tl, pts, pdir / f"stills_{fmt}.jpg")
+        out = sheet(tl, pts, pdir / f"stills_{fmt}.jpg", progress=_clip_prog(pdir))
     print(out)
 
 
-def giatri(pdir):
-    """giatri <dự-án> — skill Giá Trị: giatri_picks.json (hình cho từng câu) → build_timeline.py + dựng + kiểm tra + ảnh tĩnh."""
-    from . import giatri as G
-    G.run(pdir)
+def _clip_prog(pdir: Path):
+    """dòng "hf clips k/n p%" của prerender_hf → tiến độ có thời gian còn lại ước tính."""
+    t0, last = time.time(), [0.0]
+
+    def f(m):
+        mm = re.match(r"hf clips (\d+)/(\d+) (\d+)%", str(m))
+        if not mm or time.time() - last[0] < 1:
+            return
+        last[0] = time.time()
+        k, n, p = map(int, mm.groups())
+        el = time.time() - t0
+        left = f" · còn khoảng {max(1, round(el * (100 - p) / p / 60))} phút" if p >= 10 and el > 20 else ""
+        _tien_do(pdir, f"Đang dựng cảnh để xem ảnh tĩnh {k}/{n} ({p}%){left}")
+    return f
 
 
 def stills(pdir, *ts):
@@ -431,10 +478,10 @@ def _render_one_cli(pdir, fmt, vdir):
     _render_one(Path(pdir), fmt, print, Path(vdir))
 
 
-def _render_part_cli(tl_json, base, f0, f1, out):
+def _render_part_cli(tl_json, base, jobs):
     from ..license import require
     require(_skill(base), base, print)
-    R.render_part_cli(tl_json, base, f0, f1, out)
+    R.render_part_cli(tl_json, base, jobs)
 
 
 def _render_one(pdir, fmt, progress=print, vdir=None):
@@ -457,7 +504,7 @@ def _render_one(pdir, fmt, progress=print, vdir=None):
     silent = vdir / f"video_noaudio{sfx}.mp4"
     from ..hyper.job import HyperError
     try:
-        stat = R.render_video(tl, silent, progress)
+        stat = R.render_video(tl, silent, progress, store_dir=pdir / "work" / "doan" / (fmt or tl.fmt))
     except HyperError as e:      # lớp hoạt hình lỗi (chữ tràn khung…) → lỗi timeline cho Claude sửa, không phải app hỏng
         raise SystemExit(f"LỖI lớp hoạt hình (HyperFrames) {fmt or ''}: {str(e)[:400]}\n— sửa chữ / kích thước của lớp đó cho "
                          "nằm gọn trong khung, chạy check --deep cho hết lỗi rồi ghi lại plan_ready.json.")
@@ -526,12 +573,7 @@ def check(pdir, *flags):
     Thêm 9x16 / 16x9 để kiểm bố cục của định dạng đó."""
     pdir = Path(pdir)
     FMT["value"] = next((f for f in flags if f in ("9x16", "16x9")), None)
-    issues = validate(pdir)
-    if not any(s == "error" for s, _ in issues):
-        tl = _timeline(pdir)
-        issues += Q.static(tl)
-        if "--deep" in flags:
-            issues += Q.frames(tl, Q.scan(tl, 0.2, print)) + Q.determinism(tl) + R.check_hf(tl, lambda *a: None)
+    issues = _soat(pdir, deep="--deep" in flags)
     for s, m in issues:
         print(f"[{s}] {m}")
     print(f"{sum(s == 'error' for s, _ in issues)} lỗi, {sum(s == 'warn' for s, _ in issues)} cảnh báo")
@@ -666,7 +708,7 @@ def mapclip(pdir, a, b, dur="6", fmt="9x16", style="dark", name="tuyen"):
     MC(pdir, a, b, float(dur), fmt, style, name)
 
 
-CMDS = {"musicsearch": musicsearch, "music": music, "brollsearch": brollsearch, "broll": broll, "icons": icons, "_render_one": _render_one_cli, "_render_part": _render_part_cli, "_scan_part": Q.scan_part_cli, "init": init, "clean": clean, "restore": restore, "speed": speed, "words": words, "check": check, "stills": stills, "verify": verify, "giatri": giatri, "render": render, "revise": revise, "geocode": geocode, "osrm": osrm, "area": area, "streetmap": streetmap, "mapclip": mapclip}
+CMDS = {"musicsearch": musicsearch, "music": music, "brollsearch": brollsearch, "broll": broll, "icons": icons, "_render_one": _render_one_cli, "_render_part": _render_part_cli, "_scan_part": Q.scan_part_cli, "init": init, "clean": clean, "restore": restore, "speed": speed, "words": words, "check": check, "stills": stills, "verify": verify, "render": render, "revise": revise, "geocode": geocode, "osrm": osrm, "area": area, "streetmap": streetmap, "mapclip": mapclip}
 
 
 def main():

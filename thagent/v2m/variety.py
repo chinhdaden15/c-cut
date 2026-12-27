@@ -30,7 +30,14 @@ def _hist() -> list[dict]:
 
 def recent(pdir, n: int = 5) -> list[dict]:
     me = str(Path(pdir).resolve())
-    return [h for h in _hist() if h.get("pid") != me][-n:]
+    return [h for h in _hist() if h.get("pid") != me and not _thu(h.get("pid"))][-n:]
+
+
+def _thu(pid) -> bool:
+    """dự án chạy thử trong thư mục tạm của máy — không phải video của người dùng, không tính là "video gần đây"."""
+    if os.environ.get("CCUT_MOTION_HIST"):          # bài kiểm tự động dùng sổ riêng
+        return False
+    return str(pid or "").startswith(("/private/tmp/", "/tmp/", "/private/var/folders/", "/var/folders/"))
 
 
 def usage(d: dict) -> dict:
@@ -50,7 +57,7 @@ def usage(d: dict) -> dict:
 def record(pdir, d: dict) -> None:
     me = str(Path(pdir).resolve())
     u = usage(d)
-    if not (u["kinds"] or u["kw"]):
+    if not (u["kinds"] or u["kw"]) or _thu(me):
         return
     try:
         u["bg"] = json.loads((Path(pdir) / "variety.json").read_text(encoding="utf-8")).get("bg", [])

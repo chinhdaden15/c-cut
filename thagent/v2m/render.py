@@ -822,7 +822,10 @@ class Renderer:
             rd.pop(k).close()                  # clip hoạt hình đã hết → đóng ffmpeg + giải phóng bộ nhớ
         if o["id"] not in rd:
             rd[o["id"]] = _Reader(o["_hf_path"], self.tl.W, self.tl.H, self.tl.fps)
-        fr = rd[o["id"]].frame(int(round(lt * self.tl.fps)))
+        i = int(round(lt * self.tl.fps))
+        if o.get("_clip_s"):                   # clip chỉ chụp tới lúc hình đứng yên → sau đó giữ khung cuối
+            i = min(i, max(int(o["_clip_s"] * self.tl.fps) - 2, 0))
+        fr = rd[o["id"]].frame(i)
         if fr is None:
             return
         al = fr[..., 3]
@@ -1492,7 +1495,7 @@ def hf_spec(tl: Timeline, o: dict) -> dict:
     import json as _json
     v0, v1 = o["_vis"]
     sp = dict(o.get("spec") or _json.loads(Path(tl.path(o["spec_file"])).read_text(encoding="utf-8")))
-    sp.update(width=tl.W, height=tl.H, fps=tl.fps, duration=round(min(v1, tl.duration) - v0, 3), background="transparent")
+    sp.update(width=tl.W, height=tl.H, fps=tl.fps, duration=round(o.get("_clip_s") or min(v1, tl.duration) - v0, 3), background="transparent")
     import hashlib
     sp.pop("job_id", None)
     sp.pop("output", None)
@@ -1505,18 +1508,36 @@ def hf_spec(tl: Timeline, o: dict) -> dict:
 def check_hf(tl: Timeline, progress=print) -> list[tuple[str, str]]:
     """soát mọi lớp HyperFrames KHÔNG dựng video (lint + trình duyệt kiểm bố cục: chữ tràn khung…) → lỗi để Claude sửa
     trước khi ghi plan_ready (check --deep bỏ qua lớp này khi rà khung hình nên phải soát riêng)."""
+    import threading
     from ..hyper.job import Job, HyperError
-    out = []
-    for oid, o in tl.objs.items():
-        if o["type"] != "hf":
-            continue
+    todo = [(oid, o) for oid, o in tl.objs.items() if o["type"] == "hf" and not o.get("_nocheck")]   # lớp nướng: bố cục đã đo ở Python
+    blocked, done, lock = [], [0], threading.Lock()
+
+    def one(it):
+        oid, o = it
+        if blocked:
+            return None
         try:
-            Job(hf_spec(tl, o), tl.base / "hf_jobs").run(progress=progress, check_only=True)
+            Job(hf_spec(tl, o), tl.base / "hf_jobs").run(progress=lambda *a: None, check_only=True)
         except HyperError as e:
             if (e.state or {}).get("stage") in ("doctor",) or (e.state or {}).get("status") == "blocked":
-                return out + [("warn", f"chưa soát được lớp hoạt hình (HyperFrames chưa sẵn sàng: {str(e)[:160]}) — app tự cài khi xuất")]
-            out.append(("error", f"lớp hoạt hình {oid} (HyperFrames): {str(e)[:300]} — sửa chữ / kích thước của lớp này cho nằm gọn trong khung"))
-    return out
+                blocked.append(("warn", f"chưa soát được lớp hoạt hình (HyperFrames chưa sẵn sàng: {str(e)[:160]}) — app tự cài khi xuất"))
+                return None
+            return ("error", f"lớp hoạt hình {oid} (HyperFrames): {str(e)[:300]} — sửa chữ / kích thước của lớp này cho nằm gọn trong khung")
+        with lock:
+            done[0] += 1
+            progress(f"hf check {done[0]}/{len(todo)}")
+    if not todo:
+        return []
+    import concurrent.futures as cf
+    with cf.ThreadPoolExecutor(max_workers=hf_workers()) as ex:
+        out = [x for x in ex.map(one, todo) if x]
+    return out + blocked[:1]
+
+
+def hf_workers() -> int:
+    """số clip HyperFrames làm cùng lúc (mỗi clip một Chrome)."""
+    return max(1, min(3, (os.cpu_count() or 2) // 2))
 
 
 def prerender_hf(tl: Timeline, progress=print, ids=None):
@@ -1524,15 +1545,29 @@ def prerender_hf(tl: Timeline, progress=print, ids=None):
     from ..hyper.job import Job
     todo = [o for oid, o in tl.objs.items() if o["type"] == "hf" and not (ids and oid not in ids) and not o.get("_hf_path")]
 
+    size = [max(float(o.get("_clip_s") or float(o["_vis"][1]) - float(o["_vis"][0])), 0.1) for o in todo]
+    frac, ndone = [0.0] * len(todo), [0]
+
     def one(o):
-        st = Job(hf_spec(tl, o), tl.base / "hf_jobs").run(progress=progress, check=not o.get("_nocheck"))   # lớp nướng: bố cục đã đo ở Python
+        i = next(k for k, x in enumerate(todo) if x is o)
+
+        def prog(m):
+            progress(m)
+            a, _, b = str(m).split()[-1].partition("/")
+            if a.isdigit() and b.isdigit() and int(b):
+                frac[i] = min(1.0, int(a) / int(b))
+                progress(f"hf clips {ndone[0]}/{len(todo)} {int(100 * sum(f * s for f, s in zip(frac, size)) / sum(size))}%")
+        st = Job(hf_spec(tl, o), tl.base / "hf_jobs").run(progress=prog, check=not o.get("_nocheck"))   # lớp nướng: bố cục đã đo ở Python
         o["_hf_path"] = st["output"]
+        frac[i] = 1.0
+        ndone[0] += 1
+        progress(f"hf clips {ndone[0]}/{len(todo)} {int(100 * sum(f * s for f, s in zip(frac, size)) / sum(size))}%")
     if len(todo) <= 1:
         for o in todo:
             one(o)
         return
     import concurrent.futures as cf               # nhiều clip: dựng song song (mỗi clip một Chrome) — lớp nướng mỗi cảnh một clip
-    with cf.ThreadPoolExecutor(max_workers=max(1, min(3, (os.cpu_count() or 2) // 2))) as ex:
+    with cf.ThreadPoolExecutor(max_workers=hf_workers()) as ex:
         list(ex.map(one, todo))
 
 
@@ -1561,43 +1596,160 @@ def render_workers(n_frames: int) -> int:
     return max(1, k)
 
 
-def _split_frames(tl: Timeline, f0: int, f1: int, k: int) -> list[tuple[int, int]]:
-    """chia [f0, f1) thành k phần, ranh giới đặt vào chỗ đổi cảnh gần nhất (đứng hình / chuyển cảnh không bị cắt đôi)."""
+def _segments(tl: Timeline, n: int) -> list[tuple[int, int]]:
+    """chia video theo cảnh (cảnh < 1,5 s gộp với cảnh trước, cảnh > 10 s cắt nhỏ) — đơn vị dựng lại khi sửa."""
     fps = tl.fps
-    cuts = sorted({int(round(s["start_s"] * fps)) for s in tl.scenes})
-    step = (f1 - f0) / k
-    bounds = [f0]
-    for i in range(1, k):
-        ideal = f0 + step * i
-        c = min(cuts, key=lambda x: abs(x - ideal)) if cuts else int(ideal)
-        if abs(c - ideal) > step / 3:
-            c = int(ideal)
-        if bounds[-1] + fps * 3 <= c <= f1 - fps * 3:
-            bounds.append(c)
-    bounds.append(f1)
-    return list(zip(bounds[:-1], bounds[1:]))
+    b = [0]
+    for c in sorted({int(round(s["start_s"] * fps)) for s in tl.scenes}):
+        if c - b[-1] >= 1.5 * fps and n - c >= 1.5 * fps:
+            b.append(c)
+    b.append(n)
+    out = []
+    for x, y in zip(b[:-1], b[1:]):
+        k = max(1, math.ceil((y - x) / (10 * fps)))
+        e = [x + round((y - x) * i / k) for i in range(k + 1)]
+        out += list(zip(e[:-1], e[1:]))
+    return out
 
 
-def _render_parallel(tl: Timeline, out_mp4: Path, progress, f0: int, f1: int, k: int) -> dict:
-    """k tiến trình con, mỗi tiến trình dựng một đoạn frame → mp4 riêng (cùng thông số mã hoá) → nối bằng concat
-    (không mã hoá lại). Mỗi frame là hàm thuần của (timeline, t) + vị trí nhãn khoá ở prepass → ghép lại giống hệt dựng một mạch."""
-    import pickle
+def seg_key(tl: Timeline, R: "Renderer", a: int, b: int, extra=None) -> str:
+    """dấu vân tay của MỌI THỨ frame() dùng để vẽ khung [a, b): cỡ khung, theme, camera từng khung, nền + chuyển cảnh, lớp đang hiện
+    (kèm cha / lớp được trỏ tới, sự kiện, file ảnh / video, clip HyperFrames), vị trí nhãn đã khoá, font, mã vẽ.
+    Tên lớp đánh lại theo thứ tự trong đoạn: thêm / bớt một cảnh làm số thứ tự nhảy không khiến cảnh khác phải dựng lại."""
+    from .. import segcache as SC
+    fps, objs = tl.fps, tl.objs
+    ta, tb = a / fps, (b - 1) / fps
+    names: dict[str, str] = {}
+    todo = [i for i in tl.order if objs[i]["_vis"][0] <= tb and objs[i]["_vis"][1] > ta]
+    main, files, items, k = len(todo), {}, [], 0
+
+    def norm(v):
+        if isinstance(v, dict):
+            return {str(x): norm(y) for x, y in v.items() if not str(x).startswith("_") or x == "_logodim"}
+        if isinstance(v, (list, tuple)):
+            return [norm(x) for x in v]
+        if isinstance(v, str):
+            if v in objs:
+                if v not in names:
+                    names[v] = f"#{len(names)}"
+                    if v not in todo:
+                        todo.append(v)            # lớp không hiện nhưng được trỏ tới (cha, đầu dây nối…) vẫn quyết định vị trí
+                return names[v]
+            if 3 < len(v) < 500 and "." in v and "\n" not in v:
+                sig = SC.file_sig(tl.path(v))
+                if sig:
+                    files[v] = sig
+        return v
+    for i in list(todo):
+        names[i] = f"#{len(names)}"
+    while k < len(todo):
+        i = todo[k]; o = objs[i]; k += 1
+        if o["type"] == "hf":                     # clip đã dựng: tên file = nội dung clip
+            it = {"hf": Path(o.get("_hf_path") or "").name, "cut": o.get("_clip_s"), "op": o.get("opacity", 1)}
+        else:
+            it = {"o": norm(o), "ev": norm(tl.events.get(i, [])), "slot": R.slots.get(i), "baked": bool(o.get("_baked"))}
+            if o["type"] == "video":              # clip sát cuối video bị giới hạn theo độ dài video
+                it["con"] = round(min(o["_vis"][1], tl.duration + 0.5), 3)
+            if o.get("idle", tl.theme.get("idle", False)):
+                it["pha"] = sum(map(ord, i)) % 97   # nhịp trôi nhẹ lệch pha theo tên lớp
+        items.append([it, o["_vis"], k <= main])
+    sc = []
+    i0, i1 = scene_at(tl, ta), scene_at(tl, tb)
+    for i in range(i0, min(i1 + 2, len(tl.scenes))):
+        s_ = tl.scenes[i]
+        tr = (s_.get("transition_in") or None) if i else None
+        if i <= i1:
+            sc.append([s_["start_s"] if i > i0 or tr else 0, s_.get("bg"), tr,
+                       tl.scenes[i - 1].get("bg") if tr and tr.get("type") in ("fade", "flip") else None])
+        elif tr:                                  # chuyển cảnh của cảnh kế lấn sang cuối đoạn này
+            sc.append([s_["start_s"], tr])
+    here = Path(__file__).parent
+    return SC.digest([SC.code_sig(*sorted(here.glob("*.py")), here.parent / "fonts.py", here.parent / "hyper" / "overlay.py"),
+                      a, b, tl.W, tl.H, fps, tl.fmt, tl.safe, tl.theme, sc, items, files,
+                      [camera_at(tl, f / fps) for f in range(max(a - 1, 0), b)],
+                      os.environ.get("CCUT_LANG"), os.environ.get("CCUT_FONT"), SC.file_sig(os.environ.get("CCUT_FONT") or ""), extra])
+
+
+def _encode(tl: Timeline, R: "Renderer", Rm: "Renderer", out_mp4: Path, f0: int, f1: int, tick) -> dict:
+    """dựng khung [f0, f1) → mp4 câm + số đo cho QA. tick(số khung đã xong)."""
+    fps = tl.fps
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{tl.W}x{tl.H}",
+                            "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+                            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_mp4)], stdin=subprocess.PIPE)
+    still, first, last = [], None, None      # still[i]: khung f0+i đứng yên so với khung trước
+    samples = []      # khung chữ/shape mỗi 6 frame → QA va chạm trong lúc animate
+    try:
+        for f in range(f0, f1):
+            t = f / fps
+            img = R.frame(t, (f - 1) / fps if f > 0 else None)
+            u8 = (np.clip(img, 0, 1) * 255).astype(np.uint8)
+            enc.stdin.write(u8.tobytes())
+            if (f - f0) % 6 == 0:
+                Rm.frame(t, (f - 1) / fps if f > 0 else None)
+                samples.append((t, list(Rm.boxes)))
+            small = cv2.resize(u8, (108, 192), interpolation=cv2.INTER_AREA).astype(np.int16)
+            still.append(last is not None and bool(np.abs(small - last).mean() < 0.06))
+            first = small if first is None else first
+            last = small
+            if (f - f0) % 15 == 0:
+                tick(f - f0)
+    finally:
+        enc.stdin.close()
+        enc.wait()
+    if enc.returncode:
+        raise RuntimeError("ffmpeg dựng video lỗi")
+    tick(f1 - f0)
+    return {"frames": f1 - f0, "still": still, "first": first, "last": last, "samples": samples}
+
+
+def _merge(stats: list[dict], fps: int, f0: int) -> dict:
+    """gộp số đo các đoạn như dựng một mạch: hình đứng yên vắt qua chỗ nối vẫn tính là một lần đứng."""
+    run, longest, starts, samples, f, prev = 0, 0, [], [], f0, None
+    for s in stats:
+        for i, st in enumerate(s["still"]):
+            if i == 0 and prev is not None:
+                st = bool(np.abs(s["first"] - prev).mean() < 0.06)
+            run = run + 1 if st else 0
+            longest = max(longest, run)
+            if run == fps * 2:
+                starts.append(round((f + i) / fps - 2, 2))
+        f += s["frames"]; prev = s["last"]
+        samples += s["samples"]
+    return {"frames": f - f0, "max_still_s": round(longest / fps, 2), "still_from": starts, "samples": samples}
+
+
+def _renderers(tl: Timeline) -> tuple["Renderer", "Renderer"]:
+    R, Rm = Renderer(tl), Renderer(tl)   # Rm: đo khung chữ / shape cho QA — lớp đã chuyển sang HyperFrames vẫn đo bằng bộ vẽ cũ
+    Rm.skip_hf = True
+    return R, Rm
+
+
+def _close(R: "Renderer"):
+    for rd in getattr(R, "_hf_readers", {}).values():
+        rd.close()
+    R._hf_readers = {}
+
+
+def _render_parallel(tl: Timeline, jobs: list, store, progress, k: int):
+    """k tiến trình con, mỗi tiến trình dựng vài đoạn liền nhau vào kho. Mỗi khung là hàm thuần của (timeline, t) + vị trí nhãn khoá ở
+    prepass → ghép lại giống hệt dựng một mạch."""
     import shutil
     import time as _t
-    parts = _split_frames(tl, f0, f1, k)
-    wd = out_mp4.parent / (out_mp4.stem + "_parts")
+    from .. import segcache as SC
+    wd = store.dir / f"tam_{os.getpid()}"
     shutil.rmtree(wd, ignore_errors=True)
     wd.mkdir(parents=True)
     tlf = wd / "timeline.json"
     tlf.write_text(json.dumps(tl.d, ensure_ascii=False, default=str), encoding="utf-8")
     env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
-    procs = []
-    total = f1 - f0
+    total = sum(b - a for a, b, _ in jobs)
+    parts, procs = SC.balance(jobs, k), []
     try:
-        for i, (a, b) in enumerate(parts):
-            procs.append(subprocess.Popen(
-                [*pyexe(), "-m", "thagent.v2m", "_render_part", str(tlf), str(tl.base), str(a), str(b), str(wd / f"p{i}.mp4")],
-                stdout=open(wd / f"p{i}.log", "w", encoding="utf-8"), stderr=subprocess.STDOUT, env=env))
+        for i, js in enumerate(parts):
+            (wd / f"j{i}.json").write_text(json.dumps({"jobs": js, "store": str(store.dir), "prog": str(wd / f"p{i}.prog")}), encoding="utf-8")
+            with open(wd / f"p{i}.log", "w", encoding="utf-8") as lg:
+                procs.append(subprocess.Popen([*pyexe(), "-m", "thagent.v2m", "_render_part", str(tlf), str(tl.base), str(wd / f"j{i}.json")],
+                                              stdout=lg, stderr=subprocess.STDOUT, env=env))
         last = -1
         while any(p.poll() is None for p in procs):
             if any(p.poll() not in (None, 0) for p in procs):
@@ -1612,122 +1764,137 @@ def _render_parallel(tl: Timeline, out_mp4: Path, progress, f0: int, f1: int, k:
                 progress(f"v2m frame {done}/{total}")      # bấm Dừng: progress ném lỗi → finally dừng mọi tiến trình con
                 last = done
             _t.sleep(1.0)
+        bad = [i for i, p in enumerate(procs) if p.poll() not in (None, 0)]
+        if bad:
+            tail = (wd / f"p{bad[0]}.log").read_text(encoding="utf-8", errors="replace")[-1500:]
+            raise RuntimeError(f"dựng song song lỗi ở phần {bad[0] + 1}/{len(parts)}:\n{tail}")
     finally:
         for p in procs:
             if p.poll() is None:
                 p.kill()
-    bad = [i for i, p in enumerate(procs) if p.wait() != 0]
-    if bad:
-        tail = (wd / f"p{bad[0]}.log").read_text(encoding="utf-8", errors="replace")[-1500:]
-        raise RuntimeError(f"dựng song song lỗi ở đoạn {bad[0] + 1}/{len(parts)}:\n{tail}")
-    lst = wd / "list.txt"
-    lst.write_text("".join(f"file '{(wd / f'p{i}.mp4').as_posix()}'\n" for i in range(len(parts))), encoding="utf-8")
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
-                        "-movflags", "+faststart", str(out_mp4)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(f"nối các đoạn dựng lỗi: {r.stderr[-800:]}")
-    stat = {"frames": 0, "max_still_s": 0.0, "still_from": [], "samples": []}
-    for i in range(len(parts)):
-        s = pickle.loads((wd / f"p{i}.stat").read_bytes())
-        stat["frames"] += s["frames"]
-        stat["max_still_s"] = max(stat["max_still_s"], s["max_still_s"])
-        stat["still_from"] += s["still_from"]
-        stat["samples"] += s["samples"]
-    stat["parts"] = len(parts)
-    shutil.rmtree(wd, ignore_errors=True)
-    return stat
+            p.wait()
+        shutil.rmtree(wd, ignore_errors=True)
 
 
-def render_part_cli(tl_json: str, base: str, f0: str, f1: str, out: str):
-    """tiến trình con của _render_parallel: dựng frame [f0, f1) → out (mp4), số đo → out.stat, tiến độ → .prog."""
-    import pickle
-    import re
+def render_part_cli(tl_json: str, base: str, jobs_json: str):
+    """tiến trình con của _render_parallel: dựng các đoạn trong jobs_json vào kho, tiến độ → .prog."""
+    from .. import fonts as _FT, segcache as SC
     cv2.setNumThreads(1)
-    out = Path(out)
-    from .. import fonts as _FT
     _FT.use_project(base)
     tl = Timeline(json.loads(Path(tl_json).read_text(encoding="utf-8")), Path(base))
-    prog = out.with_suffix(".prog")
-    ppid = os.getppid()
+    d = json.loads(Path(jobs_json).read_text(encoding="utf-8"))
+    prog, ppid = Path(d["prog"]), os.getppid()
 
-    def report(m):
-        mm = re.match(r"v2m frame (\d+)", str(m))
-        if mm:
-            prog.write_text(mm.group(1))
-            try:                     # tiến trình mẹ bị dừng hẳn (bấm Dừng / tắt app) → thôi dựng, không chạy mồ côi
-                import psutil
-                if not psutil.pid_exists(ppid):
-                    raise SystemExit(3)
-            except ImportError:
-                pass
-    a, b = int(f0), int(f1)
-    stat = render_video(tl, out, report, f_range=(a, b))
-    prog.write_text(str(b - a))
-    out.with_suffix(".stat").write_bytes(pickle.dumps(stat))
+    def tick(n):
+        prog.write_text(str(n))
+        try:                     # tiến trình mẹ bị dừng hẳn (bấm Dừng / tắt app) → thôi dựng, không chạy mồ côi
+            import psutil
+            if not psutil.pid_exists(ppid):
+                raise SystemExit(3)
+        except ImportError:
+            pass
+    _render_jobs(tl, d["jobs"], SC.Store(Path(d["store"])), tick)
 
 
-def render_video(tl: Timeline, out_mp4: Path, progress=print, t_range=None, f_range=None) -> dict:
-    """dựng toàn bộ frame → mp4 không tiếng (h264). Trả số đo đứng hình để QA.
-    Không giới hạn đoạn → chia cho nhiều tiến trình (render_workers) nếu máy đủ lõi / RAM."""
+def _render_jobs(tl: Timeline, jobs: list, store, tick, RR=None):
     from .hfbake import bake
+    bake(tl)
+    prerender_hf(tl, lambda *a: None)
+    R, Rm = RR or _renderers(tl)
+    done = 0
+    try:
+        for a, b, key in jobs:
+            tmp = store.dir / f"tam_{key}_{os.getpid()}.mp4"
+            try:
+                st = _encode(tl, R, Rm, tmp, a, b, lambda n: tick(done + n))
+                store.put(key, tmp, st)
+            finally:
+                tmp.unlink(missing_ok=True)
+            done += b - a
+    finally:
+        if RR is None:
+            _close(R)
+
+
+def forget_files():
+    """app mở lâu: file ảnh / video / bản đồ thay cùng tên phải được đọc lại từ ổ đĩa ở mỗi lần xuất."""
+    for c in (D._image, D.image_sprite, D.video_frames, _basemap_level, _geo, _gj, _line_world):
+        c.cache_clear()
+
+
+def render_video(tl: Timeline, out_mp4: Path, progress=print, t_range=None, store_dir: Path | None = None) -> dict:
+    """dựng toàn bộ khung → mp4 không tiếng (h264). Trả số đo đứng hình để QA.
+    store_dir: kho đoạn của dự án → chỉ dựng đoạn có gì đổi so với lần xuất trước (segcache.py), đoạn còn lại dùng nguyên file cũ.
+    Nhiều khung phải dựng → chia cho nhiều tiến trình (render_workers) nếu máy đủ lõi / RAM."""
+    from .. import segcache as SC
+    from .hfbake import bake
+    forget_files()
     bake(tl)
     prerender_hf(tl, progress)
     fps = tl.fps
     n = int(math.ceil(tl.duration * fps))
-    f0, f1 = (0, n) if not t_range else (int(t_range[0] * fps), min(n, int(math.ceil(t_range[1] * fps))))
-    if f_range:
-        f0, f1 = f_range
-    elif not t_range:
-        k = render_workers(f1 - f0)
-        if k > 1:
-            return _render_parallel(tl, out_mp4, progress, f0, f1, k)
-    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{tl.W}x{tl.H}",
-                            "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-                            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_mp4)], stdin=subprocess.PIPE)
-    R = Renderer(tl)
-    Rm = Renderer(tl)                 # đo khung chữ / shape cho QA: lớp đã chuyển sang HyperFrames vẫn đo bằng bộ vẽ cũ
-    Rm.skip_hf = True
-    still_run, max_still, last = 0, 0.0, None
-    stills = []
-    samples = []      # khung chữ/shape mỗi 6 frame → QA va chạm trong lúc animate
+    R, Rm = _renderers(tl)
+    if t_range:                         # thử nhanh một đoạn: không qua kho
+        f0, f1 = int(t_range[0] * fps), min(n, int(math.ceil(t_range[1] * fps)))
+        try:
+            st = _encode(tl, R, Rm, out_mp4, f0, f1, lambda k: progress(f"v2m frame {k}/{f1 - f0}"))
+        finally:
+            _close(R)
+        return _merge([st], fps, f0)
+    import shutil
+    tmp_store = store_dir is None
+    store = SC.Store(store_dir or out_mp4.parent / (out_mp4.stem + "_parts"))
     try:
-        for f in range(f0, f1):
-            t = f / fps
-            img = R.frame(t, (f - 1) / fps if f > 0 else None)
-            u8 = (np.clip(img, 0, 1) * 255).astype(np.uint8)
-            enc.stdin.write(u8.tobytes())
-            if (f - f0) % 6 == 0:
-                Rm.frame(t, (f - 1) / fps if f > 0 else None)
-                samples.append((t, list(Rm.boxes)))
-            small = cv2.resize(u8, (108, 192), interpolation=cv2.INTER_AREA).astype(np.int16)
-            if last is not None and np.abs(small - last).mean() < 0.06:
-                still_run += 1
-                max_still = max(max_still, still_run / fps)
-                if still_run == fps * 2:
-                    stills.append(round(t - 2, 2))
+        R._prepass()                    # vị trí nhãn là một phần của dấu vân tay
+        segs = [(a, b, seg_key(tl, R, a, b)) for a, b in _segments(tl, n)]
+        have = [s for s in segs if store.has(s[2], s[1] - s[0])]
+        for a, b, key in have:          # soát: mỗi đoạn dùng lại vẽ thử khung giữa, khác bản cũ → dựng lại đoạn đó
+            m = (a + b) // 2
+            img = (np.clip(R.frame(m / fps, (m - 1) / fps if m else None), 0, 1) * 255).astype(np.uint8)
+            if not SC.same_picture(img, store.frame(key, m - a, tl.W, tl.H)):
+                store.drop(key)
+        _close(R)
+        jobs = [s for s in segs if not store.has(s[2], s[1] - s[0])]
+        todo = sum(b - a for a, b, _ in jobs)
+        if len(jobs) < len(segs):
+            progress(f"Chỉ dựng lại đoạn có thay đổi: {todo}/{n} khung ({SC.spans([j[:2] for j in jobs], fps) or 'không có'}), còn lại giữ nguyên bản cũ")
+        if jobs:
+            k = min(render_workers(todo), len(jobs))
+            if k > 1:
+                _render_parallel(tl, jobs, store, progress, k)
             else:
-                still_run = 0
-            last = small
-            if f % 30 == 0:
-                progress(f"v2m frame {f - f0}/{f1 - f0}")
+                _render_jobs(tl, jobs, store, lambda d: progress(f"v2m frame {d}/{todo}"), (R, Rm))
+        keys = [s[2] for s in segs]
+        store.concat(keys, out_mp4)
+        stat = _merge([store.stat(x) for x in keys], fps, 0)
+        store.used(keys)
+        return {**stat, "parts": len(segs), "rebuilt": len(jobs), "rebuilt_frames": todo}
     finally:
-        enc.stdin.close()
-        enc.wait()
-        for rd in getattr(R, "_hf_readers", {}).values():
-            rd.close()
-    if enc.returncode:
-        raise RuntimeError("ffmpeg dựng video lỗi")
-    _STILL_R[id(tl)] = R
-    return {"frames": f1 - f0, "max_still_s": round(max_still, 2), "still_from": stills, "samples": samples}
+        _close(R)
+        if tmp_store:
+            shutil.rmtree(store.dir, ignore_errors=True)
 
 
 _STILL_R: dict = {}
 
 
-def still(tl: Timeline, t: float, fresh: bool = False) -> np.ndarray:
-    """ảnh một frame. Dùng lại renderer của timeline (vị trí nhãn đã khoá chỉ tính một lần); fresh=True để kiểm tất định."""
+def still(tl: Timeline, t: float, fresh: bool = False, skip_hf: bool = False) -> np.ndarray:
+    """ảnh một frame. Dùng lại renderer của timeline (vị trí nhãn đã khoá chỉ tính một lần); fresh=True để kiểm tất định.
+    skip_hf=True: bỏ lớp HyperFrames (khỏi phải dựng clip)."""
     R = Renderer(tl) if fresh else _STILL_R.setdefault(id(tl), Renderer(tl))
-    return (np.clip(R.frame(t, t - 1 / tl.fps), 0, 1) * 255).astype(np.uint8)
+    old, R.skip_hf = R.skip_hf, skip_hf
+    try:
+        return (np.clip(R.frame(t, t - 1 / tl.fps), 0, 1) * 255).astype(np.uint8)
+    finally:
+        R.skip_hf = old
+
+
+def close_stills(tl: Timeline):
+    """đóng ffmpeg đang giữ clip của ảnh tĩnh (mỗi cái ~600 MB bộ nhớ)."""
+    R = _STILL_R.get(id(tl))
+    rd = getattr(R, "_hf_readers", None) or {}
+    for k in list(rd):
+        rd.pop(k).close()
 
 
 # ---------------- bản đồ (Natural Earth, chiếu Mercator, lặp 3 bản ngang để camera đi qua Thái Bình Dương) ----------------

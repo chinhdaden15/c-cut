@@ -141,10 +141,12 @@ def check(edit: dict, pdir) -> list[tuple[str, str]]:
 def prerender(edit: dict, pdir, fmt: str, progress=print) -> list[dict]:
     if not any(uses(edit, t) for s in edit.get("segments", []) for t in s.get("texts", [])):
         return []
+    from .. import segcache as SC
     from ..hyper.job import Job
     items = []
     wd = Path(pdir) / "review" / "hf_jobs"
     for sp, it in specs(edit, pdir, fmt):
         st = Job(sp, wd).run(progress=progress)
-        items.append({**it, "path": st["output"], "state": str(wd / sp["job_id"] / "state.json")})
+        items.append({**it, "path": st["output"], "state": str(wd / sp["job_id"] / "state.json"),
+                      "sig": SC.digest([sp[k] for k in ("width", "height", "fps", "duration", "layers")])})     # nội dung lớp (không tính số thứ tự)
     return items
