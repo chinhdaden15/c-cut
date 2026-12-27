@@ -472,7 +472,11 @@ const $=s=>document.querySelector(s);
 let S=null, lastNotif=0, seenNotif=Number(localStorage.getItem('ccut_seen')||0);
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'content-type':'application/json'},...o});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||r.statusText);return j};
 const post=(u,b)=>api(u,{method:'POST',body:JSON.stringify(b||{})});
-const file=p=>'/api/ccut/file?p='+encodeURIComponent(p);
+const VER={};   // mốc sửa của file: xuất lại trùng tên → đường dẫn đổi → nạp phim mới thay vì phim cũ
+const file=p=>'/api/ccut/file?p='+encodeURIComponent(p)+(VER[p]?'&v='+VER[p]:'');
+function syncVers(){const busy=new Set((S.queue||[]).filter(q=>q.status==='running').flatMap(q=>q.outputs||[q.output]));   // đang xuất: file có thể mới chép dở, chờ xong mới đổi
+  for(const[p,v]of Object.entries(S.vers||{}))if(!VER[p]||!busy.has(p))VER[p]=v;
+  document.querySelectorAll('#gal video[data-p],#player video[data-p]').forEach(v=>{const u=file(v.dataset.p);if(v.getAttribute('src')!==u)v.src=u})}
 function toast(t){const d=document.createElement('div');d.textContent=t;$('#toast').append(d);setTimeout(()=>d.remove(),4500)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 const fmt=s=>s==null?'':(s>=60?Math.round(s/60)+' phút':Math.round(s)+' giây');
@@ -491,7 +495,7 @@ async function refresh(){
   if(S.client&&S.client.active&&S.workspace)$('#pname').title+='\n'+S.client.name+' đang điều khiển C-Cut qua API';
   const sy=S.system;$('#sys').className='badge '+sy.level;$('#sys').textContent=sy.label;
   $('#outdir').textContent=S.settings.export_dir;
-  renderQueue();renderStyles();renderReview();renderT2V();renderTH();renderGal();renderJob();renderProject();renderNotifs();renderConfirms();renderUsage();loadChat();
+  syncVers();renderQueue();renderStyles();renderReview();renderT2V();renderTH();renderGal();renderJob();renderProject();renderNotifs();renderConfirms();renderUsage();loadChat();
 }
 var focusProj=null;
 let qPage=-1;
@@ -682,7 +686,7 @@ function renderGal(){const it=galItems(),per=galPer(),pages=Math.max(1,Math.ceil
   const show=it.slice(galPage*per,galPage*per+per),key=show.map(x=>x.path).join('|');
   $('#galEmpty').hidden=it.length>0;$('#galNav').hidden=pages<2;$('#galInfo').textContent=it.length?`${it.length} video${pages>1?` · trang ${galPage+1}/${pages}`:''}`:'';
   if(key===galKey)return;galKey=key;
-  $('#gal').innerHTML=show.map((x,i)=>`<div class="gv"><video controls preload="metadata" src="${file(x.path)}"></video><div class="gn" title="${esc(x.name)}">${esc(x.name)} · ${x.fmt}</div>
+  $('#gal').innerHTML=show.map((x,i)=>`<div class="gv"><video controls preload="metadata" data-p="${esc(x.path)}" src="${file(x.path)}"></video><div class="gn" title="${esc(x.name)}">${esc(x.name)} · ${x.fmt}</div>
     <div class="gb"><button data-a="big" data-i="${i}">⤢</button><button data-a="save" data-i="${i}">⬇ Lưu</button><button data-a="dir" data-i="${i}">📂</button></div></div>`).join('');
   $('#gal').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const x=show[+b.dataset.i],v=$('#gal').querySelectorAll('video')[+b.dataset.i];
     if(b.dataset.a==='big'){$('#player').innerHTML=`<video src="${v.src}"></video>`;$('#player video').currentTime=v.currentTime;v.pause();bigView()}
@@ -698,11 +702,11 @@ function renderProject(){
   if(!p){return}
   const th=$('#thumbs');th.innerHTML=p.stills.map(s=>`<img src="${file(s)}" alt="">`).join('');$('#thumbsEmpty').hidden=p.stills.length>0;
   th.querySelectorAll('img').forEach(i=>i.onclick=()=>{$('#player').innerHTML=`<img src="${i.src}" style="width:100%;height:100%;object-fit:contain">`});
-  if(p.output&&!$('#player video')){$('#player').innerHTML=`<video controls src="${file(p.output)}"></video>`}
+  if(p.output&&!$('#player video')){$('#player').innerHTML=`<video controls data-p="${esc(p.output)}" src="${file(p.output)}"></video>`}
   $('#pacts').hidden=!p.output;curOut=p.final||p.output;
   // Voice to Motion: chuyển xem bản dọc / ngang
   const outs=p.outputs||[];$('#pFmt').innerHTML=outs.length>1?outs.map((o,i)=>`<button data-i="${i}" title="Xem bản ${o.label.toLowerCase()}">${o.label}</button>`).join(''):'';
-  $('#pFmt').querySelectorAll('button').forEach(b=>b.onclick=()=>{const o=outs[+b.dataset.i];$('#player').innerHTML=`<video controls autoplay src="${file(o.path)}"></video>`;curOut=o.path});
+  $('#pFmt').querySelectorAll('button').forEach(b=>b.onclick=()=>{const o=outs[+b.dataset.i];$('#player').innerHTML=`<video controls autoplay data-p="${esc(o.path)}" src="${file(o.path)}"></video>`;curOut=o.path});
   if(p.timeline.length){const tot=p.timeline.reduce((a,b)=>a+b.len,0);$('#tl').innerHTML=p.timeline.map(x=>`<div class="${x.kind}" style="flex:${x.len/tot}"></div>`).join('')}
   const c=p.counts;if(c.text!=null)$('#stats').innerHTML=`<span>Nói</span><span style="color:var(--acc-fg)">Graphic ${c.graphic}</span><span>Chữ ${c.text}</span><span>${c.sfx} loại SFX</span><span>Nói dài nhất ${c.longest_talk_s}s</span>`;
   const cr=p.credits;if(cr.lines)$('#credits').textContent=`${cr.project_photos} ảnh dự án · ${cr.illustrations} ảnh minh họa · ${cr.icons} · ${cr.sfx} SFX`;

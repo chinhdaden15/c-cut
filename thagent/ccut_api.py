@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.0.13"
+APP_VERSION = "3.1.0"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -2525,6 +2525,21 @@ def license_order_status(oid: str):
     return r
 
 
+def _file_versions(queue: list[dict], proj: dict | None) -> dict:
+    """mốc sửa của từng file đang xem trước — sửa video xong xuất lại đúng tên cũ thì giao diện vẫn biết là file mới."""
+    fs = [f for q in queue for f in (q.get("outputs") or [q.get("output")])]
+    if proj:
+        fs += [proj.get("output"), *(o["path"] for o in proj.get("outputs") or []), *(proj.get("stills") or [])]
+    out = {}
+    for f in fs:
+        if f and str(f) not in out:
+            try:
+                out[str(f)] = str(Path(f).stat().st_mtime_ns)       # chuỗi: số này quá lớn cho JavaScript
+            except OSError:
+                pass                                                 # file đã bị xoá / ổ rút ra
+    return out
+
+
 @router.get("/state")
 def state(project: str | None = None):
     s = load_settings()
@@ -2551,12 +2566,13 @@ def state(project: str | None = None):
     from . import channels as CH
     for q in STATE["queue"]:           # kênh thực tế của video (người dùng chọn hoặc Claude tự nhận)
         q["ch_now"] = CH.info(P.PROJECTS / q["project"]).get("channel") if q.get("project") else None
+    proj = project_summary(pid)
     return {"app": {"name": "C-Cut", "version": APP_VERSION}, "workspace": WS or None, "settings": s,
             "client": {"name": CLIENT["name"], "active": client_active()},
             "claude": {"project": pid, "confirms": confirms, "activity": activity, "busy": busy, "usage": usage,
                        "alive": alive, "model": cur_model, "effort": M.effort_for(cur_model, s["build_effort"] if cur_model == s["build_model"] else None)}, "models": M.MODELS, "system": system_status(),
-            "styles": list_styles(), "license": L.summary(), "queue": STATE["queue"], "job": pub_job, "project": project_summary(pid),
-            "notifications": STATE["notifications"][-10:]}
+            "styles": list_styles(), "license": L.summary(), "queue": STATE["queue"], "job": pub_job, "project": proj,
+            "vers": _file_versions(STATE["queue"], proj), "notifications": STATE["notifications"][-10:]}
 
 
 # ---------------- kéo thả: nhận file (trình duyệt không cho biết đường dẫn) ----------------

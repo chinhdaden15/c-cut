@@ -249,6 +249,9 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
       if (p === "/" || p === "/mua") return html(BUY_HTML);
+      // link tải ngắn để dán vào bình luận (link GitHub dài bị rút gọn thành "..." → Not Found)
+      const file = { "/win": "C-Cut-Setup.exe", "/mac": "C-Cut-mac-arm64.dmg", "/intel": "C-Cut-mac-intel.dmg" }[p];
+      if (file) return Response.redirect("https://github.com/chinhdaden15/c-cut-releases/releases/latest/download/" + file, 302);
       if (p === "/huong-dan" || p === "/huong-dan/") return html(GUIDE_HTML);
       if (p === "/admin") return html(ADMIN_HTML);
       if (p.startsWith("/admin/api/")) return await admin(env, req, p.slice(11));
