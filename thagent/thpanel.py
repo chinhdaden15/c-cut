@@ -35,7 +35,7 @@ ICONS = {
     "plus": '<path d="M12 5v14M5 12h14"/>',
 }
 CSS = """
-.pc{position:absolute;font-family:'Be Vietnam Pro',sans-serif;color:#F2F1EC;--acc:#3D7BFF;--acc2:#9CC0FF}
+.pc{position:absolute;font-family:'Be Vietnam Pro',sans-serif;color:#F2F1EC}
 .pc .card{position:absolute;display:flex;align-items:center;gap:calc(26px*var(--s));padding:0 calc(34px*var(--s));
   border-radius:calc(26px*var(--s));background:rgba(18,19,24,.94);border:calc(1.5px*var(--s)) solid rgba(255,255,255,.07);
   box-shadow:0 calc(26px*var(--s)) calc(60px*var(--s)) rgba(0,0,0,.5);box-sizing:border-box;overflow:hidden}
@@ -59,9 +59,9 @@ CSS = """
 .pc .nm .w.a{background-image:linear-gradient(180deg,#FFFFFF 0%,var(--acc2) 55%,var(--acc) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 calc(14px*var(--s)) color-mix(in srgb,var(--acc) 55%,transparent))}
 .pc .ul{display:none}
-.pc .hd{font-weight:600;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;
+.pc.hd{font-weight:600;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;
   color:rgba(242,241,236,.55);display:flex;align-items:center;gap:calc(14px*var(--s))}
-.pc .hd b{font-weight:800;color:var(--acc2)}
+.pc.hd b{font-weight:800;color:var(--acc2)}
 .pc .rule{position:absolute;width:calc(2px*var(--s));background:linear-gradient(180deg,rgba(255,255,255,.0),rgba(255,255,255,.18),rgba(255,255,255,0))}
 """
 
@@ -90,20 +90,39 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
     G = GEOM[pip]
     side = sc.get("side") or {}
     cards = (sc.get("cards") or [])[:3]
+    ngang = not V
+    if ngang:                                                      # khung 16:9: khối tên + thẻ nằm trọn trong vùng cạnh ô người nói
+        from .layouts import vung
+        hx0, hy0, hx1, hy1 = vung(pip, sc.get("corner"), True)
+        hw = min(hx1 - hx0, 1000)
+        nc = max(1, len(cards))
+        ch_ = 146 if nc >= 3 else 160
+        cao = (186 if side else 0) + (58 if sc.get("heading") else 0) + nc * ch_ + (nc - 1) * 18
+        y0_ = hy0 + max(0, (hy1 - hy0 - cao) / 2)                  # cả khối canh giữa theo chiều cao ô người nói
+        G = dict(side=(hx0, y0_, hw), top=y0_ + (186 if side else 0) + (58 if sc.get("heading") else 0), ch=ch_)
     acc = sc.get("accent") or "#3D7BFF"
-    acc2 = sc.get("accent2") or "#9CC0FF"
+    acc2 = sc.get("accent2") or f"color-mix(in srgb,{acc} 50%,#FFFFFF)"      # tông nhạt cùng màu nhấn của phim
     html = ""
     sx0, sy0, sw = G["side"]
-    if pip == "portrait" and sc.get("corner") == "tl":            # ô dọc góc trái → khối tên sang phải
+    if not ngang and pip == "portrait" and sc.get("corner") == "tl":            # ô dọc góc trái → khối tên sang phải
         sx0 = 560
     if side:
         kick, lead, name = str(side.get("kick", "")), str(side.get("lead", side.get("role", ""))), str(side.get("name", ""))
-        if pip == "landscape":                                     # một hàng dưới khung ngang: chữ dẫn nghiêng + tên
+        if pip == "landscape" and not ngang:                       # một hàng dưới khung ngang: chữ dẫn nghiêng + tên
             ls = MZ._fit(lead, 50, 380, weight=600, ls=-0.02) if lead else 0
             ns = MZ._fit(name.upper(), 96, sw - (ls * len(lead) * 0.5 if lead else 0) - 30, weight=800, ls=-0.04)
             html += (f'<div class="pc side" style="left:{_px(sx0)};top:{_px(sy0)};width:{_px(sw)};display:flex;align-items:baseline;gap:{_px(18)}">'
                      + (f'<div class="ld sl" style="font-size:{_px(ls)}">{MZ.E(lead)}</div>' if lead else "")
                      + f'<div class="nm" style="font-size:{_px(ns)}">{_words(name, True)}</div></div>')
+        elif ngang:                                                # 16:9: nhãn nhỏ trên, chữ dẫn + tên chung MỘT hàng (đủ chỗ cho 3 thẻ bên dưới)
+            ls = MZ._fit(lead, 54, sw * 0.42, weight=600, ls=-0.02) if lead else 0
+            ns = MZ._fit(name.upper(), 96, sw - (ls * len(lead) * 0.52 + 22 if lead else 0), weight=900, ls=-0.02)
+            html += (f'<div class="pc side" style="left:{_px(sx0)};top:{_px(sy0)};width:{_px(sw)}">'
+                     + (f'<div class="kick sl" style="font-size:{_px(MZ._fit(kick, 26, sw - 50, weight=700, ls=0.22))}"><i></i>{MZ.E(kick)}</div>' if kick else "")
+                     + f'<div style="display:flex;align-items:baseline;gap:{_px(22)};margin-top:{_px(8)}">'
+                     + (f'<div class="ld sl" style="font-size:{_px(ls)};white-space:nowrap">{MZ.E(lead)}</div>' if lead else "")
+                     + (f'<div class="nm" style="font-size:{_px(ns)};white-space:nowrap">{_words(name, True)}</div>' if name else "")
+                     + '</div></div>')
         else:
             ns = MZ._fit(name.upper(), 104, sw, weight=900, ls=-0.06)
             html += (f'<div class="pc side" style="left:{_px(sx0)};top:{_px(sy0)};width:{_px(sw)}">'
@@ -115,11 +134,11 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
     if sc.get("heading"):
         hd = str(sc["heading"])
         n = len(cards)
-        html += (f'<div class="pc hd" style="left:{_px(120)};top:{_px(top - 58)};font-size:{_px(MZ._fit(hd, 26, 700, weight=600, ls=0.2))}">'
+        html += (f'<div class="pc hd" style="left:{_px(hx0 if ngang else 120)};top:{_px(top - (58 if ngang or pip != "portrait" else 40))};font-size:{_px(MZ._fit(hd, 26, 700, weight=600, ls=0.2))}">'
                  f'<b>0{n}</b>{MZ.E(hd)}</div>')
-    gap, ch, cw = 18, (G["ch"] if len(cards) < 3 else min(G["ch"], 146)), 840     # 3 thẻ: thấp lại, chừa dải phụ đề
+    gap, ch, cw = 18, (G["ch"] if len(cards) < 3 else min(G["ch"], 146)), (hw if ngang else 840)     # 3 thẻ: thấp lại, chừa dải phụ đề
     for i, c in enumerate(cards):
-        x, y = 120, top + i * (ch + gap)
+        x, y = (hx0 if ngang else 120), top + i * (ch + gap)
         tile = ch - 50
         inner = cw - 68 - tile - 26
         title, sub = str(c.get("title", "")), str(c.get("sub", ""))
@@ -133,7 +152,7 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
                 + "</div>")
         html += (f'<div class="pc"><div class="card c{i}{" hot" if c.get("hot") else ""}" style="left:{_px(x)};top:{_px(y)};'
                  f'width:{_px(cw)};height:{_px(ch)}"><div class="edge"></div><div class="tile" style="width:{_px(tile)};height:{_px(tile)}">{svg}</div>{body}</div></div>')
-    if pip == "portrait" and sc.get("corner") != "tl":            # thước mảnh dọc giữa khối tên và ô người nói (trang trí mép nhỏ)
+    if not ngang and pip == "portrait" and sc.get("corner") != "tl":            # thước mảnh dọc giữa khối tên và ô người nói (trang trí mép nhỏ)
         html += f'<div class="pc rule" style="left:{_px(565)};top:{_px(270)};height:{_px(460)}"></div>'
     html = f'<div class="pw" style="position:absolute;inset:0;--acc:{acc};--acc2:{acc2}">{html}</div>'
     D = float(sc.get("_D") or 6)

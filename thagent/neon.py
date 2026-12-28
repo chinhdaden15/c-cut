@@ -46,13 +46,13 @@ STYLE = {"v": "minimal"}
 MIN_FONTS = {
     "display": ("Anton-Regular.ttf", None), "display_bold": ("BeVietnamPro-Bold.ttf", None),
     "thin": ("BeVietnamPro-Medium.ttf", None), "semi": ("BeVietnamPro-Bold.ttf", None),
-    "condensed": ("Anton-Regular.ttf", None), "script": ("PlayfairDisplay-Italic-VF.ttf", 500),
-    "serif": ("PlayfairDisplay-Italic-VF.ttf", 500), "body": ("BeVietnamPro-Bold.ttf", None),
+    "condensed": ("Anton-Regular.ttf", None), "script": ("PlayfairDisplay-Italic-VF.ttf", 600),
+    "serif": ("PlayfairDisplay-Italic-VF.ttf", 600), "body": ("BeVietnamPro-Bold.ttf", None),
     "caption": ("BeVietnamPro-ExtraBold.ttf", None),                 # phụ đề: Be Vietnam ExtraBold (dễ đọc), không Anton
 }
 MIN_INK, MIN_ACC, MIN_TRACK = "#FFFFFF", "#FFC233", -0.01      # màu nhấn đặc (vạch, ô icon) = vàng của gradient
 GRADS = {   # gradient dọc theo khung dòng chữ (đúng DuAn.tsx GRAD của Motion Maps)
-    "gold": [(0, "#FFFBE6"), (.35, "#FFE066"), (.7, "#FFB300"), (1, "#FF7A00")],
+    "gold": [(0, "#FFFFFF"), (.36, "#FFF3D2"), (.72, "#FFD061"), (1, "#F2A51E")],     # trắng → kem → vàng (2026-12-28: bỏ vàng → cam gắt)
     "red": [(0, "#FFF1F2"), (.35, "#FF8FA3"), (.7, "#FF3B5C"), (1, "#E0003C")],
     "teal": [(0, "#F0FDFA"), (.35, "#7FF5E0"), (.7, "#22D3C5"), (1, "#0EA5A0")],
 }
@@ -221,7 +221,7 @@ def _text_sprite(text: str, role: str, size: int, palette: str, glow_k: float, o
             glow = GRADS[palette][2][1]                                 # quầng sáng nhẹ cùng tông (như bản neon cũ, dịu hơn)
             out = _compose(fill, m, glow, 0.55, size, shadow=0.55)
             return _trim(out)
-        ink = "#F6F4EF" if not serif else "#EDEAE3"         # trắng ngà phẳng
+        ink = "#FFFFFF" if serif else "#F6F4EF"             # chữ dẫn trắng hẳn: nét mảnh mà ngà xám thì chìm trên áo sáng màu
         return _trim(_compose(_grad(*m.shape, ink, ink, m), m, None, 0, size, shadow=0.85))
     top, bot, glow = PALETTES.get(palette, PALETTES["white"])
     m = _mask(text, role, size, spacing)

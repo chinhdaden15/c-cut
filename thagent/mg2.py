@@ -520,7 +520,17 @@ def sound_events(plan) -> list:
     return out
 
 
+NEN_HINH = {"clip", "mapdraw"}      # bản đồ / clip dựng sẵn: giữ kín khung, ô người nói nổi lên trên (giu_mat.doi_khung)
+
+
+def _co_khung(sc: dict) -> bool:
+    """người nói đang ở trong ô (giu_mat.doi_khung) → cảnh này không che mặt."""
+    return bool(sc.get("khung"))
+
+
 def bg_of(sc: dict) -> str:
+    if _co_khung(sc) and not sc["khung"].get("noi"):
+        return "none"                                     # đồ hoạ nằm trong vùng cạnh ô người nói, nền do layouts vẽ
     from . import fx as FX
     if sc.get("kind") in FX.FULL:
         return "none"                                     # mẫu toàn khung tự vẽ nền riêng
@@ -529,6 +539,8 @@ def bg_of(sc: dict) -> str:
 
 def full(sc: dict) -> bool:
     from . import fx as FX
+    if _co_khung(sc):
+        return False
     return bg_of(sc) != "none" or sc.get("kind") in FX.FULL
 
 
@@ -540,6 +552,14 @@ def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dic
     if sc.get("at"):
         sc = dict(sc, at=at_seconds(sc, fps))
     from . import packs as PK
+    if _co_khung(sc) and not sc["khung"].get("noi"):      # người nói trong ô → đồ hoạ tự canh vào vùng còn lại
+        from . import layouts as LY
+        k = min(W, H) / 1080
+        rect = [v * k for v in LY.vung(sc["khung"].get("shape"), sc["khung"].get("corner"), W > H)]
+        if PK.has("minimal", sc.get("kind")):
+            pal = {"ink": "#F4F4F1", "acc": sc.get("accent") or "#FF3B30", "acc2": "#FFFFFF", "paper": "#121212", "theme": "dark"}
+            return PK.layer("minimal", dict(sc, _vung=rect), W, H, D, pal)
+        sc = dict(sc, bg="none", box=rect, light=False, _canh=True)
     if (not sc.get("_pack") and DEFAULT_PACK and sc.get("style") != "classic" and PK.has(DEFAULT_PACK, sc.get("kind"))
             and bg_of(sc) != "none"):                  # cảnh MG phủ khung (Talking Head…) không có look → phong cách tối giản mặc định
         sc = dict(sc, _pack=DEFAULT_PACK, _pal={"ink": "#F4F4F1", "acc": sc.get("accent") or "#FF3B30", "acc2": "#FFFFFF",
@@ -580,11 +600,19 @@ def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dic
     pre = "const q=s=>document.querySelector(sel+' '+s);"
     if sc.get("box"):                    # căn + co cả cụm nội dung vào vùng (Voice to Motion: vùng minh hoạ của khung, không có người)
         bx0, by0, bx1, by1 = [float(v) for v in sc["box"]]
-        pre += ("{const C=q('.content');let a=1e9,b=1e9,c=-1e9,d=-1e9;[...C.children].forEach(e=>{let r=e.getBoundingClientRect();"
-                "if(r.width>innerWidth*0.9){const g=document.createRange();g.selectNodeContents(e);r=g.getBoundingClientRect()}"
-                "if(r.width<1)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)});"
-                f"if(c>a){{const k=Math.min(1.6,{bx1 - bx0}/(c-a),{by1 - by0}/(d-b));"
-                f"gsap.set(C,{{transformOrigin:'0 0',x:{(bx0 + bx1) / 2}-(a+c)/2*k,y:{(by0 + by1) / 2}-(b+d)/2*k,scale:k}})}}}}")
+        if sc.get("_canh"):              # Talking Head, cạnh ô người nói: đo ĐÚNG phần nhìn thấy (khối trải hết bề ngang / quầng sáng không tính) rồi phóng cho đầy vùng
+            pre += ("{const C=q('.content');let a=1e9,b=1e9,c=-1e9,d=-1e9;const them=r=>{if(r.width<1)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)};"
+                    "const di=e=>{if(e.classList&&e.classList.contains('gw'))return;const r=e.getBoundingClientRect();if(r.width<=innerWidth*0.6)return them(r);"
+                    "if(e.children.length)return [...e.children].forEach(di);const g=document.createRange();g.selectNodeContents(e);them(g.getBoundingClientRect())};"
+                    "[...C.children].forEach(di);"
+                    f"if(c>a){{const k=Math.min(2.4,{(bx1 - bx0) * 0.86}/(c-a),{(by1 - by0) * 0.86}/(d-b));"
+                    f"gsap.set(C,{{transformOrigin:'0 0',x:{(bx0 + bx1) / 2}-(a+c)/2*k,y:{(by0 + by1) / 2}-(b+d)/2*k,scale:k}})}}}}")
+        else:
+            pre += ("{const C=q('.content');let a=1e9,b=1e9,c=-1e9,d=-1e9;[...C.children].forEach(e=>{let r=e.getBoundingClientRect();"
+                    "if(r.width>innerWidth*0.9){const g=document.createRange();g.selectNodeContents(e);r=g.getBoundingClientRect()}"
+                    "if(r.width<1)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)});"
+                    f"if(c>a){{const k=Math.min(1.6,{bx1 - bx0}/(c-a),{by1 - by0}/(d-b));"
+                    f"gsap.set(C,{{transformOrigin:'0 0',x:{(bx0 + bx1) / 2}-(a+c)/2*k,y:{(by0 + by1) / 2}-(b+d)/2*k,scale:k}})}}}}")
     drift = f"tl.to(q('.bg'),{{x:-30,y:-20,scale:1.04,duration:{D},ease:'none'}},0);" if bgcss else ""
     fade = (f"tl.from(q('.root'),{{opacity:0,duration:.25}},0);" if bgcss else "") + \
            (f"tl.to(q('{'.root' if bgcss else '.content'}'),{{opacity:0,duration:.3}},{max(0.5, D - 0.3)});" if sc.get("fade_out", True) else "")
@@ -680,8 +708,8 @@ def check(plan, fps: int, open_close: tuple[int, int] | None = None, demo: list[
             out.append(("error", f"{tag}: custom thiếu html"))
         if s["kind"] == "clip" and not (s.get("src") and Path(str(s["src"])).is_absolute() and Path(str(s["src"])).exists()):
             out.append(("error", f"{tag}: clip cần \"src\" là ĐƯỜNG DẪN TUYỆT ĐỐI tới mp4 có thật (vd …/assets_web/v_map_x.mp4)"))
-        if open_close and full(s) and (int(s["start"]) < open_close[0] or int(s["end"]) > open_close[1]):
-            out.append(("error", f"{tag}: cảnh MG che toàn khung trong đoạn mở đầu / kết — hai đoạn này chỉ hình người + chữ"))
+        if open_close and (full(s) or _co_khung(s)) and (int(s["start"]) < open_close[0] or int(s["end"]) > open_close[1]):
+            out.append(("error", f"{tag}: cảnh đồ hoạ trong đoạn mở đầu / kết — hai đoạn này chỉ hình người + chữ"))
     for x, y in zip(scs, scs[1:]):
         if int(y["start"]) < int(x["end"]):
             out.append(("error", f"mg2 {x['id']} và {y['id']} chồng nhau"))

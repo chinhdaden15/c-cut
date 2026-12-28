@@ -1,6 +1,6 @@
 import React from "react";
 import { Img } from "remotion";
-import { FONT, fitSize, textW } from "../lib";
+import { FONT, fitSize, neo, textW } from "../lib";
 import { Pt } from "./geo";
 
 export const SAFE = { x0: 60, x1: 1020, y0: 280, y1: 1560 };
@@ -84,13 +84,12 @@ export const PinBadge: React.FC<{ p: Pt; kicker: string; title: string; icon: st
   if (!free) top = clamp(top, minTop, SAFE.y1 - total);
   const left = free ? p[0] - bw / 2 : clamp(p[0] - bw / 2, SAFE.x0, SAFE.x1 - bw);
   const pinX = clamp(p[0], left + 24, left + bw - 24) - left;
-  const s = 0.82 + 0.18 * pop;
   const cardTop = side === "up" ? 0 : stem;
   return (
-    <div style={{ position: "absolute", left, top: side === "up" ? top : top - dot / 2, width: bw, height: total, opacity: o, fontFamily: FONT }}>
+    <div style={{ ...neo(left, side === "up" ? top : top - dot / 2), width: bw, height: total, opacity: o, fontFamily: FONT }}>
       <div style={{ position: "absolute", left: pinX - 1, top: side === "up" ? bh : dot / 2, width: 2, height: stem, background: `linear-gradient(${side === "up" ? "180deg" : "0deg"}, rgba(255,255,255,0.85), ${accent})`, transform: `scaleY(${pop})`, transformOrigin: side === "up" ? "50% 100%" : "50% 0%" }} />
       <Dot x={pinX} y={side === "up" ? bh + stem : dot / 2} accent={accent} pop={pop} />
-      <div style={{ position: "absolute", top: cardTop + (side === "up" ? 0 : dot / 2), left: 0, width: bw, height: bh, borderRadius: 20, ...GLASS, display: "flex", alignItems: "center", padding: "0 12px 0 12px", boxSizing: "border-box", gap: 14, overflow: "hidden", transform: `translateY(${(1 - pop) * (side === "up" ? 14 : -14)}px) scale(${s})`, transformOrigin: `${pinX}px ${side === "up" ? bh : 0}px` }}>
+      <div style={{ position: "absolute", top: cardTop + (side === "up" ? 0 : dot / 2), left: 0, width: bw, height: bh, borderRadius: 20, ...GLASS, display: "flex", alignItems: "center", padding: "0 12px 0 12px", boxSizing: "border-box", gap: 14, overflow: "hidden", transform: `translateY(${(1 - pop) * (side === "up" ? 14 : -14)}px)` }}>
         <div style={{ width: chip, height: chip, borderRadius: 14, background: `linear-gradient(140deg, ${accent}, rgba(255,255,255,0.08))`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: `0 4px 14px ${accent}55` }}>
           <Icon kind={icon} />
         </div>
@@ -114,7 +113,7 @@ export const Pill: React.FC<{ p: Pt; text: string; o: number; bg: string; color?
   const left = free ? p[0] - w / 2 : clamp(p[0] - w / 2, SAFE.x0, SAFE.x1 - w);
   const top = free ? p[1] - h / 2 : clamp(p[1] - h / 2, SAFE.y0, SAFE.y1 - h);
   return (
-    <div style={{ position: "absolute", left, top, width: w, height: h, borderRadius: h / 2, ...GLASS, opacity: o, transform: `translateY(${(1 - o) * 10}px)`, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, fontFamily: FONT, fontWeight: 700, fontSize: fs, color: "#fff", whiteSpace: "nowrap", boxSizing: "border-box" }}>
+    <div style={{ ...neo(left, top + (1 - o) * 10), width: w, height: h, borderRadius: h / 2, ...GLASS, opacity: o, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, fontFamily: FONT, fontWeight: 700, fontSize: fs, color: "#fff", whiteSpace: "nowrap", boxSizing: "border-box" }}>
       <div style={{ width: dot, height: dot, borderRadius: dot / 2, background: bg, boxShadow: `0 0 10px ${bg}`, flexShrink: 0 }} />
       {text}
     </div>
@@ -142,13 +141,12 @@ export const PhotoPin: React.FC<{ p: Pt; src: string; name: string; kicker: stri
   const total = ih + stem;
   const left = free ? p[0] - w / 2 : clamp(p[0] - w / 2, SAFE.x0, SAFE.x1 - w);
   const top = free ? p[1] - total : clamp(p[1] - total, 470, SAFE.y1 - total);
-  const s = 0.8 + 0.2 * pop;
   const px = clamp(p[0] - left, 24, w - 24);
   return (
-    <div style={{ position: "absolute", left, top, width: w, height: total, opacity: o, fontFamily: FONT }}>
+    <div style={{ ...neo(left, top), width: w, height: total, opacity: o, fontFamily: FONT }}>
       <div style={{ position: "absolute", left: px - 1, top: ih, width: 2, height: stem, background: `linear-gradient(180deg, rgba(255,255,255,0.9), ${accent})`, transform: `scaleY(${pop})`, transformOrigin: "50% 0%" }} />
       <Dot x={px} y={total} accent={accent} pop={pop} />
-      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: ih, borderRadius: 26 * scale, overflow: "hidden", border: "1.5px solid rgba(255,255,255,0.35)", boxShadow: `0 22px 50px rgba(0,0,0,0.55), 0 0 0 6px rgba(255,255,255,0.06)`, background: "#0b1224", transform: `translateY(${(1 - pop) * 18}px) scale(${s})`, transformOrigin: `${px}px ${ih}px` }}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: ih, borderRadius: 26 * scale, overflow: "hidden", border: "1.5px solid rgba(255,255,255,0.35)", boxShadow: `0 22px 50px rgba(0,0,0,0.55), 0 0 0 6px rgba(255,255,255,0.06)`, background: "#0b1224", transform: `translateY(${(1 - pop) * 18}px)` }}>
         <Img src={src} style={{ width: w, height: ih, objectFit: "cover", display: "block", transform: `scale(${1.12 - 0.12 * pop})` }} />
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: ih * 0.62, background: "linear-gradient(180deg, rgba(5,8,18,0) 0%, rgba(5,8,18,0.88) 100%)" }} />
         <div style={{ position: "absolute", left: 18 * scale, bottom: 14 * scale, right: 18 * scale }}>

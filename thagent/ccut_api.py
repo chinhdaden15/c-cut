@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.1.2"
+APP_VERSION = "3.1.3"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -2102,13 +2102,14 @@ def _run_queue(settings: dict):
             if not sess.plan_ready():
                 if multi:
                     sess.send("Bản thô đã ghép xong (work/assembled.mov, transcript đã ánh xạ). Đọc covers.json: "
-                              "đoạn kind=broll/mg chỉ dùng lớp chữ front_of_subject; kind=mg và audio_only BẮT BUỘC có "
-                              "Motion Graphics minh họa phủ kín. Giờ lập kế hoạch như thường, preflight, ảnh tĩnh, "
+                              "đoạn kind=broll/mg chỉ dùng lớp chữ front_of_subject; kind=audio_only (người nói đang đọc kịch bản) BẮT BUỘC có "
+                              "Motion Graphics phủ kín; mọi chỗ khác giữ mặt người nói (ô chữ nhật cạnh đồ hoạ). Giờ lập kế hoạch như thường, preflight, ảnh tĩnh, "
                               "rồi ghi plan_ready.json.", show=False)
                 elif not sess.messages:
                     sess.send(f"Dựng video `{item['name']}` (dự án `{pid}`) theo style `{settings['style']}`. "
                               + ("Có kịch bản gốc ở script.txt — đối chiếu transcript với kịch bản trước. " if item.get("script") else "")
-                              + "Bắt đầu: đọc skill + transcript, sửa lỗi chép lời (tự quyết, ghi nhật ký confirm.json — không chờ duyệt), lập kế hoạch, "
+                              + "Bắt đầu: đọc skill + transcript, sửa lỗi chép lời (tự quyết, ghi nhật ký confirm.json — không chờ duyệt), xem các khúc không nhìn máy "
+                              "(python -m thagent.giu_mat) để biết lúc nào họ cầm kịch bản đọc, lập kế hoạch, "
                               "preflight, ảnh tĩnh, rồi ghi plan_ready.json.", show=False)
                     sess._add("claude", f"Đã nhận video {item['name']}. Mình bắt đầu lập kế hoạch theo style.", kind="text")
                 item["status"] = "claude"

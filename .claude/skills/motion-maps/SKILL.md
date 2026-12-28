@@ -1,6 +1,6 @@
 ---
 name: motion-maps
-version: 1.0.4
+version: 1.0.5
 description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu), hoặc kiểu 3D (toà tháp mọc trên bản đồ theo mặt bằng thật, mở tầng, chọn căn, ngày → đêm), xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
 ---
 
@@ -38,12 +38,20 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
   đội tư vấn / đối tác (hàng thẻ trượt vào từng cái), câu chốt cuối.
 - **Flycam / video thật** mở đầu và đoạn "tiến độ" (ưu tiên video công trường thật → ảnh thật → không có thì không bịa).
 
+## 2b. Chuyển cảnh và chữ KHÔNG GIẬT (bị chê "chữ cứ to nhỏ giật", "đang bản đồ tự nhiên nhảy qua motion graphic, bị vội")
+- **Bản đồ ↔ MG:** bọc cả lớp bản đồ (ảnh vệ tinh, đường, nhãn, tiêu đề, thẻ) trong `<NenMap t mg={các đoạn MG}>`, mỗi cảnh MG trong `<CanhMG t a b>`
+  (`kit/chuyen.tsx`): bản đồ lùi mờ dần 0,7 giây trong lúc cảnh MG hiện lên. KHÔNG loé trắng, KHÔNG vệt sáng quét, KHÔNG cắt thẳng, cảnh MG không tự mờ thêm lần nữa.
+- **Đủ thời gian xem:** ảnh `PinPhoto` / nhãn cuối phải đứng trọn vẹn ≥ 1,6 giây rồi mới sang MG: mốc vào MG = `sauAnh(mốc lời, mốc ảnh hiện)`. Tiêu đề, thẻ, ảnh của
+  đoạn bản đồ để `b` = mốc vào MG + 1 (để `NenMap` tự làm mờ, không tắt trước). Đoạn bản đồ nằm giữa hai cảnh MG phải ≥ 1,4 giây nhìn rõ; ngắn hơn thì bỏ bản đồ, nối hai MG bằng `noi`.
+- **Chữ / thẻ / ảnh có chữ vào cảnh:** chỉ mờ dần + trượt nhẹ (24–46 px) hoặc mở mép (`clipPath`). KHÔNG `scale` chữ, không nảy quá đích, không tự viết `Easing.bezier` có số > 1.
+- **Nhãn bám bản đồ:** đặt bằng `neo(x, y)` (lib.tsx) như `MapLabel` / `PinPhoto`, KHÔNG dùng `left` / `top` lẻ px (chữ rung theo từng px khi máy quay trượt).
+
 ## 3. Thẻ thông tin — TO, TỪNG CÁI MỘT (lỗi bị chê: popup nhỏ, nhiều cái cùng lúc, sát nhau → rối mắt)
 - Trên bản đồ: MỘT khe thẻ duy nhất ngay dưới tiêu đề — `GlassPops` (src/kit/popup.tsx): thẻ KÍNH MỜ (nhìn xuyên bản đồ, viền sáng mảnh,
-  huy hiệu icon tròn màu dự án xoay vào, kicker có gạch chân chạy, vệt sáng lướt khi hiện), chữ 50 px; thẻ mới THAY thẻ cũ đúng lúc chữ
+  huy hiệu icon tròn màu dự án, kicker có gạch chân chạy, vệt sáng lướt khi hiện), chữ 50 px; thẻ mới THAY thẻ cũ đúng lúc chữ
   được đọc. Không xếp hàng chip. (Thẻ phẳng viền phát sáng kiểu cũ bị chê "không đẹp".)
 - **Callout ảnh** `PinPhoto` (popup.tsx): ghim giọt nước thả xuống + bóng + sóng toả dẹt trên mặt đất → dây dẫn mọc lên → ẢNH THẬT viền trắng
-  kiểu sticker (nghiêng nhẹ) bật ra → tag kicker màu dự án góc trên + tên trong viên thuốc đè mép dưới ảnh. Đủ chỗ thì thẻ nằm thẳng trên ghim,
+  kiểu sticker (nghiêng nhẹ) trượt lên + hiện dần, đúng cỡ từ đầu → tag kicker màu dự án góc trên + tên trong viên thuốc đè mép dưới ảnh. Đủ chỗ thì thẻ nằm thẳng trên ghim,
   không thì tự đặt sang bên; `minTop` mặc định chừa khe thẻ thông tin. Mỗi điểm hạ tầng / dự án lân cận / phân khu đã có (vd Palm Residence,
   Palm Heights) đều có callout; hai callout gần nhau thì cho hiện LẦN LƯỢT, không chồng. Ảnh: Wikimedia Commons
   (ghi tác giả / giấy phép) → ảnh báo chí (og:image, ghi tên báo ở chân video). Không dùng ảnh phối cảnh 3D cho công trình đã / đang xây.
@@ -119,14 +127,14 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
 3. Dữ liệu: plate.py ×3, osm.py, script prep riêng (khuôn: `vi-du-palm-river/prep_pr2.py`) → `rmap/src/duan.json`
    (outline, pr_area, places, routes, hw, plates). Footage: yt-dlp `--js-runtimes node`, cắt 1080×1920 → chuỗi JPEG `public/<dự án>/v_*/0001.jpg`
    (KHÔNG dùng OffthreadVideo: compositor lỗi trên macOS < 15). Ghi nguồn flycam ở chân video.
-4. Sửa `rmap/src/DuAn.tsx` (khuôn = bản Palm River đã duyệt): CAM (camera từng đoạn), `SEG` (đoạn MG), `GlassPops` từng đoạn bản đồ, `photo()` (PinPhoto) cho từng điểm,
+4. Sửa `rmap/src/DuAn.tsx` (khuôn = bản Palm River đã duyệt): CAM (camera từng đoạn), `SEG` (đoạn MG, theo §2b), `GlassPops` từng đoạn bản đồ, `photo()` (PinPhoto) cho từng điểm,
    cảnh MG (DealScene / SpecScene / TeamScene — viết lại cho nội dung mới), Punch mở / kết, chân trang nguồn.
-5. **Ảnh tĩnh mọi cảnh trước khi render** (`scripts/render.py <pdir>/rmap DuAn --still <frame> x.jpg`), Read từng ảnh (xem cả bản 100%
+5. **Ảnh tĩnh mọi cảnh trước khi render** (có cả khung GIỮA mỗi chỗ chuyển bản đồ ↔ MG) (`scripts/render.py <pdir>/rmap DuAn --still <frame> x.jpg`), Read từng ảnh (xem cả bản 100%
    một vùng để soát độ nét bản đồ), sửa hết rồi mới render 1 lần. Kiểm kiểu: `.venv/bin/python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck`.
 6. SFX MỀM (`rmap/public/sfx_soft`, tự tổng hợp bằng `scripts/sfx_soft.py`): `scripts/mix_sfx.py voice.wav sfx.json voice_sfx.wav`.
-   whoosh_0/1 khi đổi cảnh, air_0/1/2 (gió lướt) khi thẻ hiện — XOAY VÒNG biến thể, bỏ tiếng thẻ nếu trùng chuyển cảnh ±0.6 s;
-   tap_0..3 (gõ gỗ trầm, ngũ cung) cho khối MG; glass_0/1 khi số / vòng % chạy xong; end_0 cảnh kết. Âm lượng 0.16–0.3.
-   KHÔNG dùng tiếng "pop" chói (bị chê), KHÔNG để một tiếng lặp liên tục, KHÔNG nhạc nền.
+   ĐỔI CẢNH, THẺ HIỆN, MÁY QUAY BAY: IM LẶNG (người dùng chốt 2026-12-28: tiếng chuyển cảnh nghe điếc tai) — không whoosh_* / air_*, script bỏ nếu còn.
+   Chỉ vài điểm nhấn thật: tap_0..3 (gõ gỗ trầm) cho 1–2 nhãn / khối quan trọng, glass_0/1 khi số quan trọng chạm đích, end_0 một lần ở cảnh kết.
+   Cách nhau ≥ 3 s, ≤ 1 tiếng / 6 s, âm lượng 0.10–0.2, xoay vòng biến thể. KHÔNG "pop" chói, KHÔNG nhạc nền.
 7. `python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn voice_sfx.wav <pdir>/out.mp4` (chạy nền, ~10 phút / 80 giây).
 8. result.json: outputs, checked (đã xem ảnh tĩnh nào, đã đo diện tích ranh), blocked (nguồn thiếu, số liệu chưa kiểm chứng).
 

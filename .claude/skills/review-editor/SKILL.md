@@ -1,6 +1,6 @@
 ---
 name: review-editor
-version: 1.3.2
+version: 1.3.3
 description: Dựng video review hoàn chỉnh từ bộ footage người dùng cung cấp (bất động sản; sản phẩm công nghệ, mỹ phẩm, đồ dùng) — kiểm kê tư liệu, chọn take, xây mạch review, ghép lời với B-roll đúng đối tượng, phụ đề/thông tin/chữ nhấn, xuất dọc 9:16 và/hoặc ngang 16:9. Dùng khi người dùng chọn style Review hoặc yêu cầu dựng review từ nhiều đoạn quay. Không dùng cho Talking Head một người nói (skill talking-head-style) hay motion graphic từ voice (skill voice-to-motion).
 ---
 
@@ -33,8 +33,8 @@ Thứ gì đã tốt ở Talking Head / Voice to Motion mà áp dụng chung đ�
 - **Cắt sạch** (Talking Head): `clean` bỏ khoảng lặng thừa, từ đệm, nói vấp/lắp, câu nói lại BÊN TRONG đoạn nói; điểm cắt giữa câu che bằng punch-in ×1,06 xen kẽ.
 - **Số liệu then chốt**: `keyinfo` tìm số + đơn vị trong lời → khối `stat` (số đếm lên + đơn vị + nhãn ngắn). Số liệu then chốt KHÔNG được chỉ nằm trong phụ đề.
 - **Zoom in–out có chủ đích**: `"auto_zoom": true` đẩy vào ×1,12 lúc khối stat/chữ nhấn hiện, lùi ra khi tắt; tay: reframe `"push:1.15"`. Không zoom đều.
-- **SFX** theo bộ đã duyệt của Talking Head (assets/sfx): âm nhẹ “soft” cho số liệu / chữ nhấn / nhãn, flash khi mở sơ đồ; KHÔNG whoosh, swish,
-  tiền, data; cách nhau ≥ 10 khung; tắt `"sfx": false`, thêm tay `sfx_events`.
+- **SFX** theo bộ đã duyệt của Talking Head (assets/sfx): âm nhẹ “soft” cho số liệu / chữ nhấn / nhãn, mở sơ đồ im lặng; KHÔNG whoosh, swish,
+  tiền, data; cách nhau ≥ 3 s, ≤ 1 tiếng / 6 s (`thagent/tieng.py`); tắt `"sfx": false`, thêm tay `sfx_events`.
 - **Nói hỏng rồi nói lại** (kể cả khi máy chép lời bỏ sót lần nói thứ hai): `clean` tự nghe lại sau chỗ ngừng, cắt mẩu hỏng, giữ câu trơn.
 - **Chữ hai tầng** (nhãn trên số / dòng nhỏ trên chữ nhấn): chữ phụ ≈ 0,6 chữ chính — không để chênh lệch quá.
 
@@ -75,7 +75,7 @@ Bộ tư liệu thường lẫn phim quảng cáo do chủ đầu tư / nhãn h�
 
 **Nhắc tên web / app / hãng / nhân vật → TƯ LIỆU THẬT làm motion graphic (bắt buộc khi được nhắc):** `python -m thagent.tools brand <dự-án> <url trang chủ>` (logo chính thức + icon + ảnh đại diện + màu thương hiệu → assets_web/brand_x/, Read sheet.jpg), `tools webshot <dự-án> <url>` (ảnh chụp trang thật), `tools paper <dự-án> <ảnh nhân vật>` (xoá nền → sticker giấy viền trắng; người tự cắt ngang THẮT LƯNG — chỉ thêm `full` khi dáng đẹp). Dựng bằng mg2 / s.mg kind `brand` (logo bật trong ô sáng màu hãng), `webpage` (trang thật trong khung trình duyệt; nói tới MỘT MỤC NHỎ → `mark` + `at` = camera từ giao diện chính ĐẨY VÀO đúng mục đó rồi khoanh, làm tối phần còn lại), `paper` (nhân vật sticker giấy + băng nhãn tên) — xem talking-head-mg2.md. Ảnh nhân vật lấy ảnh THẬT của đúng người (báo, trang chính thức, Wikimedia), ghi nguồn.
 **Không đè dính:** icon, shape, ảnh, nhãn minh hoạ KHÔNG chồng / chạm nhau (chừa ≥ 24px); vật chuyển động (xe, mũi tên, con trỏ) dừng TRƯỚC vật đích, xuất phát SAU vật nguồn; nhãn nằm hẳn ngoài khung / vòng của icon. Xem ảnh tĩnh lúc vào, giữa và cuối chuyển động.
-**Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, 6–12 âm nhẹ / phút, âm phản ứng vào khoảng ngừng sau câu chốt; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
+**Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, ≤ 10 âm nhẹ / phút, chuyển cảnh im lặng; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
 
 ## Font chữ do người dùng chọn trong app
 

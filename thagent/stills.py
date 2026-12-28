@@ -91,8 +91,9 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
         if OV:
             hg = OV.rgba(f / pl.fps, "front")
             if hg is not None:
-                fr[..., :3] = hg[..., :3] * hg[..., 3:4]
-                fr[..., 3] = hg[..., 3]
+                hk = _LY.hien_do_hoa(pl, f, _lay, lk)
+                fr[..., :3] = hg[..., :3] * (hg[..., 3:4] * hk)
+                fr[..., 3] = hg[..., 3] * hk
         for v in cards:
             R.draw_card(bh if v.zone == "above_head" else fr, v, f, *cpos[v.id])
         capcur, gshift = None, {}
@@ -105,15 +106,17 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
         if caps and not full2:
             inmg = any(x <= f < y for x, y in mgsp)
             if not busy or inmg:
-                capcur, gshift = R.caption_with(caps, act, pos, f, atl, H, W, (z, zcx, zcy), inmg, pl.text_groups)
+                capcur, gshift = R.caption_with(caps, act, pos, f, atl, H, W, (z, zcx, zcy), inmg, pl.text_groups, lambda x: R.zoom_at(pl, x))
             if capcur and CAP.started_in(caps, f, list(mgsp) + list(MG2.covers(pl))):
                 capcur = None
+        dy = {}
         for g in act:
             ax, ay = pos[g.id]
             sh = gshift.get(g.id)
             if sh is None:                               # như lúc dựng: giữ chỗ đã dời khi phụ đề dẫn hết sớm
                 cap0 = [CAP_ for CAP_ in (caps or []) if CAP_[0] <= g.start + 3 < CAP_[1]] if caps else []
                 sh = R.caption_with(caps, [g], pos, g.start + 3, atl, H, W, R.zoom_at(pl, g.start + 3), False, pl.text_groups)[1].get(g.id, 0) if cap0 else 0
+            dy[g.id] = sh
             draw_group(bh if R.layer_of(g) == "behind_subject" else fr, g, f, ax, ay + sh)
         from . import stage as STG
         if not full2:
@@ -127,7 +130,10 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
         o = R.draw_highlights(o, pl, f, z, zcx, zcy)
         o = CO.blur_behind(o, gmask)
         o = MG2.blur_bg(o, pl, f)
+        if act:
+            o = R.nen_chu(o, R.khoi_chu(act, pos, dy), f, W > H, {})
         o = o * (1 - fr[..., 3:4]) + fr[..., :3]
+        o = _LY.noi_len(_lay, o, base)
         MG.chain(pl.mg)
         o = R.overlay_mg(o, pl, f)
         if caps:

@@ -220,6 +220,8 @@ def say(text: str, voice_id: str, out: Path | str, speed: float = 1.0) -> Path:
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     if not text:
         raise VoiceError("chưa có chữ để đọc")
+    from . import voice_en as EN_
+    from .vi_norm import tts_text
     d = _voice_data(voice_id)
     wav = None
     if d.get("engine") == "kokoro":                    # giọng bản xứ tiếng Anh
@@ -228,7 +230,9 @@ def say(text: str, voice_id: str, out: Path | str, speed: float = 1.0) -> Path:
             wav = EN.resample(EN.kokoro(text, d["kokoro_voice"]), EN.KSR, SR)
         except Exception as e:
             raise VoiceError(f"giọng tiếng Anh lỗi ({type(e).__name__}: {str(e)[:120]}) — kiểm tra mạng (lần đầu tải ~350 MB)") from e
-    elif not _NO_EN[0]:
+    elif not EN_.is_english(text):                     # MỌI nơi đọc (dựng video, "Đọc thử", video hướng dẫn…): số, viết tắt, từ mượn → đọc kiểu Việt
+        text = tts_text(text)
+    if d.get("engine") != "kokoro" and not _NO_EN[0]:
         from . import voice_en as EN
         if EN.is_english(text):                        # câu TOÀN tiếng Anh + giọng Việt → phát âm bản xứ, chất giọng Việt
             try:
@@ -326,7 +330,7 @@ def _mixed(text: str, voice_id: str, d: dict) -> np.ndarray | None:
 
 
 _NO_EN = [False]
-ENGINE_TAG = "en-vc-2"      # đổi cách đọc (vd thêm tiếng Anh bản xứ) → bộ đệm “đọc thử” cũ bỏ, không phát lại bản cũ
+ENGINE_TAG = "en-vc-3"      # đổi cách đọc (vd thêm tiếng Anh bản xứ) → bộ đệm “đọc thử” cũ bỏ, không phát lại bản cũ
 EN_REF_TEXT = ("Xin chào các bạn, hôm nay mình sẽ cùng nhau tìm hiểu về thị trường bất động sản "
                "và những điều cần biết trước khi xuống tiền mua nhà.")
 

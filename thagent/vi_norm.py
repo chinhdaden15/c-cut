@@ -20,8 +20,8 @@ LETTER = {"a": "a", "b": "bê", "c": "xê", "d": "đê", "e": "e", "f": "ép", "
 # tên riêng / chữ viết tắt hay gặp → cách người Việt đọc (khoá viết thường, bỏ dấu chấm)
 WORDS = {
     "vat": "vê a tê", "gdp": "gờ đê pê", "cpi": "xê pê i", "ceo": "xi i âu", "atm": "a tê em", "usd": "u ét đê",
-    "vnd": "việt nam đồng", "vnđ": "việt nam đồng", "eur": "ơ rô", "ai": "a i", "app": "áp", "online": "online",
-    "bđs": "bất động sản", "tp": "thành phố", "tp.hcm": "thành phố hồ chí minh", "tphcm": "thành phố hồ chí minh",
+    "vnd": "việt nam đồng", "vnđ": "việt nam đồng", "eur": "ơ rô", "ai": "a i", "app": "áp", "online": "on lai",
+    "bđs": "bất động sản", "tnhh": "trách nhiệm hữu hạn", "tp": "thành phố", "tp.hcm": "thành phố hồ chí minh", "tphcm": "thành phố hồ chí minh",
     "hcm": "hồ chí minh", "sjc": "ét gi xê", "pnj": "pê en gi", "doji": "đô gi", "btmc": "bê tê em xê",
     "cbre": "xê bê e rờ e", "savills": "sa vin", "cafef": "cà phê ép", "vnexpress": "vi en ếch prét", "vneconomy": "vi en i cô nô mi",
     "pvcombank": "pê vê com banh", "vietcombank": "việt com banh", "techcombank": "tếch com banh", "vietinbank": "viết tin banh",
@@ -35,11 +35,11 @@ WORDS = {
     "vinfast": "vin phát", "vinhomes": "vin hôm", "vingroup": "vin grúp", "vinamilk": "vi na min", "viettel": "viết ten",
     "fpt": "ép pê tê", "chatgpt": "chát gi pi ti", "openai": "âu pần a i", "claude": "cờ lốt", "canva": "can va", "capcut": "cáp cát",
     "evn": "e vê en", "ev": "i vi", "suv": "ét u vê", "toyota": "tô yô ta", "honda": "hon đa", "hyundai": "huyn đai",
-    "kia": "ki a", "mazda": "mát đa", "ford": "pho", "tesla": "tét la", "byd": "bê i đi", "wifi": "wai phai", "ok": "ô kê",
+    "mazda": "mát đa", "ford": "pho", "tesla": "tét la", "byd": "bê i đi", "wifi": "oai phai", "ok": "ô kê",
     # từ tiếng Anh người Việt dùng hằng ngày → đọc kiểu Việt cho tự nhiên (không chêm giọng Anh giữa câu Việt);
     # tên riêng / từ khó (Harvard, Zuckerberg…) vẫn đi đường giọng Anh chuẩn ở voice.py
-    "link": "linh", "links": "linh", "video": "vi đê ô", "videos": "vi đê ô", "clip": "cờ líp", "file": "phai", "files": "phai", "folder": "phôn đơ", "web": "wép", "website": "wép sai",
-    "style": "xờ tai", "zoom": "dum", "click": "cờ líc", "like": "lai", "share": "se", "comment": "còm men", "view": "viu",
+    "link": "linh", "links": "linh", "video": "vi đê ô", "videos": "vi đê ô", "clip": "cờ líp", "file": "phai", "files": "phai", "folder": "phôn đơ", "web": "uép", "website": "uép sai",
+    "style": "xì tai", "zoom": "dum", "click": "cờ líc", "like": "lai", "share": "se", "comment": "còm men", "view": "viu",
     "sale": "seo", "sales": "seo", "marketing": "ma két tinh", "content": "con ten", "livestream": "lai trim", "live": "lai",
     "email": "i meo", "mail": "meo", "metro": "mê trô", "flycam": "phờ lai cam", "sonnet": "xon nét", "cartoon": "ca tun",
     "logo": "lô gô", "trend": "tren", "follow": "phô lô", "studio": "xờ tu đi ô", "camera": "ca mê ra", "laptop": "láp tốp",
@@ -150,7 +150,16 @@ _RE_DOT3 = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")
 _RE_DOT2 = re.compile(r"^(\d{1,2})\.(\d{1,2})$")
 
 
+_TYLE = [False]        # câu đang nói về quy hoạch / bản vẽ → "1/500", "1/2000" là tỷ lệ, không phải ngày tháng
+_RE_TYLE = re.compile(r"(?i)quy hoạch|tỷ lệ|tỉ lệ|bản đồ|bản vẽ|mặt bằng")
+
+
 def _num_token(tok: str, prev: str) -> str | None:
+    m = re.match(r"^1/(\d{3,6}|\d{1,3}\.\d{3})$", tok)
+    if m:
+        n = int(m.group(1).replace(".", ""))
+        if n % 100 == 0 and prev != "tháng" and (n < 1900 or n > 2100 or _TYLE[0]):
+            return "một trên " + say_int(n)
     m = _RE_DOT3.match(tok)                                  # "30.11.2026" → ngày tháng năm
     if m and 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12:
         s = f"{say_int(int(m.group(1)))} tháng {say_int(int(m.group(2)))} năm {say_int(int(m.group(3)))}"
@@ -266,21 +275,60 @@ _SYM = {"+": "cộng", "=": "bằng", "×": "nhân", "≈": "khoảng", "~": "kh
 _SPLIT = re.compile(r"(\s+)")
 
 
+def _anh(core: list[str]) -> list[str | None]:
+    """từng từ của câu → cách đọc KIỂU VIỆT cho từ mượn tiếng Anh; None = để đường cũ quyết (tiếng Việt, số) ; "=" + từ = giữ nguyên cho giọng Anh
+    (tên riêng, cụm dài tiếng Anh). Người dùng chốt: từ thông dụng LUÔN Việt hoá, không chêm giọng Anh vào giữa câu."""
+    from . import viet_hoa as VH, voice_en as EN
+    lex = EN._lex()
+    sach = [re.sub(r"^\W+|\W+$", "", x) for x in core]
+    loai = [EN._en_word(x, lex) if re.fullmatch(r"[A-Za-z][A-Za-z'’-]*", x or "") else 0 for x in sach]
+    ngat = [bool(re.search(r"[,;:.!?…)”\"]$", x)) for x in core]
+    biet = lambda x: x.lower() in WORDS or x.lower() in VH.MUON or (x.lower().endswith("s") and (x.lower()[:-1] in VH.MUON or x.lower()[:-1] in WORDS))
+    ra: list[str | None] = [None] * len(core)
+    i = 0
+    while i < len(core):
+        if not (loai[i] or (sach[i] and biet(sach[i]))):
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(core) and not ngat[j] and (loai[j + 1] or (sach[j + 1] and biet(sach[j + 1]))):
+            j += 1
+        cum = sach[i:j + 1]
+        la = [x for x in cum if not biet(x)]
+        hoa = len(cum) >= 2 and all(x[0].isupper() or x.lower() in EN._GLUE for x in cum)
+        ca_cum = bool(la) and any(loai[n] == 2 for n in range(i, j + 1)) and (len(cum) >= 3 or hoa)   # cụm dài / tên riêng nhiều chữ
+        for n in range(i, j + 1):
+            x, k = sach[n], sach[n].lower()
+            if k in WORDS or (k in CASE_ONLY):
+                continue                                     # đường cũ đọc theo bảng
+            dau_cau = n == 0 or bool(re.search(r"[.!?…:]\W*$", core[n - 1]))
+            if ca_cum:
+                ra[n] = "=" + x if loai[n] else None
+            elif biet(x) or x.islower() or (dau_cau and x[1:].islower()):
+                ra[n] = VH.doc(x)
+        i = j + 1
+    return ra
+
+
 def tts_text(text: str) -> str:
     """câu kịch bản → lời đọc thuần chữ tiếng Việt cho TTS (giữ dấu câu để ngắt nghỉ)."""
     text = unicodedata.normalize("NFC", text)
     for k, v in PHRASES.items():
         text = re.sub(rf"(?i)(?<![\w-]){re.escape(k)}(?![\w-])", v, text)
+    _TYLE[0] = bool(_RE_TYLE.search(text))
     _SPORT[0] = bool(_RE_SPORT.search(text))
     text = re.sub(r"(?i)\b(số|thắng|thua|hòa|hoà|dẫn|bại|vs)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\b", r"\1 \2-\3", text)   # "tỷ số 2 - 1" → "2-1"
     text = re.sub(r"(\d[\d.,]*)\s*([^\d\s–—\-.,;:!?]{1,6}(?:/[^\d\s–—\-.,;:!?]{1,6})?)\s*[–—\-]\s*(\d[\d.,]*)\s*\2(?![\w/])", r"\1–\3\2", text)   # "50km/h–70km/h" → "50–70km/h"
     text = re.sub(r"(\d)\s*([–—])\s*(\d)", r"\1\2\3", text)          # "30 – 40%" → một token
     text = re.sub(r"(\d)\s+(%)", r"\1\2", text)
     out, prev = [], ""
-    for part in _SPLIT.split(text):
+    parts = _SPLIT.split(text)
+    anh = iter(_anh([p for p in parts if p and not p.isspace()]))
+    for part in parts:
         if not part or part.isspace():
             out.append(part)
             continue
+        va = next(anh)
         lead = re.match(r"^[\"“‘(\[«]*", part).group(0)
         trail = re.search(r"[\"”’)\]».,;:!?…]*$", part).group(0)
         core = part[len(lead):len(part) - len(trail)] if trail else part[len(lead):]
@@ -301,6 +349,8 @@ def tts_text(text: str) -> str:
                 rep = re.sub(rf"({_NUM})(?:,(\d+))?", lambda q: " " + say_dec(q.group(1), q.group(2)) + " ", core).strip()
                 rep = re.sub(r"\s+", " ", rep.replace("/", " trên ").replace("-", " "))
                 rep = re.sub(r"[A-Za-z]+", lambda q: (LETTER[q.group().lower()] if len(q.group()) == 1 and q.group().isupper() else _word(q.group()) or q.group()), rep)   # "CT2" → "xê tê hai" (không để TTS đoán thành "City")
+        elif core and va:
+            rep = va[1:] if va[0] == "=" else va
         elif core:
             rep = _word(core)
             if rep is None and "-" in core and not _has_vi(core):

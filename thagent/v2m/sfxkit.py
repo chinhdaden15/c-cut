@@ -121,7 +121,8 @@ def auto_events(tl) -> list[dict]:
     """SFX hiện đại sinh từ chính chuyển động của timeline (đỉnh âm = thời điểm hành động), ÍT mà có lực:
     chuyển cảnh → swoosh · chữ lớn mở đầu / câu kết / chữ lớn giữa cảnh → boom (+ riser dâng trước nếu có chỗ) ·
     thẻ, nhãn, mục, icon → blip (thưa) · số liệu → data · ảnh/clip khung nhỏ, tuyến vẽ, camera đi xa → swoosh.
-    Không thay SFX khai báo tay (bỏ sự kiện tự động trong ±0,3s quanh SFX tay). Mật độ ≤ 0,45/giây, swoosh chuyển cảnh cách nhau ≥ 2,5s."""
+    Không thay SFX khai báo tay (bỏ sự kiện tự động trong ±0,3s quanh SFX tay). Danh sách này còn qua events() → thagent/tieng.py:
+    mọi tiếng chuyển cảnh / quét bị bỏ, phần còn lại lọc thưa."""
     from .render import camera_at
     have = set(manifest())
     R = lambda modern, old: modern if modern in have else old          # kho chưa có bộ hiện đại → vai trò cũ
@@ -229,38 +230,21 @@ def auto_events(tl) -> list[dict]:
     return out
 
 
-LIGHT = {"blip", "pop", "click", "tick", "data", "camera", "typing", "swish"}
-SWEEP = {"swoosh", "whoosh", "glitch", "transition"}
-HEAVY = {"boom", "impact", "flash"}
-
-
 def events(tl) -> list[dict]:
-    """MỌI SFX của bản dựng (khai báo trong cảnh + tự động theo chuyển động) sau khi lọc thưa — nghe dễ chịu, không dồn:
-    âm nhẹ (thẻ / mục / số) cách nhau ≥ 1,2s · gió chuyển cảnh ≥ 4s · cú đập ≥ 5s · tổng ≤ 0,4/giây (bỏ âm nhẹ trước).
-    SFX chỉ đích danh file (sfx: "...") của người dùng / Claude giữ nguyên."""
+    """MỌI SFX của bản dựng (khai báo trong cảnh + tự động theo chuyển động) sau khi lọc theo luật chung thagent/tieng.py:
+    chuyển cảnh im lặng, chỉ còn tiếng nhỏ ở điểm nhấn thật, thưa.
+    SFX chỉ đích danh file (sfx: "...") của người dùng giữ nguyên."""
+    from .. import tieng as TG
     ev = [dict(e) for sc in tl.scenes for e in sc.get("audio_events", [])]
     if tl.theme.get("sfx_auto", True):
         ev += auto_events(tl)
-    ev.sort(key=lambda e: float(e["t"]))
 
     def role(e):
         return e.get("role") or (e["sfx"][5:] if str(e.get("sfx", "")).startswith("role:") else None)
-    keep, last = [], {}
-    for e in ev:
-        r, t = role(e), float(e["t"])
-        if r is None or r == "riser":
-            keep.append(e); continue
-        g = "light" if r in LIGHT else "sweep" if r in SWEEP else "heavy" if r in HEAVY else r
-        gap = {"light": 1.2, "sweep": 4.0, "heavy": 5.0}.get(g, 1.0)
-        if t - last.get(g, -99) < gap or any(abs(t - float(o["t"])) < 0.25 for o in keep):
-            continue
-        last[g] = t
-        keep.append(e)
-    cap = max(2, int(tl.duration * 0.4))
-    if len(keep) > cap:
-        order = sorted(keep, key=lambda e: (role(e) in LIGHT, role(e) in SWEEP, float(e["t"])))
-        drop = {id(e) for e in order[cap:]}
-        keep = [e for e in keep if id(e) not in drop]
+    keep = TG.loc(ev, float(tl.duration), lambda e: e["t"], lambda e: role(e) or "", lambda e: role(e) is None)
     for e in keep:
         e.pop("k", None)
+        r = role(e)
+        if r is not None:
+            e["gain_db"] = float(e.get("gain_db") if e.get("gain_db") is not None else (manifest().get(r) or {}).get("gain_db", -16)) + TG.giam(r)
     return keep

@@ -1,6 +1,6 @@
 ---
 name: voice-to-motion
-version: 1.9.5
+version: 1.9.6
 description: Dựng hoặc chỉnh sửa video motion graphic minh họa từ voice thu sẵn, ưu tiên tiếng Việt và bất động sản. Dùng khi người dùng yêu cầu biến file voice/audio thành video giải thích, infographic động, bản đồ/sơ đồ có diễn hoạt hoặc sửa một đoạn của video đã dựng. Tự phân tích, lập storyboard nội bộ, dựng, kiểm tra và xuất final mà không dừng duyệt. Không tự kích hoạt để tạo voice từ kịch bản, phân tích mẫu đơn thuần hoặc xây app khi chưa được yêu cầu.
 ---
 
@@ -70,7 +70,7 @@ quầng / hạt sáng, mạch điện, emoji. Chuyển cảnh mặc định "whi
 **Chữ động mới:** `s.mg("headline"|"scramble"|"drum"|"flipstack"|"spring", t0, t1, …, at=[giây từng từ])` — xem talking-head-mg2.md (scramble chỉ cho video công nghệ); thay cho chữ nhấn tĩnh ở câu mang ý (1–2 lần / phút).
 **Nhắc tên web / app / hãng / nhân vật → TƯ LIỆU THẬT làm motion graphic (bắt buộc khi được nhắc):** `python -m thagent.tools brand <dự-án> <url trang chủ>` (logo chính thức + icon + ảnh đại diện + màu thương hiệu → assets_web/brand_x/, Read sheet.jpg), `tools webshot <dự-án> <url>` (ảnh chụp trang thật), `tools paper <dự-án> <ảnh nhân vật>` (xoá nền → sticker giấy viền trắng; người tự cắt ngang THẮT LƯNG — chỉ thêm `full` khi dáng đẹp). Dựng bằng mg2 / s.mg kind `brand` (logo bật trong ô sáng màu hãng), `webpage` (trang thật trong khung trình duyệt; nói tới MỘT MỤC NHỎ → `mark` + `at` = camera từ giao diện chính ĐẨY VÀO đúng mục đó rồi khoanh, làm tối phần còn lại), `paper` (nhân vật sticker giấy + băng nhãn tên) — xem talking-head-mg2.md. Ảnh nhân vật lấy ảnh THẬT của đúng người (báo, trang chính thức, Wikimedia), ghi nguồn.
 **Không đè dính:** icon, shape, ảnh, nhãn minh hoạ KHÔNG chồng / chạm nhau (chừa ≥ 24px); vật chuyển động (xe, mũi tên, con trỏ) dừng TRƯỚC vật đích, xuất phát SAU vật nguồn; nhãn nằm hẳn ngoài khung / vòng của icon. Xem ảnh tĩnh lúc vào, giữa và cuối chuyển động.
-**Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, 6–12 âm nhẹ / phút, âm phản ứng vào khoảng ngừng sau câu chốt; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
+**Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, ≤ 10 âm nhẹ / phút, chuyển cảnh im lặng; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
 
 **Motion Graphics bố cục + chuyển động (v1.4.0, ưu tiên)**: cho số liệu, liệt kê, so sánh, câu hỏi, tài liệu, thông báo… dùng `s.mg(kind, t0, t1, …)` (mẫu dùng chung với Talking Head — định dạng `.claude/shared/schemas/talking-head-mg2.md`; bg mặc định "none" để thấy nền cảnh) thay vì tự xếp khối rời; `at=[giây…]` để từng mục hiện đúng lúc nói; `kind="custom"` khi cần thiết kế riêng theo chủ đề (html/css/GSAP). Mỗi video ≥ 3 mẫu khác nhau, không lặp liền nhau. **Cảnh hoạt hình toàn khung đúng lời (v1.6.0):** `mapdraw` (vẽ bản đồ + ghim + tuyến), `tech` (chip + mạch công nghệ), `prompt` (gõ lệnh → ra video), `devices` (điện thoại + laptop), `pipeline` (vào → xử lý → ra), `kinetic` (chữ động) — xem `references/engagement.md` §2b; app chặn video chỉ có icon.
 **Nền + màu do app chọn (look)**: nền gần đen + ánh sáng mềm (đèn rọi từ trên, vệt sáng chéo lướt chậm, hạt phim; lưới / chấm chỉ quanh giữa khung rồi tan dần — không rải hình trang trí), thẻ kính, chữ nhấn gradient dọc; chữ / thẻ / icon / số / đường nối app dựng lại bằng HyperFrames (GSAP) lúc xuất, bố cục vẫn do kit đo. KHÔNG tự đặt mã màu nền / tone / kiểu nền. Không dùng nền nhiều chi tiết (skyline, nến chứng khoán, mạch…) — rối, khó đọc chữ.
@@ -88,7 +88,7 @@ quầng / hạt sáng, mạch điện, emoji. Chuyển cảnh mặc định "whi
 
 **Đầu vào**: file âm thanh (mp3, wav, m4a, aac, flac, ogg) dựng bình thường; **file video** (mp4, mov, mkv…) → chỉ lấy tiếng (`init` tách audio, bỏ hình) khi người dùng chọn Voice to Motion.
 
-**SFX** (`references/sound-design.md`): kho riêng `assets/sfx_v2m` (âm thật từ thư viện của người dùng, 15 vai trò); mặc định renderer tự gắn SFX theo chuyển động thật của từng bản, có thể khai báo tay theo vai trò.
+**SFX** (`references/sound-design.md`): kho riêng `assets/sfx_v2m` (âm thật từ thư viện của người dùng, 15 vai trò); chuyển cảnh IM LẶNG, renderer chỉ giữ vài tiếng nhỏ ở điểm nhấn thật (cách nhau ≥ 3 s, `thagent/tieng.py`), có thể khai báo tay theo vai trò.
 
 **Voice** (`references/voice-cleanup.md`): mặc định làm sạch như Talking Head — `clean` cắt vấp, lắp bắp, từ đệm, khoảng lặng thừa (giữ nguyên nội dung và thứ tự câu); “giữ nguyên voice” → `restore`. Tăng/giảm tốc: `speed <dự-án> 1.1` (giọng giữ cao độ).
 
@@ -194,7 +194,7 @@ Gắn chuyển động vào thời điểm voice nhắc ý; dành đủ thời g
 
 Giữ voice làm lớp ưu tiên. Không đổi cao độ/âm sắc giọng; chỉnh nhịp chỉ qua `clean` (cắt vấp/lặng) và `speed` (khi được yêu cầu). Luôn giữ bản gốc.
 
-Gắn SFX vào sự kiện có chủ đích: bắt đầu chuyển cảnh, đối tượng đến vị trí, từ khóa nhấn, đường nối hoàn tất. Chọn âm thanh có quyền sử dụng và đã kiểm tra. Không gắn SFX vào mọi từ hoặc mọi đối tượng. Để khoảng nghỉ và tự động giảm nhạc nền dưới voice nếu dùng nhạc. Kiểm tra peak, clipping và chồng âm; không khẳng định cân bằng âm nghe tốt chỉ từ waveform.
+Gắn SFX rất thưa vào điểm nhấn thật: số chạm đích, từ khóa chốt, đường nối hoàn tất; KHÔNG gắn vào chuyển cảnh. Chọn âm thanh có quyền sử dụng và đã kiểm tra. Không gắn SFX vào mọi từ hoặc mọi đối tượng. Để khoảng nghỉ và tự động giảm nhạc nền dưới voice nếu dùng nhạc. Kiểm tra peak, clipping và chồng âm; không khẳng định cân bằng âm nghe tốt chỉ từ waveform.
 
 Chưa có xác minh nghe trực tiếp SFX của bốn video tham khảo. Coi whoosh/click/pop/impact là đề xuất thiết kế, không phải bản sao âm thanh đã nhận dạng. Nếu môi trường không nghe được, kiểm tra kỹ thuật được đến đâu ghi rõ đến đó, không bịa nhận định âm sắc.
 
@@ -206,7 +206,7 @@ Chưa có xác minh nghe trực tiếp SFX của bốn video tham khảo. Coi wh
 - Bản đồ: nhãn có `lod`; tên tuyến dùng `routelabel`; tuyến đang nói nổi bật, tuyến cũ giảm nhấn; hai tuyến gần nhau khác ≥ 2 thuộc tính.
 - Chữ trên bản đồ/ảnh: `plate: "auto"`. Không hộp màu gần nền.
 - Không biểu đồ/cột gợi tỷ lệ khi không có số; không sơ đồ vòng khi quan hệ không phải vòng; không trình bày lời quảng bá như lời chứng thực khách hàng.
-- SFX theo vai trò (click điểm đến, whoosh chuyển vùng, impact thông điệp), không cho mọi từ.
+- SFX thưa, chỉ ở điểm nhấn (click điểm đến, impact thông điệp); chuyển cảnh / chuyển vùng im lặng.
 
 ### 7. Tự kiểm tra, sửa, xuất
 

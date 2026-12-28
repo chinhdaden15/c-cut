@@ -42,6 +42,23 @@ class Ctx:
         pl = self.project.plan
         if f and pl is not None and (pl.width, pl.height) != (int(f[0]), int(f[1])):
             pl.width, pl.height = int(f[0]), int(f[1])
+        if pl is not None:
+            for ds in (pl.mg, pl.mg2, pl.hf, pl.stage, pl.callouts, pl.layouts):
+                for i, x in enumerate(ds or []):
+                    ds[i] = self._du_duong_dan(x)
+
+    def _du_duong_dan(self, x):
+        """kế hoạch chỉ ghi tên ảnh / clip ("logo_zara.png", "assets_web/…") → đường dẫn đầy đủ trong dự án (trước đây cảnh logo ra trống)."""
+        if isinstance(x, dict):
+            return {k: self._du_duong_dan(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [self._du_duong_dan(v) for v in x]
+        if isinstance(x, str) and len(x) < 300 and x.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".mp4", ".mov", ".webm")) \
+                and "\n" not in x and not Path(x).is_absolute() and "://" not in x:
+            for q in (self.dir / x, self.dir / "assets_web" / x):
+                if q.is_file():
+                    return str(q.resolve())
+        return x
 
     def save(self):
         self.fit_frame()

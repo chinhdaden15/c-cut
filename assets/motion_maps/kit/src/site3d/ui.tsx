@@ -1,5 +1,5 @@
 import React from "react";
-import { BACK, fitDisplay, FONT, gradText, INOUT, leadText, OUT, prog, SAFE, textW } from "../lib";
+import { BACK, fitDisplay, FONT, gradText, INOUT, leadText, neo, OUT, prog, SAFE, textW } from "../lib";
 import { P2 } from "./engine";
 
 export type Theme3 = { main: string; hi: string; box: [string, string]; grad: string };
@@ -18,13 +18,13 @@ export const PinCard: React.FC<{ pj: PJ; at: [number, number, number]; t: number
       <ellipse cx={q[0]} cy={q[1]} rx={13 * k1} ry={8 * k1} fill="#fff" opacity={1 - out} /><ellipse cx={q[0]} cy={q[1]} rx={7 * k1} ry={4.4 * k1} fill={gold ? "#e0a12c" : th.main} opacity={1 - out} />
       <line x1={q[0]} y1={q[1]} x2={q[0] + (cx - q[0]) * k2 * 0.6} y2={q[1] + (sy - q[1]) * k2} stroke="#fff" strokeWidth={3.5} strokeLinecap="round" opacity={0.95} style={{ filter: "drop-shadow(0 2px 5px rgba(0,0,0,.6))" }} />
     </svg>
-    <div style={{ position: "absolute", left: cx - W / 2, top, width: W, height: H, clipPath: `inset(-70px ${(1 - k3) * 50}% -20px ${(1 - k3) * 50}%)`, opacity: k3 > 0.01 ? 1 : 0 }}>
+    <div style={{ ...neo(cx - W / 2, top), width: W, height: H, clipPath: `inset(-70px ${(1 - k3) * 50}% -20px ${(1 - k3) * 50}%)`, opacity: k3 > 0.01 ? 1 : 0 }}>
       <div style={{ position: "absolute", inset: 0, borderRadius: 14, background: `linear-gradient(165deg, ${g1} 0%, ${g0} 100%)`, border: `2px solid ${gold ? "#ffe6a8" : "rgba(190,220,255,.85)"}`, boxShadow: `0 16px 34px rgba(0,12,40,.5), 0 0 26px ${g1}66, inset 0 1px 0 rgba(255,255,255,.55)`, overflow: "hidden" }}>
         <div style={{ position: "absolute", top: -40, bottom: -40, width: 70, left: -110 + (W + 220) * prog(t, a + 0.7, 0.9, INOUT), transform: "rotate(18deg)", background: "linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)" }} />
         <div style={{ position: "absolute", left: 0, right: 0, top: 13, textAlign: "center", fontFamily: FONT, fontWeight: 500, fontSize: 25, lineHeight: "32px", color: "rgba(255,255,255,.92)", transform: `translateY(${(1 - k3) * 18}px)` }}>{lead}</div>
         <div style={{ position: "absolute", left: 0, right: 0, top: 44, textAlign: "center", fontFamily: FONT, fontWeight: 800, fontSize: big, lineHeight: `${big + 14}px`, color: "#fff", whiteSpace: "nowrap", transform: `translateY(${(1 - k3) * 30}px)`, textShadow: "0 2px 6px rgba(0,10,40,.45)" }}>{main}</div>
       </div>
-      {dist && <div style={{ position: "absolute", left: "50%", top: -38, transform: `translateX(-50%) scale(${prog(t, a + 0.65, 0.4, BACK) * (1 - out)})`, background: "#fff", color: th.box[0], borderRadius: 30, padding: "2px 20px", fontFamily: FONT, fontWeight: 800, fontSize: 28, lineHeight: "40px", whiteSpace: "nowrap", boxShadow: "0 6px 16px rgba(0,0,0,.4)" }}>{dist}</div>}
+      {dist && <div style={{ position: "absolute", left: "50%", top: -38, transform: `translateX(-50%)`, opacity: prog(t, a + 0.65, 0.4, BACK) * (1 - out), background: "#fff", color: th.box[0], borderRadius: 30, padding: "2px 20px", fontFamily: FONT, fontWeight: 800, fontSize: 28, lineHeight: "40px", whiteSpace: "nowrap", boxShadow: "0 6px 16px rgba(0,0,0,.4)" }}>{dist}</div>}
     </div>
   </>;
 };
@@ -35,7 +35,7 @@ export const Headline: React.FC<{ t: number; a: number; b: number; left?: string
   return <div style={{ position: "absolute", left: SAFE.l, width: W, top: y, textAlign: "center", opacity: 1 - o, transform: `translateY(${-30 * o}px)` }}>
     {(left || right) && <div style={{ display: "flex", justifyContent: "center", gap: 22, height: 62, ...leadText, fontSize: 50, lineHeight: "62px" }}><span style={{ opacity: kl, transform: `translateX(${(1 - kl) * -70}px)`, whiteSpace: "nowrap" }}>{left}</span>{right && <span style={{ opacity: kl, transform: `translateX(${(1 - kl) * 70}px)`, whiteSpace: "nowrap" }}>{right}</span>}</div>}
     <div style={{ position: "relative", height: fs * 1.42, whiteSpace: "nowrap" }}>
-      {ch.map((c, i) => { const k = prog(t, a + 0.15 + i * 0.028, 0.55); return <span key={i} style={{ ...gradText(g), display: "inline-block", whiteSpace: "pre", fontSize: fs, lineHeight: 1.42, transform: `translateY(${(1 - k) * 60}px) scale(${1.25 - 0.25 * k})`, opacity: k }}>{c}</span>; })}
+      {ch.map((c, i) => { const k = prog(t, a + 0.15 + i * 0.028, 0.55); return <span key={i} style={{ ...gradText(g), display: "inline-block", whiteSpace: "pre", fontSize: fs, lineHeight: 1.42, transform: `translateY(${(1 - k) * 60}px)`, opacity: k }}>{c}</span>; })}
       <div style={{ position: "absolute", inset: 0, ...gradText(g), fontSize: fs, lineHeight: 1.42, letterSpacing: "0.012em", filter: "none", backgroundImage: `linear-gradient(105deg, transparent ${sweep * 130 - 30}%, rgba(255,255,255,.95) ${sweep * 130 - 18}%, transparent ${sweep * 130 - 6}%)`, opacity: sweep > 0 && sweep < 1 ? 0.9 : 0 }}>{main}</div>
     </div>
     {accent && <div style={{ ...leadText, fontSize: 62, lineHeight: "76px", marginTop: /[ẠẶẬẸỆỊỌỘỢỤỰỴ]/i.test(main) ? 2 : -34, color: "#fff", opacity: prog(t, a + 0.55, 0.5), transform: `translateX(${(1 - prog(t, a + 0.55, 0.7)) * 50}px)`, textShadow: "0 3px 10px rgba(0,0,0,.9), 0 0 26px rgba(0,0,0,.6)" }}>{accent}</div>}
@@ -58,7 +58,7 @@ export const SpecTree: React.FC<{ t: number; a: number; b: number; root: string;
   if (t < a || t > b) return null; const o = prog(t, b - 0.3, 0.3); const kr = prog(t, a, 0.5, BACK); const X0 = 128, bx = 250, bw = SAFE.r - bx, bh = 172, gap = 34; const rw = textW(root, 44) + 70; const last = items.reduce((m, it, i) => (t >= it.at ? i : m), -1);
   return <div style={{ position: "absolute", inset: 0, opacity: 1 - o }}>
     <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>{items.map((it, i) => { const yy = y + 130 + i * (bh + gap) + bh / 2; const k = prog(t, it.at - 0.3, 0.45, INOUT); const len = yy - y - 86 + bx - X0; return <path key={i} d={`M${X0} ${y + 86}V${yy - 26}Q${X0} ${yy} ${X0 + 26} ${yy}H${bx}`} fill="none" stroke={i === last ? th.hi : "rgba(255,255,255,.8)"} strokeWidth={5} strokeDasharray={len} strokeDashoffset={len * (1 - k)} opacity={k > 0 ? 1 : 0} />; })}</svg>
-    <div style={{ position: "absolute", left: SAFE.l, top: y, height: 86, width: rw, borderRadius: 16, background: `linear-gradient(165deg, ${th.box[1]}, ${th.box[0]})`, border: "2px solid rgba(200,225,255,.9)", boxShadow: "0 14px 34px rgba(0,10,40,.5)", transform: `scale(${kr})`, transformOrigin: "0 50%", fontFamily: FONT, fontWeight: 800, fontSize: 44, lineHeight: "82px", color: "#fff", textAlign: "center" }}>{root}</div>
+    <div style={{ position: "absolute", left: SAFE.l, top: y, height: 86, width: rw, borderRadius: 16, background: `linear-gradient(165deg, ${th.box[1]}, ${th.box[0]})`, border: "2px solid rgba(200,225,255,.9)", boxShadow: "0 14px 34px rgba(0,10,40,.5)", opacity: kr, transform: `translateX(${(1 - kr) * -40}px)`, fontFamily: FONT, fontWeight: 800, fontSize: 44, lineHeight: "82px", color: "#fff", textAlign: "center" }}>{root}</div>
     {items.map((it, i) => { const k = prog(t, it.at, 0.5), c = prog(t, it.at + 0.05, 0.75); const on = i === last; const v = (it.v * c).toFixed(it.dec ?? 0).replace(".", ","); return k > 0 && <div key={i} style={{ position: "absolute", left: bx, top: y + 130 + i * (bh + gap), width: bw, height: bh, borderRadius: 20, overflow: "hidden", background: "linear-gradient(120deg, rgba(8,28,72,.90), rgba(14,52,120,.74))", border: `3px solid ${on ? th.hi : "rgba(170,205,255,.5)"}`, boxShadow: on ? `0 0 34px ${th.hi}77, 0 18px 40px rgba(0,8,30,.5)` : "0 14px 30px rgba(0,8,30,.4)", transform: `translateX(${(1 - k) * 90}px)`, opacity: k, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 38px", boxSizing: "border-box" }}>
       <span style={{ fontFamily: FONT, fontWeight: 700, fontSize: 36, lineHeight: "48px", color: "rgba(255,255,255,.95)" }}>{it.label}</span><span style={{ ...gradText(on ? "gold" : "blue"), fontSize: 106, lineHeight: 1.4, whiteSpace: "nowrap" }}>{v}<span style={{ fontSize: 58 }}> {it.unit}</span></span></div>; })}
   </div>;

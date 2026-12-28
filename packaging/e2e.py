@@ -226,6 +226,133 @@ def _vi_caps():
     return f"{len(cases)} câu"
 
 
+@case("common", "chữ không giật: phụ đề Talking Head đứng yên khi thêm từ, nói nhanh không nháy cụm; khuôn Motion Maps không phóng to thu nhỏ chữ, không cắt loé")
+def _chu_yen():
+    import re
+    from thagent import captions_th as CAP
+    full = "Phụ đề này *đứng yên* từ đầu"
+    ws = full.split(); truoc = None
+    for n in range(1, len(ws) + 1):
+        a = CAP.sprite(" ".join(ws[:n]), True, 99, full)[..., 0] > 0.9
+        assert truoc is None or (a.shape == truoc.shape and a[truoc].all() and a.sum() > truoc.sum()), f"dòng phụ đề xê dịch khi thêm từ thứ {n}"
+        truoc = a
+    # nói rất nhanh: cụm 2 từ dưới 0,8 giây phải được nhập lại
+    tu = [(i * 6, i * 6 + 5, w) for i, w in enumerate("ta nói nhanh quá thì chữ cũng không được nháy liên tục".split())]
+    cks = [[[x] for x in tu[i:i + 2]] for i in range(0, len(tu), 2)]
+    sau, _ = CAP._nhap_ngan(cks, None, 30, 22)
+    assert len(sau) < len(cks) and [x[2] for c in sau for w in c for x in w] == [x[2] for x in tu], f"nhập cụm sai: {sau}"
+    src = REPO / "assets" / "motion_maps" / "kit" / "src"
+    for f in [*src.glob("*.tsx"), *(src / "kit").glob("*.tsx"), *(src / "site3d").glob("*.tsx")]:
+        x = f.read_text(encoding="utf-8")
+        nay = [b for b in re.findall(r"Easing\.bezier\(([^)]*)\)", x) if any(float(v) > 1 for v in b.split(",")[1::2])]
+        assert not nay, f"{f.name}: đường chuyển động nảy quá đích {nay}"
+        assert not re.search(r"<Sweep|scale\(\$\{1\.\d+ - 0\.\d+ \* (p2|k)\}", x), f"{f.name}: còn vệt loé / chữ phóng to thu nhỏ"
+    assert "<NenMap" in (src / "DuAn.tsx").read_text(encoding="utf-8")
+    # phụ đề dẫn và chữ nhấn cùng hiện: hai dòng không đè nhau, cả khung ngang lẫn dọc (khung ngang từng đè)
+    import numpy as np
+    from thagent import render as R, schema as SC
+    for W, H in ((1920, 1080), (1080, 1920)):
+        R.use_frame(W, H, True)
+        g = SC.TextGroup.model_validate({"id": f"g{W}", "start": 15, "end": 65, "zone": "chest", "spans": [
+            {"text": "I launched my", "size": 130, "delay_frames": 3, "style": "neon"}, {"text": "brand design", "size": 130, "delay_frames": 20, "style": "neon"}]})
+        cp = [(0, 32, "Two years ago")]
+        pos = {g.id: (W / 2, H * 0.6)}
+        neo = [{"face_bottom": 0.46, "face_h": 0.28}] * 80
+        cur, sh = R.caption_with(cp, [g], pos, 28, neo, H, W, (1.0, 0.5, 0.4), False, [g])
+        A = np.zeros((H, W, 4), np.float32); B = A.copy()
+        CAP.draw_at(A, cur); R.draw_group(B, g, 28, pos[g.id][0], pos[g.id][1] + sh.get(g.id, 0))
+        de = int(((A[..., 3] > 0.6) & (B[..., 3] > 0.6)).sum())
+        assert A.any() and B.any() and de < 150, f"phụ đề đè chữ nhấn ở khung {W}x{H}: {de} điểm ảnh"
+    return f"{len(ws)} bước thêm từ · {len(cks)} → {len(sau)} cụm"
+
+
+@case("common", "Talking Head giữ mặt người nói: đồ hoạ lúc đang nói → người vào ô, chỉ khúc đọc kịch bản mới phủ kín; khúc cụp mắt phải được kết luận")
+def _giu_mat():
+    from types import SimpleNamespace as NS
+    from thagent import giu_mat as GM, layouts as LY, mg2 as M2
+    from thagent.schema import EditSegment, Plan
+    d = WORK / "giu_mat"; (d / "work").mkdir(parents=True, exist_ok=True)
+    for f in d.rglob("*.json"):
+        f.unlink()
+    g = [{"t": i * 0.5, "face": True, "cam": not 20 <= i < 32, "down": 20 <= i < 32} for i in range(80)]      # 10–16 s cụp mắt trong lúc nói
+    (d / "work" / "gaze.json").write_text(json.dumps(g), encoding="utf-8")
+    words = [{"source_start": i * 0.4, "source_end": i * 0.4 + 0.35, "text": "từ"} for i in range(98)]
+    kq = {}
+    for W, H in ((1080, 1920), (1920, 1080)):
+        pl = Plan(); pl.width, pl.height = W, H
+        pl.segments = [EditSegment(id="s0", source_in=0.0, source_out=40.0, reason="", order=0)]
+        pl.mg2 = [{"id": "a", "kind": "m_number", "start": 180, "end": 270, "value_to": 5}, {"id": "b", "kind": "m_steps", "start": 300, "end": 480, "items": ["x", "y"]}]
+        (d / "work" / "gaze_override.json").unlink(missing_ok=True)
+        GM.doi_khung(pl, d)
+        assert all(s.get("khung") for s in pl.mg2), f"{W}x{H}: đồ hoạ còn che kín mặt lúc đang nói"
+        assert not GM.che_mat(pl) and any("chưa kết luận" in m for _, m in GM.check(pl, words, d)), "khúc cụp mắt không bị hỏi lại"
+        for s in pl.mg2:                                    # ô người nói và vùng đồ hoạ không đè nhau, đều nằm trong khung
+            k = s["khung"]; x, y, w, h, _ = LY.hop(k["shape"], k["corner"], W > H); a, b, c, e = LY.vung(k["shape"], k["corner"], W > H)
+            assert x + w <= a or c <= x or y + h <= b or e <= y, f"ô {k} đè vùng đồ hoạ"
+            assert min(x, y, a, b) >= 60 and max(x + w, c) <= W - 60 and max(y + h, e) <= H - 60, f"{k} ra ngoài khung"
+        for kind, kin in (("read", True), ("action", False), ("talk", False)):
+            (d / "work" / "gaze_override.json").write_text(json.dumps([{"t0": 10, "t1": 16, "kind": kind}]), encoding="utf-8")
+            GM.doi_khung(pl, d)
+            assert bool(pl.mg2[1].get("khung")) != kin and pl.mg2[0].get("khung"), f"{kind}: phủ kín sai"
+            assert M2.full(pl.mg2[1]) == kin and not [m for _, m in GM.check(pl, words, d)], f"{kind}: {GM.check(pl, words, d)}"
+        kq[f"{W}x{H}"] = [L["shape"] for L in pl.layouts]
+    # hai ô sát nhau: trượt thẳng, không bung ra toàn khung giữa chừng
+    import numpy as np
+    pl.layouts = [{"kind": "pip", "shape": "portrait", "corner": "tl", "start": 30, "end": 90, "bg": "beam"},
+                  {"kind": "pip", "shape": "landscape", "corner": "tl", "start": 94, "end": 180, "bg": "navy_beam"}]
+    assert all(LY.at(pl, f)[1] == 1.0 for f in range(60, 150)) and LY.at(pl, 31)[1] < 0.2 and LY.at(pl, 179)[1] < 0.2, "ô bung ra giữa hai cảnh liền nhau"
+    # đồ hoạ chỉ hiện khi ô người nói đã về chỗ — không lướt ngang mặt lúc ô đang thu / trượt / bung
+    hd = lambda f: LY.hien_do_hoa(pl, f, *LY.at(pl, f))
+    assert hd(33) == 0 and hd(60) == 1 and hd(97) < 0.05 and hd(130) == 1 and hd(177) == 0, [round(hd(f), 2) for f in (33, 60, 97, 130, 177)]
+    nen, den = np.zeros((1080, 1920, 3), np.float32), np.ones((1080, 1920), np.float32)
+    rong = []
+    for f in range(90, 116, 2):
+        a2 = LY.apply(pl, f, nen, den)[1]; xs = np.where(a2.max(0) > 0.5)[0]; rong.append(int(xs[-1] - xs[0]))
+    assert max(rong) < 900 and max(abs(q - p) for p, q in zip(rong, rong[1:])) < 220, f"ô đổi cỡ đột ngột {rong}"
+    (d / "work" / "luat_th.json").unlink(missing_ok=True); (d / "renders").mkdir(exist_ok=True); (d / "renders" / "cu.mp4").write_bytes(b"x")
+    pl.mg2[0].pop("khung", None)
+    assert not GM.doi_khung(pl, d) and not pl.mg2[0].get("khung"), "dự án đã xuất bằng bản cũ bị đổi cách dựng"
+    return str(kq)
+
+
+@case("common", "tiếng hiệu ứng mọi skill: chuyển cảnh im lặng, tiếng thưa ở điểm nhấn; âm người dùng chỉ đích danh giữ nguyên")
+def _tieng():
+    import wave
+    from types import SimpleNamespace as NS
+    from thagent import explainer as X, tieng as TG
+    from thagent.review import sfx as RS
+    from thagent.v2m import sfxkit as K
+    xau = ["whoosh", "swoosh", "swish", "riser", "glitch", "transition", "flash", "tick", "typing"]
+    def thua(ts, dur, ten):
+        ts = sorted(ts)
+        assert all(b - a >= TG.GAP - 0.35 for a, b in zip(ts, ts[1:])) and len(ts) <= dur / TG.MOI_GIAY, f"{ten}: tiếng quá dày {ts}"
+    # Cartoon
+    ev = [{"t": i * 0.8, "sfx": (xau + ["pop", "success", "stamp"])[i % 12]} for i in range(70)]
+    pl = X._sfx_plan(ev, 60.0)
+    assert pl and not [p for p in pl if any(Path(p["path"]).name.startswith(x) for x in xau)], "Cartoon còn tiếng chuyển cảnh"
+    thua([p["t"] for p in pl], 60, "Cartoon")
+    # Text to Video / Voice to Motion
+    sc = [{"id": f"s{i}", "start_s": i * 4.0, "audio_events": [{"t": i * 4.0, "role": "swoosh"}, {"t": i * 4.0 + 1.5, "role": "pop"}]} for i in range(12)]
+    sc[3]["audio_events"].append({"t": 13.7, "sfx": "pop_03"})
+    tl = NS(scenes=sc, theme={"sfx_auto": False}, duration=48.0)
+    k = K.events(tl)
+    assert any(e.get("sfx") == "pop_03" for e in k) and not [e for e in k if e.get("role") in xau]
+    thua([e["t"] for e in k if e.get("role")], 48, "Text to Video")
+    # Motion Maps: lệnh trộn bỏ whoosh / air
+    d = WORK / "tieng"; d.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(d / "v.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(b"\0\0" * 48000 * 24)
+    (d / "sfx.json").write_text(json.dumps([[1, "whoosh_0", 0.3], [2, "air_1", 0.3], [6, "tap_0", 0.3], [7, "glass_0", 0.3], [14, "tap_1", 0.3], [22.5, "end_0", 0.4]]))
+    r = subprocess.run([sys.executable, str(REPO / ".claude/skills/motion-maps/scripts/mix_sfx.py"), str(d / "v.wav"), str(d / "sfx.json"), str(d / "o.wav"),
+                        str(REPO / "assets/motion_maps/kit/public/sfx_soft")], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.startswith("3 sfx"), r.stdout + r.stderr
+    import soundfile as sf
+    import numpy as np
+    y, sr = sf.read(str(d / "o.wav")); y = np.abs(y if y.ndim == 1 else y.max(1))
+    assert y[: 5 * sr].max() < 1e-4 < y[6 * sr: 8 * sr].max(), "đoạn chuyển cảnh vẫn có tiếng"
+    return f"Cartoon {len(ev)} → {len(pl)} · Text to Video {24 + 1} → {len(k)} · Motion Maps 6 → 3"
+
+
 @case("common", "bản quyền skill: mọi skill bán (Talking Head, Review, Voice to Motion) bị chặn khi chưa mua/không có lượt thử, mã giả bị từ chối")
 def _license():
     import base64
@@ -622,6 +749,50 @@ def _en_names():
     seg = EN.split_mixed("Zuckerberg ra mắt Thefacebook.")
     assert ("en", "Zuckerberg") in seg, f"tên lạ bị giao cho VieNeu: {seg}"
     return f"{len(letters)} tên chữ cái không lọt vào tên riêng · {seg}"
+
+
+@case("common", "Talking Head: kế hoạch chỉ ghi tên ảnh logo → app tự tìm trong dự án, không ra cảnh trống")
+def _logo_path():
+    from thagent import pipeline as PL, schema as SC
+    p = PL.PROJECTS / "e2e_logo"
+    shutil.rmtree(p, ignore_errors=True)
+    (p / "assets_web").mkdir(parents=True)
+    (p / "assets_web" / "logo_x.png").write_bytes(b"x")
+    c = PL.Ctx("e2e_logo")
+    c.project.plan = SC.Plan(mg2=[{"id": "a", "kind": "brand", "logo": "logo_x.png", "items": [{"icon": "assets_web/logo_x.png"}, {"icon": "3d:star"}, {"icon": "khong_co.png"}]}])
+    c.save()
+    m = PL.Ctx("e2e_logo").project.plan.mg2[0]
+    shutil.rmtree(p, ignore_errors=True)
+    du = str((p / "assets_web" / "logo_x.png").resolve())
+    assert m["logo"] == du and [i["icon"] for i in m["items"]] == [du, "3d:star", "khong_co.png"], m
+    return "tên tệp / đường dẫn ngắn đều ra đủ"
+
+
+@case("common", "từ mượn (link, video, deadline, feedback…) mọi giọng Việt đọc kiểu Việt, không chêm giọng Anh; “bên kia” không thành hãng xe; tên riêng giữ nguyên")
+def _viet_hoa():
+    from thagent import viet_hoa as VH, vi_norm as N, voice as V, voice_en as EN
+    sai = [(k, v) for d in (VH.MUON, N.WORDS) for k, v in d.items() for x in v.split() if not N.is_vi_syllable(x) and k in VH.MUON]
+    assert not sai, f"bảng từ mượn có chữ không phải âm tiết Việt: {sai[:5]}"
+    anh = lambda t: [x for l, x in EN.split_mixed(t) if l == "en"]
+    for t in ("Dán đường link bài báo rồi xem video ở bên kia sông.", "Deadline của team là ngày mai, nhớ gửi feedback cho khách.",
+              "Shop có combo mới, freeship toàn quốc, đặt online trên website.", "Budget nhỏ vẫn làm được podcast, caffeine không phải thuốc."):
+        r = N.tts_text(t)
+        assert not anh(r), f"còn chêm giọng Anh: {anh(r)} ← {t}"
+        assert N.tts_text(r) == r, f"đọc hai lần ra khác nhau: {r}"
+    assert "bên kia sông" in N.tts_text("Rồi bên kia sông."), "“bên kia” bị đọc thành hãng xe"
+    assert "một trên năm trăm" in N.tts_text("công bố quy hoạch 1/500") and "ngày mười lăm tháng một" in N.tts_text("khởi công ngày 15/1")
+    for t in ("Sinh viên Harvard rất giỏi.", "Tổng thống Trump và Zuckerberg gặp nhau."):
+        assert N.tts_text(t) == t, f"tên riêng bị Việt hoá: {N.tts_text(t)}"
+    goc, nhan = V._vieneu, []                                 # "Đọc thử", nhân bản giọng, video… đều qua V.say → phải Việt hoá ngay trong đó
+    V._vieneu = lambda t, d: (nhan.append(t), __import__("numpy").full(V.SR, 0.1, "float32"))[1]
+    try:
+        giong = [v["id"] for v in V.voices() if not v["id"].startswith("en_")]
+        for g in giong:
+            V.say("Dán link rồi xem video bên kia.", g, WORK / "viet_hoa.wav", 1.0)
+    finally:
+        V._vieneu = goc
+    assert len(nhan) == len(giong) and all(x == "Dán linh rồi xem vi đê ô bên kia." for x in nhan), nhan
+    return f"{len(VH.MUON)} từ mượn · {len(giong)} giọng Việt"
 
 
 @case("common", "đa ngôn ngữ: tự nhận tiếng Anh/Trung khi chép lời, ghi language.json, font Noto + vẽ chữ Trung/Ả Rập/Thái, nhãn ảnh đúng ngôn ngữ")

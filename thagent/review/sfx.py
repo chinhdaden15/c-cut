@@ -2,9 +2,9 @@
 
 Tự sinh từ bản dựng (tắt: "sfx": false; thêm tay: "sfx_events": [{"t": giây xuất, "role": "soft"}]):
 - stat (số liệu), emph (chữ nhấn), label (nhãn sản phẩm) → âm nhẹ “soft” (pluck tròn / notification mềm / nút bo tròn), xoay vòng không lặp liền;
-- diagram mở → flash (như chuyển cảnh của Talking Head); KHÔNG âm cho nút sơ đồ, spotlight, vòng nhấn, zoom (Talking Head: không whoosh).
+- diagram mở: im lặng (luật chung thagent/tieng.py: không tiếng chuyển cảnh); KHÔNG âm cho nút sơ đồ, spotlight, vòng nhấn, zoom (Talking Head: không whoosh).
 - role "money" chỉ khi thêm tay, tối đa 1 lần/video.
-Lọc: âm nhẹ cách nhau ≥ 10 khung (0,33s); đỉnh âm đặt đúng khoảnh khắc hiện; đỉnh chuẩn theo norm_db của kho.
+Lọc theo thagent/tieng.py (cách nhau ≥ 3 s, ≤ 1 tiếng / 6 s); đỉnh âm đặt đúng khoảnh khắc hiện; đỉnh chuẩn theo norm_db của kho.
 """
 from __future__ import annotations
 
@@ -32,15 +32,15 @@ def events(edit: dict) -> list[dict]:
                 ev.append({"t": at + 0.05, "role": "flash", "gain_db": -12})
     ev += [dict(e) for e in edit.get("sfx_events", [])]
     ev.sort(key=lambda e: e["t"])
-    out, last, money = [], -9.0, 0
-    for e in ev:
+    from .. import tieng as TG                              # luật chung mọi skill: không tiếng chuyển cảnh, tiếng nhỏ + thưa
+    dur = max((float(s["t1"]) for s in layout(edit) if s.get("t1") is not None), default=0.0)
+    out, money = [], 0
+    for e in TG.loc(ev, dur, lambda e: e["t"], lambda e: e["role"]):
         if e["role"] == "money":
             money += 1
             if money > 1:
                 continue
-        if e["t"] - last < 0.33:
-            continue
-        out.append(e); last = e["t"]
+        out.append(dict(e, gain_db=float(e.get("gain_db", POOL.get(e["role"], POOL["soft"])[1])) + TG.giam(e["role"])))
     return out
 
 

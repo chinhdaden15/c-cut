@@ -21,10 +21,10 @@ fade đuôi, chuẩn đỉnh −3 dBFS, đo `peak_ms` (renderer đặt **đỉnh
 
 ## Cách dùng trong timeline
 
-- **Tự động (mặc định, `theme.sfx_auto: true`)**: renderer sinh SFX từ chuyển động thật của TỪNG bản (dọc/ngang):
-  camera chuyển vùng → `whoosh`; callout/nhãn tuyến → `click`; tiêu đề lớn → `flash` (cảnh cuối → `impact`); thẻ/icon/shape → `pop`;
-  ảnh → `camera`; trích dẫn → `paper`; mục danh sách → `tick`; tuyến bắt đầu vẽ → `swish`; marker → `write`; chuyển cảnh phủ → `transition`.
-  Lọc: cách nhau ≥ 0,25s, âm nhẹ ≤ ~1/giây, ưu tiên impact/flash/whoosh; xoay vòng âm trong vai trò (không lặp một âm liên tục).
+- **LUẬT CHUNG (người dùng chốt 2026-12-28, `thagent/tieng.py`, áp cả tiếng tự động lẫn khai tay theo vai trò):** chuyển cảnh, camera bay, thẻ trượt vào,
+  vẽ nét: IM LẶNG — mọi `whoosh` / `swoosh` / `swish` / `riser` / `glitch` / `transition` / `flash` / `tick` / `typing` / `data` / `write` bị bỏ khi trộn.
+- **Tự động (mặc định, `theme.sfx_auto: true`)**: chỉ còn tiếng nhỏ ở điểm nhấn thật (nhãn / mục quan trọng, dấu tích, số tiền, chữ chốt).
+  Lọc: hai tiếng cách nhau ≥ 3 s, cú đập ≥ 12 s, cả video ≤ 1 tiếng / 6 s, 2 s cuối im; xoay vòng âm trong vai trò.
 - **Khai báo tay** khi cần ý đồ riêng: `audio_events: [{"t": 12.4, "role": "money"}]` (hoặc `"sfx": "role:money"`, `"gain_db"` để chỉnh).
   SFX tay được ưu tiên: SFX tự động trong ±0,3s quanh nó bị bỏ. Tên âm cũ của `assets/sfx` vẫn dùng được (`"sfx": "pop_03"`).
 - Tắt hẳn SFX tự động: `theme.sfx_auto: false`.
@@ -32,5 +32,5 @@ fade đuôi, chuẩn đỉnh −3 dBFS, đo `peak_ms` (renderer đặt **đỉnh
 ## Quy tắc
 
 - Voice là lớp ưu tiên (trộn `normalize=0`, chặn đỉnh chỉ khi mix vượt −1 dBFS). Nhạc nền (nếu có) thấp hơn voice ≥ 18 dB, ducking sidechain.
-- SFX gắn vào thời điểm **nhấn thị giác**, không cho mọi từ. QA tĩnh cảnh báo: mật độ > 0,9/giây, hai SFX < 120ms, một họ âm > 45% sự kiện.
+- SFX gắn vào thời điểm **nhấn thị giác**, không cho mọi từ. QA tĩnh cảnh báo: mật độ quá 1 tiếng / 5 s, hai SFX < 120ms.
 - Môi trường hiện tại không nghe trực tiếp được → báo rõ “chưa nghe đánh giá”, chỉ khẳng định số đo kỹ thuật (đỉnh, clipping, độ dài).

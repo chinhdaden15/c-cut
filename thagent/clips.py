@@ -11,7 +11,7 @@ edl.json:
                "broll": [{"clip": "IMG_7.MOV", "in": 2.0, "at": 1.5, "dur": 3.0, "desc": "hồ bơi"}],
                "cover": [{"at": 4.5, "dur": 2.4, "desc": "MG: 3 tiện ích"}]}],
  "notes": "..."}
-- in/out: giây trong file đoạn nói. at: giây tính từ đầu segment. cam=false → phải che kín bằng broll/cover.
+- in/out: giây trong file đoạn nói. at: giây tính từ đầu segment. cam=false = người nói đang CẦM KỊCH BẢN / ĐIỆN THOẠI ĐỌC → phải che kín bằng broll/cover (không nhìn máy vì lý do khác: cam=true, giữ hình người).
 - clips/index.json "voice": "nguoi_dung" | "loi_sau_may" | "khong" | "phim_dung_san". Đoạn "phim_dung_san" (phim quảng cáo
   của chủ đầu tư / nhãn hàng: thuyết minh không thấy người nói, cắt cảnh dày) KHÔNG được làm segment — chỉ làm "broll".
   Mạch video = lời của người dùng; video ngắn theo lời họ, không độn bằng lời thuyết minh của phim.
@@ -109,7 +109,7 @@ def demo_marks(gaze: list[dict]) -> list[dict]:
     """đánh dấu đoạn TRÌNH DIỄN: không nhìn máy nhưng tay đang cầm/chỉ vật trong khung, dưới mặt (cúi xem sách, mở hộp, cầm
     sản phẩm…) → demo=true + obj (vùng vật ≈ quanh hai bàn tay). Đoạn này giữ hình người, KHÔNG che MG — chỉ chữ/callout.
     Rời máy thật (đọc kịch bản/điện thoại ngoài khung, quay đi) → demo=false. Claude xem ảnh để xác nhận, ghi đè ở
-    work/gaze_override.json [{"t0", "t1", "kind": "demo"|"away"}]."""
+    work/gaze_override.json [{"t0", "t1", "kind": "read"|"talk"|"demo"|"action"}] (thagent/giu_mat.py)."""
     for g in gaze:
         hs = [h for h in g.get("hands") or [] if g.get("fbox") and h[1] + h[3] / 2 > g["fbox"][1] + g["fbox"][3]]
         g["demo"] = bool(not g.get("cam") and g.get("face") and hs)
@@ -134,7 +134,7 @@ def load_gaze(gaze_file) -> list[dict]:
                     g["demo"] = o.get("kind") == "demo"
                     if g["demo"]:
                         g["cam"] = False
-                    elif o.get("kind") == "talk":          # Claude xem ảnh: vẫn nói vào máy (liếc xuống / khua tay) → không bắt che
+                    elif o.get("kind") in ("talk", "action"):          # Claude xem ảnh: vẫn nói vào máy (liếc xuống / khua tay) → không bắt che
                         g["cam"], g["down"] = True, False
     return gaze
 
@@ -365,7 +365,7 @@ def assemble(pid: str, edl: dict, log=print) -> Path:
                            "kind": "mg", "desc": m.get("desc", "")})
         if s.get("cam") is False:
             covers.append({"start": round(t0 / FPS, 3), "end": round((t0 + nf) / FPS, 3), "kind": "audio_only",
-                           "desc": "nhân vật không nhìn máy — chỉ dùng tiếng"})
+                           "desc": "người nói đang đọc kịch bản — chỉ dùng tiếng"})
         # transcript ánh xạ sang timeline mới
         ids = []
         for w in json.loads((pdir / "clips" / f"{_stem(c['name'])}.json").read_text(encoding="utf-8"))["words"]:

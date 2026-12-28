@@ -400,8 +400,11 @@ def demo_runs(pl, gaze_file, fps: int) -> list[tuple[int, int]]:
 
 
 def gaze_rules(pl, words, gaze_file, fps: int) -> list[tuple[str, str]]:
-    """đoạn đang NÓI mà không nhìn máy ≥1s phải được MG / ảnh phủ kín.
-    Có cúi nhìn điện thoại/kịch bản (down) → lỗi; chỉ quay đi (giới thiệu không gian) → cảnh báo để tự xem."""
+    """Dự án mới (giu_mat.luat_moi): mọi việc che / giữ mặt do giu_mat.check lo — ở đây chỉ còn đoạn trình diễn vật.
+    Dự án đã xuất bằng bản cũ: giữ nguyên luật cũ (đoạn cúi nhìn phải được MG / ảnh phủ kín)."""
+    from . import giu_mat as GM
+    if GM.luat_moi(gaze_file.parent.parent):
+        return [("warn", "chưa dò hướng nhìn (work/gaze.json) — chạy python -m thagent.gaze <id>")] if not gaze_file.exists() else []
     if not gaze_file.exists():
         return [("warn", "chưa dò hướng nhìn (work/gaze.json) — chạy python -m thagent.gaze <id>")]
     from .clips import load_gaze

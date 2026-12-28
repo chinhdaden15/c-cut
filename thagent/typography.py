@@ -146,6 +146,9 @@ def ease_out_back(t, s=1.7):
     return t * t * ((s + 1) * t + s) + 1
 
 
+VAO, VAO_DAN = 15, 11                 # khung hình để chữ chính / chữ dẫn hiện xong
+
+
 def preset_state(g: TextGroup, si: int, f: int) -> dict | None:
     """Trạng thái của span si tại frame f: opacity, dx, dy, scale, blur. None = ẩn."""
     span = g.spans[si]
@@ -156,6 +159,19 @@ def preset_state(g: TextGroup, si: int, f: int) -> dict | None:
     x = clamp01((f - (g.end - g.exit_frames) + 1) / max(g.exit_frames, 1))
     st = {"o": 1.0, "dx": 0.0, "dy": 0.0, "s": 1.0, "b": 0.0, "wipe": 1.0}
     p = g.preset
+    if _mz() and span.style != "icon" and span.motion not in ("words", "float") and p != "caption":
+        # 2026-12-28: MỘT kiểu vào cho mọi chữ nhấn — vén mềm trái → phải + trồi nhẹ lên khỏi nền, chữ đúng cỡ từ đầu
+        # (không phóng to / co lại, không nảy); ra: mờ dần + trôi lên rất ít.
+        dan = span.neon_role in ("script", "serif") or span.size < 80
+        u = clamp01((f - start + 1) / (VAO_DAN if dan else VAO))
+        k = ease_out_quart(u)
+        st.update(wipe=k, o=clamp01(u * 3), dy=(1 - k) * span.size * (0.12 if dan else 0.2), b=(1 - k) * (3 if dan else 6))
+        if x > 0:
+            e_ = x * x * (3 - 2 * x)
+            st["o"] *= 1 - e_
+            st["dy"] -= e_ * span.size * 0.06
+            st["b"] += e_ * 4
+        return st
     if span.motion:
         e2 = clamp01((f - start + 1) / max(_enter(g, span), 1))
         m = span.motion
@@ -266,9 +282,8 @@ def _baseline(spr: np.ndarray) -> float:
 
 
 def _two_tier(g: TextGroup) -> TextGroup:
-    """tiêu đề kiểu Motion Maps (TopicTitle): nhóm 2 dòng chữ CÙNG cỡ ("Dự án / Palm River", "View / Vĩnh viễn") →
-    dòng đầu thành chữ dẫn NGHIÊNG mảnh trắng (~0.42 cỡ), dòng sau IN HOA đậm gradient; hai chữ chung chân chữ trên một hàng
-    (chữ dẫn bên trái). Hàng quá rộng (> 84% khung) → chữ dẫn nằm trên, căn trái theo chữ chính. Nhóm đã thiết kế cỡ khác giữ nguyên."""
+    """tiêu đề hai tầng: nhóm 2 dòng chữ CÙNG cỡ ("Dự án / Palm River", "View / Vĩnh viễn") → dòng đầu thành chữ dẫn NGHIÊNG trắng
+    (~0.42 cỡ) nằm sát TRÊN, căn giữa; dòng sau IN HOA đậm gradient. Nhóm đã thiết kế cỡ khác giữ nguyên."""
     if not _mz() or len(g.spans) != 2 or any(s.style != "neon" or s.motion == "words" for s in g.spans):
         return g
     a, b = g.spans
@@ -283,20 +298,12 @@ def _two_tier(g: TextGroup) -> TextGroup:
     hl, wl = sl.shape[:2]
     yb0, yb1, xb0, xb1 = _ink_box(sb)
     yl0, yl1, xl0, xl1 = _ink_box(sl)
-    gap = b.size * 0.16
-    tot = (xl1 - xl0) + gap + (xb1 - xb0)
-    cx_b = b.dx + _align_offset(g, wb)                     # tâm sprite chữ chính hiện tại (so với neo nhóm)
-    if tot <= 1080 * 0.84:
-        left = cx_b - wb / 2 + xb0 + (xb1 - xb0) / 2 - tot / 2   # cả hàng căn giữa theo chữ chính cũ
-        bx = left + (xl1 - xl0) + gap - xb0 + wb / 2 - _align_offset(g, wb)
-        base = b.dy - hb / 2 + _baseline(sb)
-        ly = base - _baseline(sl) + hl / 2
-        lx = left - xl0 + wl / 2 - _align_offset(g, wl)
-        return g.model_copy(update=dict(spans=[lead.model_copy(update=dict(dx=lx, dy=ly)), b.model_copy(update=dict(dx=bx))]))
+    # 2026-12-28: chữ dẫn LUÔN nằm trên, sát chữ chính, căn giữa cùng trục — không lúc cùng hàng lúc khác hàng
+    cx_b = b.dx + _align_offset(g, wb)                     # tâm sprite chữ chính (so với neo nhóm)
     top_b = b.dy - hb / 2 + yb0
-    left_b = cx_b - wb / 2 + xb0
-    lead = lead.model_copy(update=dict(dy=top_b - b.size * 0.14 - (yl1 - hl / 2),
-                                       dx=left_b - xl0 + wl / 2 - _align_offset(g, wl)))
+    mid_b = cx_b - wb / 2 + (xb0 + xb1) / 2
+    lead = lead.model_copy(update=dict(dy=top_b - b.size * 0.13 - (yl1 - hl / 2),
+                                       dx=mid_b - (xl0 + xl1) / 2 + wl / 2 - _align_offset(g, wl)))
     return g.model_copy(update=dict(spans=[lead, b]))
 
 
@@ -387,8 +394,44 @@ def draw_group(layer: np.ndarray, g: TextGroup, f: int, ax: float, ay: float):
         rest_w = span_sprite(s).shape[1]
         cx = ax + s.dx + _align_offset(g, rest_w) + st["dx"]
         cy = ay + s.dy + st["dy"]
-        x0, y0 = int(round(cx - w / 2)), int(round(cy - h / 2))
+        fx, fy = cx - w / 2, cy - h / 2
+        x0, y0 = math.floor(fx), math.floor(fy)
+        if abs(st["dy"]) > 0.01 or abs(st["dx"]) > 0.01:        # đang chuyển động: dịch dưới một điểm ảnh → trôi mượt, không giật từng nấc
+            spr = cv2.warpAffine(spr, np.float32([[1, 0, fx - x0], [0, 1, fy - y0]]), (w + 1, h + 1), flags=cv2.INTER_LINEAR)
+        else:
+            x0, y0 = int(round(fx)), int(round(fy))
         _blend(layer, spr * st["o"], x0, y0)
+
+
+def nen_chu(out: np.ndarray, items, f: int, ngang: bool, cache: dict) -> np.ndarray:
+    """nền tối MỀM sau chữ nhấn để chữ luôn đọc rõ (áo sáng màu, phòng nhiều chi tiết) — không phải khối, không viền.
+    ngang: dải tối dần từ giữa ngực xuống đáy khung (chữ + phụ đề cùng nằm trên đó); dọc: quầng mờ quanh khối chữ, đậm theo độ sáng
+    của hình phía sau. items = [(nhóm, x0, y0, x1, y1 của khối chữ px)]."""
+    H, W = out.shape[:2]
+    for g, x0, y0, x1, y1 in items:
+        k = min(1.0, (f - g.start + 1) / 12, (g.end - f) / max(4, g.exit_frames))
+        k = clamp01(k); k = k * k * (3 - 2 * k)
+        if k <= 0.004:
+            continue
+        if ngang:
+            key = ("ngang", H)
+            if key not in cache:
+                u = np.clip((np.arange(H, dtype=np.float32) / H - 0.46) / 0.40, 0, 1)
+                cache[key] = (u * u * (3 - 2 * u) * 0.74)[:, None, None]
+            out = out * (1 - cache[key] * k)
+            break                                              # nhiều nhóm cùng lúc: một dải là đủ
+        key = (g.id, "sang")
+        if key not in cache:
+            ya, yb, xa, xb = max(0, int(y0)), min(H, int(y1)), max(0, int(x0)), min(W, int(x1))
+            lum = float(out[ya:yb:4, xa:xb:4].mean()) if yb > ya and xb > xa else 0.3
+            cache[key] = 0.22 + 0.34 * clamp01((lum - 0.25) / 0.4)
+            m = np.zeros((H // 8, W // 8), np.float32)
+            px, py = (x1 - x0) * 0.06, (y1 - y0) * 0.10
+            cv2.ellipse(m, (int((x0 + x1) / 16), int((y0 + y1) / 16)), (max(4, int((x1 - x0) / 16 + px / 8)), max(4, int((y1 - y0) / 16 + py / 8))), 0, 0, 360, 1.0, -1)
+            m = cv2.GaussianBlur(m, (0, 0), max(6, (y1 - y0) / 26))
+            cache[(g.id, "nen")] = cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR)[..., None]
+        out = out * (1 - cache[(g.id, "nen")] * cache[key] * k)
+    return out
 
 
 def _draw_words(layer, g: TextGroup, s: TextSpan, f: int, ax: float, ay: float):

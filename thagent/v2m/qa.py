@@ -66,16 +66,11 @@ def static(tl: R.Timeline, transcript: dict | None = None) -> list[tuple[str, st
     ev = [(float(e["t"]), e.get("role") or e.get("sfx", "?")) for e in _sfx_events(tl)]
     ev = sorted(ev)
     if ev:
-        from collections import Counter
-        c = Counter(n.rsplit("_", 1)[0] for _, n in ev)
-        top, k = c.most_common(1)[0]
-        if k > max(4, 0.45 * len(ev)):
-            out.append(("warn", f"SFX “{top}*” dùng {k}/{len(ev)} lần — đa dạng theo vai trò (click điểm đến, whoosh chuyển vùng, impact thông điệp)"))
         for (a, na), (b, nb) in zip(ev, ev[1:]):
             if b - a < 0.12 and "riser" not in (na, nb):          # riser dâng lên CỐ Ý chạm đúng cú đập
                 out.append(("warn", f"hai SFX sát nhau {a:.2f}s/{b:.2f}s ({na}, {nb})"))
         dens = len(ev) / max(tl.duration, 1)
-        if dens > 0.9:
+        if dens > 0.25:
             out.append(("warn", f"mật độ SFX {dens:.2f}/giây — quá dày"))
     # 6) camera: vận tốc không đổi đột ngột ngoài chủ đích
     out += camera_jerk(tl)

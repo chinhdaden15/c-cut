@@ -31,7 +31,7 @@ jobs:
           for f in C-Cut-mac-intel.dmg C-Cut-mac-arm64.dmg C-Cut-Setup.exe; do test -s "art/$f" || { echo "thiếu $f"; exit 1; }; done
           if gh release view "v$V" -R "$R" >/dev/null 2>&1; then echo "v$V đã có trên $R"; exit 0; fi
           prev=$(gh release list -R "$R" -L 1 --exclude-drafts --json tagName -q '.[0].tagName')
-          gh release download "$prev" -R "$R" -p "Huong.dan.su.dung.C-Cut.pdf" -D art --clobber || true
+          cp "packaging/guide/Huong dan su dung C-Cut.pdf" art/Huong.dan.su.dung.C-Cut.pdf
           gh release view "$prev" -R "$R" --json body -q .body > old.md
           { [ -f "packaging/release_notes/$V.md" ] && cat "packaging/release_notes/$V.md"; cat old.md; } > notes.md
           files="art/C-Cut-mac-intel.dmg art/C-Cut-mac-arm64.dmg art/C-Cut-Setup.exe"

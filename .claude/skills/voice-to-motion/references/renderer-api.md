@@ -24,7 +24,7 @@ Renderer chạy trong app C-Cut / repo Agent Talking Head (Python, `.venv/bin/py
 `camera[]` + `scenes[]{id,start_s,end_s,voice_span,purpose,visual_type,objects[],events[],camera[],audio_events[],transition_in,bg}`.
 
 Event: `{object_id, action: reveal|hide|animate|draw|count|pulse, start_s, end_s, style, to{}, ease}`.
-SFX: `audio_events: [{t, role: whoosh|swish|click|pop|tick|impact|flash|transition|success|money|paper|write|camera|typing|data, gain_db?}]` (kho `assets/sfx_v2m`, đỉnh âm đặt đúng `t`); `theme.sfx_auto` (mặc định bật) tự sinh SFX theo chuyển động.
+SFX: `audio_events: [{t, role: click|pop|blip|impact|boom|success|money|paper|camera, gain_db?}]` (kho `assets/sfx_v2m`, đỉnh âm đặt đúng `t`); `theme.sfx_auto` (mặc định bật) tự sinh vài tiếng nhỏ ở điểm nhấn; chuyển cảnh im lặng (whoosh / swish / flash / transition… bị bỏ khi trộn, `thagent/tieng.py`).
 Camera key: `{t, x, y, zoom, rot, dur, ease}` — tới vị trí lúc `t`, đi trong `dur` giây trước đó.
 
 Thuộc tính chung của object: `id, type, x, y, scale, rot, opacity, layer, space: world|screen, parent, persist, until_s, fixed, lod`.

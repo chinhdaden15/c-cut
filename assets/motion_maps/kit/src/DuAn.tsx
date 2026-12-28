@@ -8,8 +8,9 @@ import TT from "./duan_t.json";
 import { CamKey, H, Pt, W, camAt, makeProjector, measure, pathOf, subPath } from "./kit/geo";
 import { MapStage, Plate, usePlateTextures } from "./kit/MapStage";
 import { MapLabel } from "./kit/callout";
+import { CanhMG, NenMap } from "./kit/chuyen";
 import { GlassPops, PinPhoto } from "./kit/popup";
-import { BACK, FONT, INOUT, OUT, SAFE, fitDisplay, fitSize, gradText, leadText, prog, textW, win } from "./lib";
+import { BACK, FONT, INOUT, MEM, OUT, SAFE, fitDisplay, fitSize, gradText, leadText, prog, textW, win } from "./lib";
 
 // Demo "Palm River – Palm City": ranh KĐT dò theo mép bờ sông / đường trên ảnh vệ tinh Esri, vị trí công trường Palm River theo flycam 2026;
 // lộ trình theo OpenStreetMap; không nói giá bán. Mỗi element chỉ hiện đúng lúc lời đọc nhắc tới.
@@ -71,7 +72,7 @@ const Punch: React.FC<{ t: number; a: number; b: number; lines: { text: string; 
             {words.map((w, k) => {
               const p = prog(t, a + 0.07 * wi++, 0.45, BACK);
               return (
-                <span key={k} style={{ position: "relative", fontSize: size, fontWeight: 800, lineHeight: 1.15, opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 40}px) scale(${0.85 + 0.15 * p})`, display: "inline-block", whiteSpace: "nowrap", paddingTop: size * 0.28, marginTop: -size * 0.28, paddingBottom: size * 0.2, marginBottom: -size * 0.14, ...(L.accent ? { ...gradText(L.accent), lineHeight: 1.04 } : { ...leadText, fontWeight: 600 }) }}>
+                <span key={k} style={{ position: "relative", fontSize: size, fontWeight: 800, lineHeight: 1.15, opacity: Math.min(1, p * 1.2), transform: `translateY(${(1 - p) * 34}px)`, display: "inline-block", whiteSpace: "nowrap", paddingTop: size * 0.28, marginTop: -size * 0.28, paddingBottom: size * 0.2, marginBottom: -size * 0.14, ...(L.accent ? { ...gradText(L.accent), lineHeight: 1.04 } : { ...leadText, fontWeight: 600 }) }}>
                   {w}
                 </span>
               );
@@ -82,20 +83,6 @@ const Punch: React.FC<{ t: number; a: number; b: number; lines: { text: string; 
     </div>
   );
 };
-
-/** chuyển cảnh: vệt sáng quét chéo + loé nhẹ */
-const Sweep: React.FC<{ t: number; at: number }> = ({ t, at }) => {
-  const p = (t - at + 0.35) / 0.8;
-  if (p <= 0 || p >= 1) return null;
-  const flash = Math.max(0, 1 - Math.abs(p - 0.45) / 0.25) * 0.35;
-  return (
-    <AbsoluteFill style={{ pointerEvents: "none" }}>
-      <AbsoluteFill style={{ background: `rgba(255,255,255,${flash})`, mixBlendMode: "screen" }} />
-      <div style={{ position: "absolute", top: -400, left: -900 + p * 2900, width: 520, height: 2800, transform: "rotate(18deg)", background: "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,236,180,0.35) 50%, rgba(255,255,255,0) 100%)", filter: "blur(10px)" }} />
-    </AbsoluteFill>
-  );
-};
-
 
 const Caption: React.FC<{ text: string; o: number }> = ({ text, o }) => {
   const size = 46;
@@ -160,7 +147,7 @@ const TopicTitle: React.FC<{ t: number; a: number; b: number; script: string; bi
     <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 30, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 20 }}>
         <span style={{ ...leadText, fontSize: 50, whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1 }}>{script}</span>
-        <span style={{ ...gradText(grad), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * bs * 0.22}px) scale(${1.08 - 0.08 * p2})`, transformOrigin: "0% 80%", opacity: Math.min(1, p2 * 2.5) }}>{big}</span>
+        <span style={{ ...gradText(grad), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, a + 0.12, 0.4, MEM) }}>{big}</span>
       </div>
       <div style={{ marginTop: 2, clipPath: `inset(-10px ${(1 - p3) * 100}% -10px 0)` }}>
         <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "0.16em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 3px 12px rgba(0,0,0,0.85)" }}>{sub}</span>
@@ -205,7 +192,7 @@ const BigText: React.FC<{ text: string; o: number; s: number; y: number; size: n
   if (o <= 0) return null;
   const fs = grad ? fitDisplay(text, SAFE.r - SAFE.l - 120, size * 1.15) : fitSize(text, SAFE.r - SAFE.l - 120, size, "800");
   return (
-    <div style={{ position: "absolute", left: 0, width: W, top: y, textAlign: "center", fontFamily: FONT, opacity: o, transform: `translateY(${(1 - s) * 40}px) scale(${0.85 + 0.15 * s})` }}>
+    <div style={{ position: "absolute", left: 0, width: W, top: y, textAlign: "center", fontFamily: FONT, opacity: o, transform: `translateY(${(1 - s) * 34}px)` }}>
       <div style={{ fontSize: fs, fontWeight: 800, ...(grad ? { ...gradText(grad), lineHeight: 1.04, paddingTop: fs * 0.26, marginTop: -fs * 0.12, paddingBottom: fs * 0.12, marginBottom: -fs * 0.12 } : { color, lineHeight: 1.1, paddingTop: fs * 0.2 }) }}>{text}</div>
       {sub ? <div style={{ marginTop: 10, fontSize: 32, fontWeight: 700, letterSpacing: "0.16em", color: "rgba(255,255,255,0.75)" }}>{sub}</div> : null}
     </div>
@@ -214,8 +201,6 @@ const BigText: React.FC<{ text: string; o: number; s: number; y: number; size: n
 
 /** cảnh MG: thương vụ Keppel */
 const DealScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) => {
-  const o = win(t, a, b, 0.4, 0.4);
-  if (o <= 0) return null;
   const p3 = C.huongviet - 1.72;                                    // "Dự án chuyển sang…"
   const o1 = win(t, a, p3 + 0.1, 0.3, 0.35);
   const ring = prog(t, C.thoai + 0.3, 1.1, INOUT);
@@ -226,14 +211,14 @@ const DealScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) =
   const box = (y: number, k: string, name: string, col: string, at: number) => {
     const q = prog(t, at, 0.55, BACK);
     return (
-      <div style={{ position: "absolute", left: 140, width: 800, top: y, height: 170, opacity: Math.min(1, q * 1.5), transform: `scale(${0.85 + 0.15 * q})`, borderRadius: 32, border: `2px solid ${col}`, background: `${col}1a`, boxShadow: `0 0 36px ${col}44`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: FONT }}>
+      <div style={{ position: "absolute", left: 140, width: 800, top: y, height: 170, opacity: Math.min(1, q * 1.5), transform: `translateY(${(1 - q) * 30}px)`, borderRadius: 32, border: `2px solid ${col}`, background: `${col}1a`, boxShadow: `0 0 36px ${col}44`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: FONT }}>
         <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "0.2em", color: col }}>{k}</div>
         <div style={{ fontSize: 70, fontWeight: 800, color: "#fff" }}>{name}</div>
       </div>
     );
   };
   return (
-    <AbsoluteFill style={{ opacity: o }}>
+    <AbsoluteFill>
       <MgBg o={1} accent={BRAND} />
       <Kicker text="THÁNG 4 · 2025" o={o1 * prog(t, a + 0.1, 0.4)} y={300} accent={BRAND} />
       <AbsoluteFill style={{ opacity: o1 }}>
@@ -267,15 +252,13 @@ const DealScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) =
 
 /** cảnh MG: thông số Palm River — 4 tháp × 36 tầng → khởi công → diện tích căn */
 const SpecScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) => {
-  const o = win(t, a, b, 0.4, 0.4);
-  if (o <= 0) return null;
   const o1 = win(t, a, C.kc + 0.05, 0.3, 0.3), o2 = win(t, C.kc, C.canho + 0.05, 0.3, 0.3), o3 = win(t, C.canho, b, 0.3, 0.3);
   const floors = Math.round(36 * prog(t, C.thap + 0.75, 0.9, OUT));
   const wave = prog(t, C.thap + 1.4, 0.8, INOUT);
   const day = prog(t, C.kc + 0.2, 0.55, BACK);
   const sq = prog(t, C.canho + 0.6, 0.7, BACK), sq2 = prog(t, C.canho + 1.5, 0.8, BACK);
   return (
-    <AbsoluteFill style={{ opacity: o }}>
+    <AbsoluteFill>
       <MgBg o={1} accent={TECH} />
       <AbsoluteFill style={{ opacity: o1 }}>
         <Kicker text="PHÂN KHU PALM RIVER" o={1} y={300} accent={TECH} />
@@ -298,7 +281,7 @@ const SpecScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) =
       </AbsoluteFill>
       <AbsoluteFill style={{ opacity: o2 }}>
         <Kicker text="KHỞI CÔNG" o={1} y={300} accent={TECH} />
-        <div style={{ position: "absolute", left: W / 2 - 230, top: 470, width: 460, height: 520, borderRadius: 40, overflow: "hidden", background: "rgba(10,22,44,0.9)", border: `2px solid ${TECH}`, boxShadow: `0 0 50px ${TECH}44`, transform: `scale(${0.8 + 0.2 * day})`, opacity: Math.min(1, day * 1.5), fontFamily: FONT, textAlign: "center" }}>
+        <div style={{ position: "absolute", left: W / 2 - 230, top: 470, width: 460, height: 520, borderRadius: 40, overflow: "hidden", background: "rgba(10,22,44,0.9)", border: `2px solid ${TECH}`, boxShadow: `0 0 50px ${TECH}44`, transform: `translateY(${(1 - day) * 40}px)`, opacity: Math.min(1, day * 1.5), fontFamily: FONT, textAlign: "center" }}>
           <div style={{ height: 120, background: `linear-gradient(180deg, ${TECH}, #0ea5e9)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 44, fontWeight: 800, color: "#04121f", letterSpacing: "0.12em" }}>THÁNG 6</div>
           <div style={{ fontSize: 250, fontWeight: 800, color: "#fff", lineHeight: 1.25 }}>16</div>
           <div style={{ fontSize: 46, fontWeight: 800, color: TECH, letterSpacing: "0.2em" }}>2026</div>
@@ -316,11 +299,9 @@ const SpecScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) =
 
 /** cảnh MG: đội tư vấn quốc tế */
 const TeamScene: React.FC<{ t: number; a: number; b: number }> = ({ t, a, b }) => {
-  const o = win(t, a, b, 0.4, 0.4);
-  if (o <= 0) return null;
   const rows: [string, string, string, number, string][] = [["DPA", "Kiến trúc", "SINGAPORE", C.tuvan + 1.2, TECH], ["Dark Horse", "Nội thất", "ÚC", C.darkhorse, MINT], ["LJ-Group", "Cảnh quan", "BRAZIL", C.lj, BRAND]];
   return (
-    <AbsoluteFill style={{ opacity: o }}>
+    <AbsoluteFill>
       <MgBg o={1} accent={VIOLET} />
       <Kicker text="ĐỘI TƯ VẤN QUỐC TẾ" o={prog(t, a + 0.1, 0.4)} y={300} accent={VIOLET} />
       {rows.map(([nm, role, ct, at, col], i) => {
@@ -409,6 +390,8 @@ export const DuAn: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ background: "#060a14" }}>
+      {/* lớp bản đồ + tiêu đề + thẻ: lùi dần vào trong khi cảnh MG lên (không loé, không cắt thẳng) */}
+      <NenMap t={t} mg={Object.values(SEG) as [number, number][]}>
       <AbsoluteFill>
         {textures ? <AbsoluteFill style={{ filter: `saturate(${0.85 - 0.4 * mapFx}) brightness(${1.02 - 0.16 * mapFx}) contrast(${1.08 + 0.04 * mapFx})` }}><MapStage cam={cam} plates={plates} textures={textures} tint="#c6cdd9" /></AbsoluteFill> : null}
         <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(4,7,18,0.92) 0%, rgba(4,7,18,0.35) 24%, rgba(4,7,18,0) 36%, rgba(4,7,18,0) 62%, rgba(4,7,18,0.85) 100%)" }} />
@@ -475,20 +458,16 @@ export const DuAn: React.FC = () => {
         return o > 0 ? <div style={{ position: "absolute", left: SAFE.l, width: SAFE.r - SAFE.l, top: SAFE.b - 225, textAlign: "center", fontFamily: FONT, fontWeight: 700, fontSize: 20, letterSpacing: "0.12em", color: "rgba(210,255,225,0.85)", opacity: o, textShadow: "0 2px 10px rgba(0,0,0,0.9)" }}>— RANH DÒ THEO MÉP BỜ SÔNG &amp; ĐƯỜNG TRÊN ẢNH VỆ TINH —</div> : null;
       })()}
 
-      {/* motion graphic toàn màn cho thông tin không cần bản đồ */}
-      <DealScene t={t} a={SEG.deal[0]} b={SEG.deal[1]} />
-      <SpecScene t={t} a={SEG.spec[0]} b={SEG.spec[1]} />
-      <TeamScene t={t} a={SEG.team[0]} b={SEG.team[1]} />
-      {(() => {
-        const o = win(t, SEG.end[0], SEG.end[1], 0.4, 0.3);
-        return o > 0 ? <AbsoluteFill style={{ opacity: o }}><MgBg o={1} accent={MINT} /></AbsoluteFill> : null;
-      })()}
       <Punch t={t} a={0.15} b={C.rong - 0.2} lines={[{ text: "Palm City", size: 104, accent: "gold" }, { text: "bước sang giai đoạn mới", size: 60 }]} y={900} />
+      </NenMap>
+
+      {/* motion graphic toàn màn cho thông tin không cần bản đồ */}
+      <CanhMG t={t} a={SEG.deal[0]} b={SEG.deal[1]}><DealScene t={t} a={SEG.deal[0]} b={SEG.deal[1]} /></CanhMG>
+      <CanhMG t={t} a={SEG.spec[0]} b={SEG.spec[1]} noi><SpecScene t={t} a={SEG.spec[0]} b={SEG.spec[1] + 1} /></CanhMG>
+      <CanhMG t={t} a={SEG.team[0]} b={SEG.team[1]}><TeamScene t={t} a={SEG.team[0]} b={SEG.team[1]} /></CanhMG>
+      <CanhMG t={t} a={SEG.end[0]} b={SEG.end[1]}><MgBg o={1} accent={MINT} /></CanhMG>
       <Punch t={t} a={C.ket} b={TT.dur + 1} lines={[{ text: "Hạ tầng xong đến đâu", size: 66 }, { text: "giá trị thể hiện đến đó", accent: "teal", size: 82 }]} y={820} />
 
-      <Sweep t={t} at={SEG.deal[0] + 0.1} />
-      <Sweep t={t} at={C.hatang} />
-      <Sweep t={t} at={C.xq} />
 
       {cap ? <Caption text={cap.text} o={1} /> : null}
       <div style={{ position: "absolute", left: 0, width: W, top: 1842, textAlign: "center", fontFamily: FONT, fontSize: 15, lineHeight: 1.4, color: "rgba(255,255,255,0.55)" }}>

@@ -230,11 +230,16 @@ def _bgv(sc) -> str:
 
 
 def _theme(sc) -> str:
+    if sc.get("_vh"):
+        return "dark"
     v = _bgv(sc)
     return "paper" if v.startswith("paper") else "dark"
 
 
 def _frame(sc, V, inner, theme=None, acc=None) -> str:
+    if sc.get("_vh"):                                     # người nói ở trong ô: nền do layouts vẽ, đồ hoạ chữ sáng, không trang trí mép
+        acc = acc or sc.get("accent") or sc.get("_acc") or ACC
+        return f'<div class="mz dark v-clear" style="--acc:{acc}"><div class=cam><div class=stg>{inner}</div></div></div>'
     v = "clear" if sc.get("over") else _bgv(sc)
     theme = _theme(dict(sc, bgv=v))
     acc = acc or sc.get("accent") or sc.get("_acc") or ACC
@@ -330,9 +335,27 @@ def _split2(text: str) -> str:
     return " ".join(ws[:best]) + "\n" + " ".join(ws[best:])
 
 
+CAO_AO = {"m_chart": 1420, "chart": 1420, "m_portrait": 1500, "m_object": 1300, "m_nodes": 1240, "m_compare": 1220, "compare": 1220}   # khung ảo khi người nói ở trong ô
+
+
 def _geom(sc, V):
+    if sc.get("_vh"):
+        return 1080, sc["_vh"]
     W, H = (1080, 1920) if V else (1920, 1080)
     return W, H
+
+
+def fit_js(vung) -> str:
+    """đo khối nội dung thật (chữ, thẻ, nét) rồi co + canh giữa vào vùng (x0, y0, x1, y1 px) — chạy TRƯỚC khi tạo chuyển động."""
+    x0, y0, x1, y1 = [round(float(v), 1) for v in vung]
+    return ("{const S=q('.stg'),K0=q('.kv');let a=1e9,b=1e9,c=-1e9,d=-1e9;"
+            "const add=r=>{if(r.width<1&&r.height<1)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)};"
+            "const tw=document.createTreeWalker(S,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.data.trim()||n.parentElement.closest('style'))continue;"
+            "const g=document.createRange();g.selectNodeContents(n);add(g.getBoundingClientRect())}"
+            "S.querySelectorAll('img,.card,.pill,.nbar,.tp,.disc,svg line,svg rect,svg circle,svg path').forEach(e=>{"
+            "if(e.getAttribute('opacity')==='0'||e.getAttribute('opacity')==='.0')return;add(e.getBoundingClientRect())});"
+            f"if(c>a){{const w={x1 - x0:.1f},h={y1 - y0:.1f},k=Math.min(1.35,w/(c-a),h/(d-b));"
+            f"gsap.set(K0,{{transformOrigin:'0 0',x:{x0:.1f}+w/2-(a+c)/2*k,y:{y0:.1f}+h/2-(b+d)/2*k,scale:k}})}}}}")
 
 
 # ------------------------------------------------------------------ m_title — tiêu đề hai tầng
@@ -753,11 +776,13 @@ def t_compare(sc, V, D=None):
     W, H = _geom(sc, V)
     a, b = sc.get("a") or {}, sc.get("b") or {}
     if V:
-        geo = [(11, 20, 46, 25, -3.5), (41, 39, 48, 28, 2.5)]     # trong vùng an toàn 120–960; thẻ sau chỉ chờm góc, số thẻ trước vẫn đọc được
+        geo = [(11, 19, 44, 22, -3), (43, 43.5, 46, 25, 2)]       # trong vùng an toàn 120–960; hai thẻ so le, KHÔNG đè nhau (số thẻ trước luôn đọc trọn)
         if a.get("image") and b.get("image"):                     # thẻ ảnh: to hơn, ảnh là nội dung chính
             geo = [(10, 19, 54, 30, -3), (36, 43, 54, 30, 2.5)]
     else:
         geo = [(14, 22, 32, 58, -3), (50, 18, 36, 66, 2)]
+    if sc.get('_vh'):                                              # nằm cạnh ô người nói: hai thẻ đứng ngang hàng cho to rõ
+        geo = [(5, 23, 43, 38, -2), (52, 21, 43, 42, 1.5)]
     cards = ""
     for i, (it, (x, y, w, h, rot)) in enumerate(zip((a, b), geo)):
         img = _img(it.get("image"))
@@ -775,7 +800,7 @@ def t_compare(sc, V, D=None):
                   f'<div class="cp cp{i}" style="position:absolute;left:{x + (4 if not i else w - 4)}%;top:{y}%;transform:translate({"0" if not i else "-100%"},-55%) rotate({rot}deg);z-index:5">'
                   f'<span class="pill{" on" if i else ""}" style="font-size:{px(34 if V else 30)}">{E(lab)}</span></div>')
     title = str(sc.get("title") or "")
-    head = (f'<div class=chd style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{11.5 if V else 6}%;text-align:center;font-size:{px(64 if V else 54)};'
+    head = (f'<div class=chd style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{(8 if sc.get("_vh") else 11.5) if V else 6}%;text-align:center;font-size:{px(64 if V else 54)};'
             f'font-weight:800;letter-spacing:-.04em">{_words(title, hl=sc.get("hl"))}</div>') if title else ""
     verdict = str(sc.get("verdict") or "")
     vd = (f'<div class=cvd style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{70.5 if V else 88}%;text-align:center;font-size:{px(46 if V else 38)};font-weight:600">'
@@ -953,7 +978,7 @@ def _pack(kind_fn, conv):
         s2.setdefault("label", P.get("label"))
         if sc.get("_onmedia") or P.get("over"):
             s2.setdefault("over", True)
-        html, js = kind_fn(s2, V)
+        html, js = kind_fn(s2, V, sc.get("_Dk"))
         return html, js, CSS
     return f
 

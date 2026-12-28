@@ -72,7 +72,7 @@ def check(plan, words, fps: int) -> list[tuple[str, str]]:
         if a is not None:
             speech.append((a, b if b is not None else a + 6, w.text))
     spans = _spans(plan, fps)
-    full = MG2.covers(plan)
+    full = MG2.covers(plan) + [(int(m["start"]), int(m["end"])) for m in plan.mg2 if m.get("enabled", True) and m.get("khung")]   # đồ hoạ cạnh ô người nói tự chuyển động
     from . import mg as M
     full += [M.covered_range(m) for m in plan.mg]
     covered = bytearray(D + 1)

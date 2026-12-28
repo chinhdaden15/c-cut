@@ -21,7 +21,7 @@ from . import imgio
 from . import timeline as T
 from .matting import smooth_anchors
 from .schema import Plan, TextGroup
-from .typography import draw_group, group_extent, _blend, clamp01, ease_out_cubic, hex_rgb
+from .typography import nen_chu, draw_group, group_extent, _blend, clamp01, ease_out_cubic, hex_rgb
 from . import mg as MG
 
 from .callouts import SAFE, use_frame   # khung an toàn dùng chung — đổi theo hướng khung (use_frame)
@@ -251,6 +251,10 @@ def resolve_layout(plan: Plan, anchors_tl: list[dict], W: int, H: int) -> dict[s
                 MOVED_DOWN.add(g.id)
                 down[g.id] = (zy(float(np.nanpercentile([a["face_bottom"] for a in fr], 90))) - y0 + 24, y0, y1)
                 ay = down[g.id][0]
+        elif W > H and (g.zone == "chest" or layer_of(g) == "front_of_subject"):
+            # KHUNG NGANG (2026-12-28): chữ nhấn đứng CỐ ĐỊNH ở dải dưới, giữa khung, ngay trên phụ đề — không chạy theo ngực,
+            # không cắt ngang mép áo / micro / bàn; nền tối mềm phía sau (typography.nen_chu)
+            ay = H * 0.835 - y1
         elif g.zone == "chest":
             # dải CỔ → NGANG NÁCH (ngay dưới cằm, trên ngực trên): gần mặt, dễ xem — không đẩy xuống ngực dưới
             face_bottom = zy(float(np.nanpercentile([a["face_bottom"] for a in fr], 90)))
@@ -404,37 +408,56 @@ def caption_lead(groups, pos, f):
     return top, words
 
 
-def caption_with(caps, active, pos, f, anchors_tl, H, W, zm, inmg=False, groups=()):
+def caption_with(caps, active, pos, f, anchors_tl, H, W, zm, inmg=False, groups=(), zat=None):
     """phụ đề làm dòng dẫn cho chữ nhấn (người dùng chốt 2026-10-29):
     - từ đã có trong chữ nhấn (nhóm nào trùng thời gian cụm) không lặp ở phụ đề — kể cả khi nhóm đã tắt;
-    - đang có chữ nhấn ở ngực: chỉ hiện cụm dẫn (bắt đầu TRƯỚC lúc chữ nhấn hiện), cụm nói sau chờ chữ nhấn tắt;
+    - đang có chữ nhấn ở ngực: cụm dẫn (bắt đầu TRƯỚC lúc chữ nhấn hiện) nằm trên chữ nhấn, cụm nói SAU xuống dải dưới (2026-12-28);
     - chữ nhấn nằm ngay DƯỚI phụ đề và ĐỨNG YÊN suốt nhóm (phụ đề tắt cũng không nhảy lên).
     → (cụm, {group id: dời y})"""
     import re
     from . import captions_th as CAP
+    if W > H and not inmg:                                              # khung ngang: chữ nhấn và phụ đề mỗi thứ một chỗ cố định, không dời
+        return _cap_ngang(caps, active, f, anchors_tl, H, W, zm, list(groups) or active), {}
     k = lambda w: re.sub(r"[^\w]", "", w.lower())
     ck = next(((a, b, t) for a, b, t in caps or [] if a <= f < b), None)
     chest = [g for g in active if g.zone != "above_head" and layer_of(g) != "behind_subject"] if not inmg else []
-    cur = None
+    cur, late = None, False
     if ck:
+        full = getattr(ck[2], "full", "") or str(ck[2])
+        a0, b1 = (ck[2].a0, ck[2].b1) if getattr(ck[2], "full", "") else ck[:2]
         skip = set()
         if not inmg:
+            hien = lambda g: g.start + min((sp.delay_frames for sp in g.spans if sp.style != "icon"), default=0) - 2
             for g in list(groups) or active:
-                if g.enabled and g.start < ck[1] and g.end > ck[0]:
+                if g.enabled and g.start < b1 and g.end > a0:
                     for sp in g.spans:
                         if sp.style != "icon":
                             skip |= {k(w) for w in str(sp.text).split()}
-        late = any(ck[0] >= g.start + min((sp.delay_frames for sp in g.spans if sp.style != "icon"), default=0) - 2 for g in chest)
-        if not late:
-            cur = CAP.current([ck], f, anchors_tl, H, W, zm, skip)
+                    # cụm nói SAU khi chữ nhấn đã hiện → xuống dải dưới, giữ nguyên ở đó cả cụm (trước đây bị giấu → mất lời)
+                    late |= g.zone != "above_head" and layer_of(g) != "behind_subject" and hien(g) <= a0 < g.end
+        ngang = W > H and not inmg                                      # khung ngang: phụ đề đứng cố định ở dải dưới suốt video, không lúc ngực lúc đáy
+        if late or ngang:
+            late = True
+            if not _lap(full, skip):                                    # chữ nhấn đã nói gần hết cụm → khỏi lặp
+                cur = CAP.current([ck], f, anchors_tl, H, W, zm)        # hiện TRỌN cụm, không khuyết chữ
+                cur = cur and (cur[0], cur[1], CAP.band_y(H, W, cur[0].shape[0]))
+        else:
+            # chữ nhấn sắp hiện giữa cụm → đứng sẵn đúng chỗ dòng dẫn của nó, lúc chữ nhấn vào không nhảy
+            sap = min((g.start for g in groups if g.enabled and g.zone != "above_head" and layer_of(g) != "behind_subject" and f < g.start < b1), default=None)
+            cur = CAP.current([ck], f, anchors_tl, H, W, zm, skip, None if chest else zat, sap)
     if not chest:
         return cur, {}
     y0 = int(CAP.chest_y(anchors_tl, *CAP.shot(anchors_tl, f), H, zm) - 34)    # vị trí phụ đề cố định trong mỗi góc máy
     h = _cap_h(H > W)
     top = min(pos[g.id][1] + group_extent(g, skip_icons=True)[1] for g in chest)
     pad = max(sp.size for g in chest for sp in g.spans if sp.style != "icon") * 1.0
-    if any(_has_lead(g, caps, groups or active) for g in chest):
+    if H > W and any(_has_lead(g, caps, groups or active) for g in chest):
         d = int(y0 - (top - 6 - h + 34) - pad)                          # có phụ đề dẫn → chữ nhấn ngay dưới
+        net = min((pos[g.id][1] + _net_tren(g, H, W) for g in chest if g.anchor_y is None and _has_lead(g, caps, groups or active, 6)), default=None)
+        if net is not None:                                             # đo theo NÉT chữ thật: dòng dẫn và chữ nhấn không bao giờ đè nhau (khung ngang từng bị, 2026-12-28)
+            sat = y0 + _cap_net(H > W) - net                             # chỗ vốn không đè thì giữ nguyên vị trí cũ
+            if d < sat:
+                d = int(sat + 10 * min(H, W) / 1080)
     else:
         d = int(y0 + 34 - top - pad * 0.25)                             # không có → chữ nhấn nằm ĐÚNG chỗ phụ đề
     from .callouts import SAFE_H, SAFE_V
@@ -443,18 +466,60 @@ def caption_with(caps, active, pos, f, anchors_tl, H, W, zm, inmg=False, groups=
     if over > 0:                                                        # góc máy rộng / khổ ngang: ngực sát đáy → đẩy cả cụm lên, không tràn khỏi khung
         d -= over
         y0 -= over
-    if cur:
+    if cur and late:                                                    # dải dưới: luôn dưới đáy chữ nhấn, trên thanh giao diện
+        lo = int(H - (SAFE_V if H > W else SAFE_H)["bottom"] - cur[0].shape[0] + 60)
+        cur = (cur[0], cur[1], max(cur[2], min(lo, int(bot + (d if any(g.anchor_y is None for g in chest) else 0) - 60 + 24))))
+    elif cur:
         cur = (cur[0], cur[1], y0)
     return cur, {g.id: d for g in chest if g.anchor_y is None}   # nhóm đặt chỗ tay (anchor_y, vd né chữ có sẵn trong b-roll) đứng yên
 
 
-def _has_lead(g, caps, groups) -> bool:
-    """nhóm có cụm phụ đề dẫn hiện cùng (cụm bắt đầu trước lúc chữ nhấn hiện, còn ≥2 từ sau khi bỏ từ chữ nhấn)?"""
+def _lap(cum: str, skip: set) -> bool:
+    """chữ nhấn đang hiện đã chứa quá nửa số từ của cụm phụ đề → không viết lại lần nữa ngay bên dưới."""
+    import re
+    ws = [re.sub(r"[^\w]", "", w.lower()) for w in cum.split()]
+    ws = [w for w in ws if w]
+    return not ws or sum(w in skip for w in ws) >= 0.5 * len(ws)
+
+
+def _cap_ngang(caps, active, f, anchors_tl, H, W, zm, groups):
+    """phụ đề khung ngang: dải dưới cố định; cụm nào chữ nhấn đang nói hộ thì nghỉ TRỌN cụm (không hiện rồi tắt giữa chừng)."""
+    import re
+    from . import captions_th as CAP
+    ck = next(((a, b, t) for a, b, t in caps or [] if a <= f < b), None)
+    if not ck:
+        return None
+    skip = set()
+    for g in groups:
+        if g.enabled and layer_of(g) != "behind_subject" and min(g.end, ck[1]) - max(g.start, ck[0]) >= 0.4 * (ck[1] - ck[0]):
+            skip |= {re.sub(r"[^\w]", "", w.lower()) for sp in g.spans if sp.style != "icon" for w in str(sp.text).split()}
+    if skip and _lap(getattr(ck[2], "full", "") or str(ck[2]), skip):
+        return None
+    cur = CAP.current([ck], f, anchors_tl, H, W, zm)
+    return cur and (cur[0], cur[1], CAP.band_y(H, W, cur[0].shape[0]))
+
+
+def khoi_chu(active, pos, dy: dict | None = None):
+    """khối chữ nhấn lớp trước đang hiện → (nhóm, x0, y0, x1, y1) cho nền tối mềm phía sau."""
+    out = []
+    for g in active:
+        if layer_of(g) == "behind_subject":
+            continue
+        x0, y0, x1, y1 = group_extent(g, skip_icons=True)
+        ax, ay = pos[g.id]
+        ay += (dy or {}).get(g.id, 0)
+        out.append((g, ax + x0, ay + y0, ax + x1, ay + y1))
+    return out
+
+
+def _has_lead(g, caps, groups, cung: int | None = None) -> bool:
+    """nhóm có cụm phụ đề dẫn hiện cùng (cụm bắt đầu trước lúc chữ nhấn hiện, còn ≥2 từ sau khi bỏ từ chữ nhấn)?
+    cung = số khung: chỉ tính khi hai dòng CÙNG hiện ít nhất chừng đó (chữ nhấn đã rõ mà phụ đề chưa tắt)."""
     import re
     k = lambda w: re.sub(r"[^\w]", "", w.lower())
     ap = g.start + min((sp.delay_frames for sp in g.spans if sp.style != "icon"), default=0) - 2
     for a, b, t in caps or []:
-        if a < ap and b > g.start:
+        if a < ap and b > (g.start if cung is None else ap + cung):
             skip = set()
             for x in groups:
                 if x.enabled and x.start < b and x.end > a:
@@ -463,6 +528,31 @@ def _has_lead(g, caps, groups) -> bool:
             if len(ws) >= 2 or (ws and len(ws) == len(t.split())):
                 return True
     return False
+
+
+_NET: dict = {}
+
+
+def _net_tren(g, H: int, W: int) -> float:
+    """mép trên của nét chữ nhóm (px, so với điểm đặt nhóm) khi chữ đã hiện xong."""
+    key = (g.id, g.start, g.end, H, W, tuple((sp.text, sp.size, sp.style, sp.delay_frames) for sp in g.spans))
+    if key not in _NET:
+        b = np.zeros((H, W, 4), np.float32)
+        f = min(g.end - 1, g.start + max((sp.delay_frames for sp in g.spans), default=0) + 14)
+        draw_group(b, g, f, W / 2, H / 2)
+        r = np.where((b[..., 3] > 0.6).any(1))[0]
+        _NET[key] = float(r[0] - H / 2) if len(r) else group_extent(g, skip_icons=True)[1]
+    return _NET[key]
+
+
+def _cap_net(V: bool) -> int:
+    """mép dưới của nét chữ phụ đề một dòng, tính từ mép trên của hình phụ đề."""
+    if ("net", V) not in _CAPH:
+        from . import captions_th as CAP
+        al = CAP.sprite("Ag", V, 99)[..., 3]
+        r = np.where((al > al.max() * 0.6).any(1))[0]
+        _CAPH[("net", V)] = int(r[-1]) if len(r) else 0
+    return _CAPH[("net", V)]
 
 
 _CAPH: dict = {}
@@ -495,7 +585,7 @@ def frame_sigs(plan: Plan, pos: dict, colay: dict) -> dict:
     for i, L in enumerate(getattr(plan, "layouts", None) or []):
         put(f"ly:{i}", L.get("start", 0), L.get("end", 0), L)
     from . import neon as _NE                              # đổi phong cách chữ → vẽ lại cả bài (không chép khung bản trước)
-    put("style:text", 0, plan.duration_frames, _NE.STYLE["v"])
+    put("style:text", 0, plan.duration_frames, [_NE.STYLE["v"], "phu-de-4" if plan.captions else ""])   # đổi cách vẽ phụ đề trong app → số này đổi theo
     from . import framing as FR
     for a, b, z, cx, cy in FR._SHOTS.get(id(plan), ()):          # cỡ cảnh đổi → vẽ lại đúng cảnh đó
         put(f"fr:{a}", a, b, [z, round(cx, 3), round(cy, 3)])
@@ -526,6 +616,7 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
     from . import layouts as _LY
     _LY.set_anchors(plan, anchors_tl)                     # khung pip tự canh theo mặt
     _GSH: dict = {}
+    _NEN: dict = {}
     pos = resolve_layout(plan, anchors_tl, W, H)
     groups = [g for g in plan.text_groups if g.enabled]
     MG.chain(plan.mg)
@@ -586,8 +677,9 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
             for buf, lay in ((behind, "behind_subject"), (front, "front")):
                 hg = OV.rgba(f / fps, lay)
                 if hg is not None:                     # premultiplied như các lớp chữ của Talking Head; vẽ TRƯỚC chữ/thẻ cùng lớp
-                    buf[..., :3] = hg[..., :3] * hg[..., 3:4]
-                    buf[..., 3] = hg[..., 3]
+                    hk = LY.hien_do_hoa(plan, f, layL, lk)
+                    buf[..., :3] = hg[..., :3] * (hg[..., 3:4] * hk)
+                    buf[..., 3] = hg[..., 3] * hk
         for v in cards:
             if v.start <= f < v.end:
                 draw_card(behind if v.zone == "above_head" else front, v, f, *cpos[v.id])
@@ -602,7 +694,7 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
             if txon:                                   # chữ động đang nói đúng câu đó → không lặp phụ đề bên dưới
                 pass
             elif not busy or inmg:
-                capcur, gshift = caption_with(caps, active, pos, f, anchors_tl, H, W, (z, zcx, zcy), inmg, plan.text_groups)
+                capcur, gshift = caption_with(caps, active, pos, f, anchors_tl, H, W, (z, zcx, zcy), inmg, plan.text_groups, lambda x: zoom_at(plan, x))
             if capcur and CAP.started_in(caps, f, list(mgspans) + list(MG2.covers(plan))):
                 capcur = None
         for g in active:
@@ -627,7 +719,10 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
             out = CO.blur_behind(out, gmask)          # khung kính: nền video phía sau mờ thật
         if mg2cov:
             out = MG2.blur_bg(out, plan, f)           # cảnh MG2 nền "blur": video gốc làm mờ + tối
+        if active:
+            out = nen_chu(out, khoi_chu(active, pos, _GSH), f, W > H, _NEN)
         out = out * (1 - front[..., 3:4]) + front[..., :3]
+        out = LY.noi_len(layL, out, base)             # ô người nói nổi trên bản đồ / clip phủ khung: mặt không bao giờ bị che
         pre = out
         out = overlay_mg(out, plan, f)
         if caps:                                       # phụ đề toàn bộ lời nói — trên cùng (cả lúc có MG)
@@ -696,7 +791,12 @@ def mix_audio(plan: Plan, voice: str, sfx_dir: Path, manifest: dict, out_wav: st
         j = nth[s.linked_event] = nth.get(s.linked_event, -1) + 1
         if j % 2 == 1:
             drop.add(s.id)
-    for s in sorted([s for s in sounds if s.enabled and s.id not in drop], key=lambda s: -s.priority):
+    from . import tieng as TG                                # luật chung mọi skill: chuyển cảnh im lặng, tiếng nhỏ + thưa ở điểm nhấn
+    nghe = TG.loc([s for s in sounds if s.enabled and s.id not in drop], plan.duration_frames / fps, lambda s: s.hit / fps, lambda s: s.asset,
+                  lambda s: "giu" in (s.id or "").split("_"))
+    for s in nghe:
+        s.gain_db += TG.giam(s.asset)
+    for s in sorted(nghe, key=lambda s: -s.priority):
         if s.asset == "u_tick":
             s.gain_db = min(s.gain_db, -17)
         if any(abs(s.hit - c.hit) < 4 for c in chosen):

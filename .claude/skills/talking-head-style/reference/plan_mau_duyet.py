@@ -6,7 +6,9 @@ Ngữ pháp:
 - Zoom có động cơ đúng từ nhấn (plan.fx zoom punch / out) — không zoom ngẫu nhiên. Cứ ≤ 3s có một nhịp mới.
 - Đoạn liệt kê / giới thiệu nhiều thứ: thu người vào ô CHỮ NHẬT (plan.layouts pip portrait | landscape, đổi góc corner "tl")
   + mg2 pip_cards (khối tên kick / lead / name + thẻ hiện lần lượt đúng lúc nói, ≤ 1 thẻ hot, vạch bar chạy theo số).
-- Ý trừu tượng / số liệu: cảnh tối giản phủ khung m_nodes / m_number / m_compare / m_steps / m_chart / m_words / m_object / m_portrait.
+- NGƯỜI NÓI LUÔN THẤY MẶT: cảnh m_* / bản đồ đặt lúc họ đang nói → app tự thu họ vào ô, đồ hoạ nằm cạnh; phủ kín khung CHỈ lúc họ cầm
+  điện thoại / kịch bản ra đọc (work/gaze_override.json kind "read", xem python -m thagent.giu_mat <id>).
+- Ý trừu tượng / số liệu: cảnh tối giản m_nodes / m_number / m_compare / m_steps / m_chart / m_words / m_object / m_portrait.
 - MỘT màu nhấn cho cả video (đổi theo nội dung từng video). KHÔNG callout kính, icon 3D, chữ khổng lồ sau lưng, mg2 money/checklist/compare
   nền blur, KHÔNG loé trắng — preflight chặn.
 """

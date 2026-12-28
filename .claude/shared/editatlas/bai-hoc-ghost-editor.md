@@ -44,6 +44,7 @@ Reel yếu KHÔNG phải vì hoạt hình kém, mà vì đưa QUÁ NHIỀU hình
 
 ## 5. Âm thanh
 - Chuẩn hoá GIỌNG trước (~ −16 LUFS), rồi mới đặt SFX. Không bao giờ kéo to cả bản mix sau cùng.
+- (Người dùng chốt 2026-12-28: KHÔNG whoosh / tiếng chuyển cảnh, xem `sfx-va-nhip.md` — các dòng dưới là mô tả mẫu.)
 - Mức SFX tính theo ĐỈNH GIỌNG của chính video (p95 các cửa sổ 50 ms): UI / pop −14 dB, whoosh −12, impact −8, meme −3.
   (Kit cũ của họ đặt pop to hơn giọng rồi nén lại → nghe bẹp, tiếng trầm 75–120 Hz loa điện thoại không phát được.)
 - Mỗi loại âm có 2–3 biến thể xoay vòng (pop-1/2/3) — một hàng chip không "bắn liên thanh" cùng một tiếng.

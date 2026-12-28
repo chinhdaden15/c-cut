@@ -3,10 +3,17 @@ import sys, json, numpy as np
 from sfxlib import *
 from chung_3d import moc
 v=json.load(open(sys.argv[1],encoding='utf-8')); M=moc(v); C,E,K=v['canh'],M['E'],v['kieu']; n=int(v['mau'][:2])*5+'abcde'.index(v['mau'][2]); m=Mix(v['dai'],n); a=m.add; t=np.arange(m.N)/SR; rng=np.random.default_rng(n)
+# 2026-12-28 (người dùng: "toàn tiếng chuyển cảnh, nghe điếc tai"): KHÔNG gió lướt / tiếng dâng / chuỗi tíc tắc; chỉ còn nốt gỗ, chuông nhỏ và nhịp trầm ở điểm nhấn, cách nhau thưa
+im=lambda d,*_:np.zeros(max(1,int(d*SR))); m.whoosh=lambda d=1.2,*_,**k:im(d); m.riser=lambda d,*_:im(d); m.flap=lambda:im(.2); tick=lambda f=1400:im(.06); shimmer=lambda d=1.4,base=1200:im(d); drop=lambda f=900:im(.16)
+KEU=[]
+def a(x,t0,g=1.,pan=0.):
+    if not np.abs(x).any(): return
+    if any(.12<abs(t0-k)<2.2 for k in KEU): return          # một điểm nhấn = một cụm nốt; điểm sau cách ≥ 2,2 s
+    KEU.append(t0); m.add(x,t0,g*.75,pan)
 g0=[261.63,277.18,293.66,311.13,329.63,349.23,369.99][n%7]; B=[(0,4,7,12),(0,5,7,12),(0,3,7,10),(0,2,7,9)][n%4]; N=lambda i:g0*2**((B[i%4]+12*(i//4))/12); V=[mallet,glass,lambda f,d=1.5:mallet(f,d)*.7+glass(f*2,d)*.35][n%3]
 tod=next((c['tu'] for c in C if c['loai']=='ngay_dem'),None); D=v['dai']
-w=m.band(m.N,110,480)*(.6+.4*np.sin(t*.6)*np.sin(t*.21+1)); m.bed(w,[(0,.8),(max(.1,M['l0']),.8),(max(.2,M['tk']+1.5),1.1),(D,.5)],.036,7000)      # gió trên cao
-if tod is not None: c=np.sin(2*np.pi*3350*t)*(np.maximum(0,np.sin(2*np.pi*15*t))**2)*(np.maximum(0,np.sin(2*np.pi*.8*t))**.6); m.bed(c,[(0,0),(tod+1.6,0),(tod+3.4,1),(D,.5)],.008,9000)
+w=m.band(m.N,110,480)*(.6+.4*np.sin(t*.6)*np.sin(t*.21+1)); m.bed(w,[(0,.8),(max(.1,M['l0']),.8),(max(.2,M['tk']+1.5),1.1),(D,.5)],.016,7000)      # gió trên cao
+if tod is not None: c=np.sin(2*np.pi*3350*t)*(np.maximum(0,np.sin(2*np.pi*15*t))**2)*(np.maximum(0,np.sin(2*np.pi*.8*t))**.6); m.bed(c,[(0,0),(tod+1.6,0),(tod+3.4,1),(D,.5)],.004,9000)
 P=lambda i:(-.4,.35,-.15,.5,0)[i%5]
 def mo():
     v0,l0=M['v0'],M['l0']; k=K['mo']; a(m.whoosh(2.2,130,560,.4),v0,.32,-.2); a(V(N(0)),v0+.6,.28); a(V(N(2)),v0+.8,.18,.2)
@@ -52,4 +59,4 @@ for i,(c,e) in enumerate(zip(C,E)):
         T=e-tu; z=tu+.9+j*min(1,(T-1)/(len(c['so'])+1)); a({'luoi_lat':lambda:m.flap(),'thanh_do':lambda:m.whoosh(.8,300,1200,.7)}.get(K['so'],lambda:m.whoosh(.5,380,1300))(),z,.26,P(j)); a(V(N(1+j),1.8),z+.1,.32,P(j)); [a(tick(820+r*22),z+.1+r*.05,.04,P(j)) for r in range(11)]
 if M['iV']>=0 or M['iL']>=0: mo()
 if C[-1]['loai']=='tong_quan': [a(glass(N(r),3),min(D-1.6,C[-1]['tu']+1.4+len(C[-1].get('so') or [])*1.0),g) for r,g in((0,.2),(2,.16),(5,.13))]
-m.save(sys.argv[2])
+m.save(sys.argv[2],peak=.42)

@@ -151,6 +151,8 @@ def apply(plan, words, pdir=None) -> list[str]:
                         m[k_m] = L[k_l]
                         log.append(f"mg2 {m.get('id')}: {k_m} = {L[k_l]} theo ô người nói")
                 break
+    from . import giu_mat as GM
+    log += GM.doi_khung(plan, pdir)                                    # người nói vẫn đang nói → không cảnh nào che kín mặt
     tw = _tl_words(plan, words)
     if not tw:
         return log
@@ -291,7 +293,7 @@ def apply(plan, words, pdir=None) -> list[str]:
 
 OLD_MG2 = {"money", "compare", "checklist", "doc", "notif", "chips", "iconrow", "question", "chart", "headline"}
 NEW_HINT = ("theo mẫu đã duyệt: thu người vào ô chữ nhật (plan.layouts pip portrait | landscape) + mg2 pip_cards (thẻ hiện lần lượt), "
-            "cảnh tối giản m_number / m_compare / m_steps / m_nodes / m_chart / m_words / m_object / m_portrait, chữ nhấn 2 tầng "
+            "cảnh tối giản cạnh ô người nói m_number / m_compare / m_steps / m_nodes / m_chart / m_words / m_object / m_portrait, chữ nhấn 2 tầng "
             "(chữ dẫn nghiêng + chữ chính), zoom theo từ nhấn (plan.fx zoom) — xem reference/plan_mau_duyet.py")
 
 
@@ -320,10 +322,12 @@ def check(plan, words, pdir) -> list[tuple[str, str]]:
     out = V.check(plan, Path(pdir).name)
     add = lambda m: out.append(("error", m))
     out += old_style(plan)
+    from . import giu_mat as GM
+    out += GM.check(plan, words, pdir)
     tw = _tl_words(plan, words)
     pdir = Path(pdir)
     if plan.captions and not (pdir / "phude.json").exists() and "heuristic" not in (plan.planner or ""):   # kế hoạch Claude viết
-        add("bật phụ đề mà chưa có phude.json — Claude chia lời thành cụm theo Ý (2–3 từ đủ nghĩa, đúng chữ + thứ tự transcript)")
+        add("bật phụ đề mà chưa có phude.json — Claude chia lời thành cụm theo Ý (3–6 từ đủ nghĩa, đúng chữ + thứ tự transcript)")
     for g in plan.text_groups:
         if not g.enabled:
             continue

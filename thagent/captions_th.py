@@ -1,7 +1,7 @@
-"""Phụ đề TOÀN BỘ lời nói cho Talking Head — kiểu TỪNG TỪ (theo mẫu người dùng duyệt), app tự thêm.
+"""Phụ đề TOÀN BỘ lời nói cho Talking Head — hiện TRỌN CỤM theo ý (2026-12-28: bỏ kiểu dồn từng từ — nhìn vụn, giật), app tự thêm.
 
-- Mỗi lần hiện 1 từ / 1 cụm ngắn đúng lúc nói (tiếng Việt ghép từ 2–3 âm tiết liền nhau: "đơn điệu", "chuyên nghiệp",
-  "hiệu ứng động"); không hiện cả câu.
+- Mỗi lần hiện một cụm đủ nghĩa 3–6 từ, cả cụm vào cùng lúc (mờ → rõ rất nhanh), đứng yên tới khi sang cụm mới; không bao giờ
+  trơ lại một chữ lẻ ("a", "the", "là").
 - Vị trí: ngay DƯỚI CẰM, giữa khung (dải cổ) — gần mặt, dễ xem. Trong các đoạn MG: KHÔNG phụ đề.
 - Cụm 2–4 từ MỘT dòng (tiếng Việt tách từ ghép đúng), ngắt ở dấu câu / chỗ ngừng; trong cụm chữ hiện dồn theo lời. Chữ nhấn hiện → phụ đề nằm ngay TRÊN làm dòng dẫn
   (bỏ từ trùng chữ nhấn); callout đang hiện → tạm ẩn; cảnh MG → chạy ở dải dưới khung.
@@ -69,8 +69,9 @@ def _group_vi0(tl, fps) -> list[list]:
     return groups
 
 
-CH_MAX = {"v": 16, "h": 24}       # cụm phụ đề: 2–4 từ, MỘT dòng (chuẩn short-form / Hormozi: 2–4 từ một lần)
-CH_WORDS = 4
+CH_MAX = {"v": 20, "h": 32}       # cụm phụ đề: 3–6 từ, MỘT dòng
+CH_WRAP = {"v": 25, "h": 46}      # dài hơn chừng này mới xuống dòng thứ hai
+CH_WORDS = 6
 HOLD = 0.4                          # nói xong cụm giữ thêm tối đa 0.4s (không trễ hơn lời)
 MIN_S = 0.6                         # cụm hiện ít nhất 0.6s nếu phía sau còn trống
 
@@ -107,7 +108,7 @@ def _pack(words, fps, mx) -> list[list]:
     return out
 
 
-WHOLE = False        # True: mỗi cụm hiện nguyên một lượt (không dồn từng từ)
+WHOLE = True         # True: mỗi cụm hiện nguyên một lượt (không dồn từng từ)
 NOI = {"và", "nhưng", "thì", "mà", "vì", "nên", "để", "hay", "hoặc", "khi", "nếu", "cũng"}           # từ nối mở đầu ý mới
 TREO = {"cho", "cái", "của", "là", "những", "các", "với", "và", "có", "được", "ở", "rất", "thì", "mà", "đã", "sẽ",
         "một", "từ", "đến", "tới", "khá", "nhiều", "để", "như", "này", "nè", "thật", "hơn"} - {"này", "nè", "hơn"}   # không để cụm kết bằng từ treo
@@ -125,7 +126,7 @@ def _pack_y(words, fps, mx) -> list[list]:
             name = prev[2][:1].isupper() and w[0][2][:1].isupper() and low(cur[-1]) not in NOI
             brk = prev[2][-1:] in ".,!?;:…" or w[0][0] - prev[1] > fps * 0.35
             brk = brk or (not name and ((len(cur) >= 2 and low(w) in NOI) or w[0][2][:1].isupper()))
-            full = not name and (len(cur) >= 3 or len(txt(cur + [w])) > mx + 2)
+            full = not name and (len(cur) >= (3 if any(len(x) > 1 for x in words) else 5) or len(txt(cur + [w])) > mx + 2)
             if brk or full:
                 k = len(cur)
                 while full and not brk and k > 1 and low(cur[k - 1]) in TREO:
@@ -214,6 +215,40 @@ def _by_phrases(tl, phrases) -> list[list] | None:
     return out if out and miss <= max(3, nw // 10) else None
 
 
+class Chu(str):
+    """chữ đã nói tới lúc này của một cụm; full = trọn cụm (chừa chỗ sẵn → thêm từ mà dòng KHÔNG xê dịch), a0 / b1 = cụm vào / ra."""
+    full: str = ""
+    a0: int = 0
+    b1: int = 0
+
+    @classmethod
+    def of(cls, t: str, full: str, a0: int, b1: int) -> "Chu":
+        c = cls(t); c.full, c.a0, c.b1 = full, a0, b1
+        return c
+
+
+NGAN_S = 1.0                         # cụm ngắn hơn chừng này (nói nhanh) → nhập với cụm sau, không thay chữ liên tục
+
+
+def _nhap_ngan(cks, marks, fps, mx):
+    """người nói nhanh → cụm 2 từ chỉ hiện 0.3–0.5s, chữ nháy liên tục: nhập vào cụm sau nếu còn vừa MỘT dòng,
+    không vượt dấu câu / chỗ ngừng."""
+    txt = lambda c: " ".join(x[2] for w in c for x in w)
+    ck, mk = [list(c) for c in cks], [list(m) for m in marks] if marks else None
+    i = 0
+    while i + 1 < len(ck):
+        a, b = ck[i], ck[i + 1]
+        ngan = min(b[0][0][0] - a[0][0][0], b[-1][-1][1] - b[0][0][0]) < fps * NGAN_S
+        lien = a[-1][-1][2][-1:] not in ".,!?;:…" and b[0][0][0] - a[-1][-1][1] <= fps * 0.35
+        if ngan and lien and len(a) + len(b) <= 6 and len(txt(a + b).replace("*", "")) <= mx + 6:
+            ck[i] = a + b; del ck[i + 1]
+            if mk and i + 1 < len(mk):
+                mk[i] += mk[i + 1]; del mk[i + 1]
+        else:
+            i += 1
+    return ck, mk
+
+
 def chunks(plan, words, phrases: list[str] | None = None) -> list[tuple[int, int, str]]:
     """[(frame vào, frame ra, chữ)] — cụm 2–4 từ MỘT dòng; trong cụm chữ hiện dồn theo lời (như mẫu Joseph), hết cụm thay cụm mới."""
     from . import timeline as T, fonts as FT
@@ -233,6 +268,7 @@ def chunks(plan, words, phrases: list[str] | None = None) -> list[tuple[int, int
     whole = WHOLE                                    # theo mẫu đã duyệt (talking head Remotion 2026-12): chữ hiện dồn từng từ, kể cả cụm Claude chia
     if cks is None:
         cks = (_pack_y if WHOLE else _pack)(ws, fps, CH_MAX["v" if plan.height > plan.width else "h"])
+    cks, marks = _nhap_ngan(cks, marks, fps, CH_MAX["v" if plan.height > plan.width else "h"])
     out = []
     for i, c in enumerate(cks):
         sy = [x for w in c for x in w]
@@ -241,11 +277,13 @@ def chunks(plan, words, phrases: list[str] | None = None) -> list[tuple[int, int
         nxt = cks[i + 1][0][0][0] if i + 1 < len(cks) else plan.duration_frames
         end = min(nxt, max(sy[-1][1] + int(fps * HOLD), sy[0][0] + int(fps * MIN_S)))
         if whole:                                    # cả cụm hiện một lượt
-            out.append((sy[0][0], max(end, sy[0][0] + 1), _clean(" ".join(y[2] for y in sy))))
+            full, b1 = _clean(" ".join(y[2] for y in sy)), max(end, sy[0][0] + 1)
+            out.append((sy[0][0], b1, Chu.of(full, full, sy[0][0], b1)))
             continue
+        full = _clean(" ".join(y[2] for y in sy))
         for j, x in enumerate(sy):
             b = sy[j + 1][0] if j + 1 < len(sy) else end
-            out.append((x[0], max(b, x[0] + 1), _clean(" ".join(y[2] for y in sy[:j + 1]))))
+            out.append((x[0], max(b, x[0] + 1), Chu.of(_clean(" ".join(y[2] for y in sy[:j + 1])), full, sy[0][0], end)))
     return out
 
 
@@ -257,16 +295,18 @@ def _wrap(text: str, mx: int) -> list[str]:
     return [" ".join(ws[:best]), " ".join(ws[best:])]
 
 
-POP = 5                              # chữ mới bật vào trong 5 frame (to 1.25 → 1, mờ → rõ); từ khoá: miếng nền đỏ mở trái → phải
+POP = 5                              # chữ mới hiện mờ → rõ trong 5 frame, ĐÚNG cỡ và ĐÚNG chỗ ngay từ đầu (không phóng to rồi co lại: nhìn giật)
 ACC = (1.0, 0.231, 0.188)            # đỏ nhấn #FF3B30 (màu nhấn duy nhất của phong cách tối giản)
 
 
-def sprite(text: str, V: bool, age: int = 99) -> np.ndarray:
-    return _sprite(text, V, min(int(age), POP))
+def sprite(text: str, V: bool, age: int = 99, full: str | None = None) -> np.ndarray:
+    """full = trọn cụm: dàn chữ theo trọn cụm, chỉ vẽ các chữ đã nói → chữ đứng yên từ đầu tới cuối cụm."""
+    full = full or getattr(text, "full", "") or str(text)
+    return _sprite(full, V, min(int(age), POP), min(len(str(text).split()), len(full.split())))
 
 
 @lru_cache(maxsize=1024)
-def _sprite(text: str, V: bool, step: int) -> np.ndarray:
+def _sprite(text: str, V: bool, step: int, n: int) -> np.ndarray:
     """phụ đề kiểu Motion Maps (người dùng chốt 2026-12-10): chữ TRẮNG đậm Be Vietnam, viền tối rất mảnh + bóng mềm;
     từ khoá (*) tô GRADIENT VÀNG dọc (cùng bộ màu chữ nhấn), không miếng nền; chữ vừa nói bật vào. Tối đa 2 dòng, căn giữa."""
     from . import neon as N, fonts as FT
@@ -279,7 +319,7 @@ def _sprite(text: str, V: bool, step: int) -> np.ndarray:
         words.append(w.strip("*")); kw.append(inkw)
         if w.rstrip(",.!?;:").endswith("*") or (st and w.count("*") >= 2):
             inkw = False
-    rows_txt = _wrap(" ".join(words), CH_MAX["v" if V else "h"] + 8)
+    rows_txt = _wrap(" ".join(words), CH_WRAP["v" if V else "h"])
     n0, acc = 0, 0
     while len(rows_txt) > 1 and n0 < len(words) and acc + 1 <= len(rows_txt[0].split()):
         acc += 1; n0 += 1
@@ -297,9 +337,8 @@ def _sprite(text: str, V: bool, step: int) -> np.ndarray:
     fill = np.zeros((Hd, Wd), np.float32)          # nét chữ
     kfill = np.zeros((Hd, Wd), np.float32)         # phần nét thuộc từ khoá
     gcol = np.zeros((Hd, Wd, 3), np.float32)       # màu gradient theo từng dòng
-    last = len(words) - 1
+    last = n - 1                                                        # chữ vừa nói; chữ sau nó giữ chỗ, chưa vẽ
     k_new = step / POP
-    e = 1 - (1 - min(1.0, k_new)) ** 3
     pd = int(size * 0.7)                                                # lề trên trong mặt nạ (_mask)
     for ri, r in enumerate(rows):
         x = pad + (max(row_w) - row_w[ri]) // 2
@@ -311,12 +350,11 @@ def _sprite(text: str, V: bool, step: int) -> np.ndarray:
             mh = m.shape[0]
             yi = int(base_y + (lh - mh) / 2)
             w = widths[i]
-            sc, op = (1.12 - 0.12 * e, min(1.0, k_new * 2.2)) if i == last and step < POP else (1.0, 1.0)   # bật nhẹ: không đè chữ bên cạnh
-            mm = m * op
-            if abs(sc - 1) > 0.01:
-                mm = cv2.resize(mm, None, fx=sc, fy=sc, interpolation=cv2.INTER_LINEAR)
-            cx, cy = x + mm.shape[1] / 2, yi + mh / 2                   # bật neo MÉP TRÁI: không lấn khoảng trắng chữ trước
-            xx, yy = int(round(cx - mm.shape[1] / 2)), int(round(cy - mm.shape[0] / 2))
+            if i > last:
+                x += w + gap
+                continue
+            mm = m * min(1.0, 0.25 + k_new) if (i == last or WHOLE) and step < POP else m
+            xx, yy = int(x), int(yi)
             ya, yb, xa, xb = max(0, yy), min(Hd, yy + mm.shape[0]), max(0, xx), min(Wd, xx + mm.shape[1])
             piece = mm[ya - yy:yb - yy, xa - xx:xb - xx]
             fill[ya:yb, xa:xb] = np.maximum(fill[ya:yb, xa:xb], piece)
@@ -385,20 +423,32 @@ def shot(anchors_tl, f: int) -> tuple[int, int]:
     return cs[-2], cs[-1]
 
 
-def current(caps, f: int, anchors_tl, H: int, W: int, zm=(1.0, 0.5, 0.4), skip: set | None = None):
+def current(caps, f: int, anchors_tl, H: int, W: int, zm=(1.0, 0.5, 0.4), skip: set | None = None, zat=None, neo: int | None = None):
     """(sprite, x, y) cụm đang nói ở giữa ngực, hoặc None. skip = từ của chữ nhấn đang hiện (không lặp lại ở phụ đề)."""
     for a, b, t in caps or []:
         if a <= f < b:
+            t0, full = t, getattr(t, "full", "") or str(t)
             if skip:
-                ws = [w for w in t.split() if re.sub(r"[^\w]", "", w.lower()) not in skip]
-                if ws and ws[-1] != t.split()[-1]:
-                    a = f                                        # chữ mới là chữ nhấn (bị bỏ) → không bật lại chữ cũ
-                if len(ws) < len(t.split()) and len(ws) <= 1:   # cụm gần hết là chữ nhấn → còn 1 từ lẻ thì khỏi hiện
+                giu = lambda x: [w for w in x.split() if re.sub(r"[^\w]", "", w.lower()) not in skip]
+                ws, fw = giu(t), giu(full)
+                if not WHOLE and ws and ws[-1].strip("*.,") != t.split()[-1].strip("*.,"):
+                    a = f - POP                                  # chữ mới là chữ nhấn (bị bỏ) → không hiện lại chữ cũ
+                if not ws or (len(fw) < len(full.split()) and len(fw) <= 1):   # cụm gần hết là chữ nhấn → còn 1 từ lẻ thì khỏi hiện
                     return None
-                t = " ".join(ws)
-            spr = sprite(t, H > W, f - a)
-            return spr, (W - spr.shape[1]) // 2, int(chest_y(anchors_tl or [], *shot(anchors_tl, f), H, zm) - 34)   # neo MỘT vị trí trong mỗi góc máy (không nhảy theo cụm)
+                t, full = " ".join(ws), " ".join(fw)
+            spr = sprite(t, H > W, f - a, full)
+            fy = f
+            if zat and getattr(t0, "full", ""):              # chốt chỗ đứng MỘT lần cho cả cụm (lúc zoom đã vào xong): máy zoom / đổi góc giữa cụm thì dòng chữ vẫn yên
+                fy = neo if neo is not None else min(t0.a0 + 8, max(t0.a0, t0.b1 - 1))
+                zm = zat(fy)
+            return spr, (W - spr.shape[1]) // 2, int(chest_y(anchors_tl or [], *shot(anchors_tl, fy), H, zm) - 34)   # neo MỘT vị trí trong mỗi góc máy (không nhảy theo cụm)
     return None
+
+
+def band_y(H: int, W: int, h: int) -> int:
+    """dải phụ đề cố định khi ngực đang có chữ / thẻ: dọc ~72% chiều cao, ngang sát đáy vùng an toàn."""
+    from .callouts import SAFE_V, SAFE_H
+    return int(H * 0.72 - h / 2) if H > W else int(H - SAFE_H["bottom"] * 0.6 - h + 34)
 
 
 def started_in(caps, f: int, spans) -> bool:

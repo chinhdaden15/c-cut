@@ -402,7 +402,7 @@ def check(pdir: Path, times: str | list | None = None, log=print) -> dict:
         res["stills"].append(str(out))
         res.update(dur=j["dur"], voice=vd, events=j.get("events") or [])
     if not res.get("events"):
-        res["warnings"].append("chưa có tiếng hiệu ứng (events) — thêm whoosh / pop / stamp… đúng lúc cảnh / chữ vào")
+        res["warnings"].append("chưa có tiếng hiệu ứng (events) — thêm vài tiếng pop / success / stamp ở điểm nhấn thật (không tiếng chuyển cảnh)")
     res["ok"] = not res["errors"]
     return res
 
@@ -414,31 +414,26 @@ SFX_ROLE = {"whoosh": "whoosh", "swoosh": "swoosh", "swish": "swish", "pop": "bl
             "stamp": "impact", "impact": "impact", "hit": "impact", "thud": "impact", "boom": "boom",
             "transition": "transition", "flash": "flash", "paper": "paper", "write": "write", "typing": "typing",
             "money": "money", "cash": "money", "data": "data"}
-SFX_GAP = 0.32          # hai tiếng gần hơn thế này → bỏ tiếng nhỏ hơn (tránh lộp độp dồn dập)
 
 
-def _sfx_plan(events: list) -> list[dict]:
-    """events của cảnh → [{t (đã trừ đỉnh âm), path, lin}] từ kho SFX thật; lọc thưa, xoay vòng không lặp liền kề"""
+def _sfx_plan(events: list, dur: float = 0.0) -> list[dict]:
+    """events của cảnh → [{t (đã trừ đỉnh âm), path, lin}] từ kho SFX thật; lọc theo luật chung thagent/tieng.py
+    (chuyển cảnh im lặng, tiếng thưa ở điểm nhấn), xoay vòng không lặp liền kề"""
+    from . import tieng as TG
     from .v2m.sfxkit import pick
-    rank = {"boom": 5, "impact": 4, "transition": 4, "whoosh": 3, "swoosh": 3, "camera": 3, "success": 3}
     evs = []
-    for e in sorted(events or [], key=lambda e: float(e.get("t", 0))):
+    for e in events or []:
         name = str(e.get("sfx") or e.get("type") or "").lower().strip()
         role = SFX_ROLE.get(name) or SFX_ROLE.get(name.split("_")[0])
-        if not role:
-            continue
-        t = float(e.get("t", 0))
-        if evs and t - evs[-1]["t0"] < SFX_GAP:
-            if rank.get(role, 1) <= rank.get(evs[-1]["role"], 1):
-                continue
-            evs.pop()
-        evs.append({"t0": t, "role": role, "gain": float(e.get("gain", 0.72))})
+        if role:
+            evs.append({"t0": float(e.get("t", 0)), "role": role, "gain": float(e.get("gain", 0.72))})
+    evs = TG.loc(evs, dur, lambda e: e["t0"], lambda e: e["role"])
     out, k = [], {}
     for e in evs:
         it = pick(e["role"], k.get(e["role"], 0))
         k[e["role"]] = k.get(e["role"], 0) + 1
         if it:
-            g = 10 ** (it["gain_db"] / 20) * min(1.2, e["gain"] / 0.72)    # mức kho (đã cân với giọng) × gain cảnh đặt
+            g = 10 ** ((it["gain_db"] + TG.giam(e["role"])) / 20) * min(1.2, e["gain"] / 0.72)    # mức kho (đã cân với giọng) × gain cảnh đặt
             out.append({"t": max(0.0, e["t0"] - it["peak_ms"] / 1000), "path": it["path"], "lin": g})
     return out
 
@@ -452,7 +447,7 @@ def _mix(pdir: Path, dur: float, events: list, bgm: str | None, out: Path):
     try:
         import mix_master as MX
         from scipy import signal as _sg
-        plan = _sfx_plan(events)
+        plan = _sfx_plan(events, dur)
         lp = _sg.butter(4, 7000 / (MX.SR / 2), btype="low")
 
         def load(path):                       # wav → stereo float SR của bộ trộn, cắt rít trên 7 kHz như Talking Head

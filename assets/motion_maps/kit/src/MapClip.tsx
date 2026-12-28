@@ -4,7 +4,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import M from "./mapclip.json";
 import { CamKey, H, Pt, W, camAt, makeProjector, measure, pathOf, subPath } from "./kit/geo";
 import { MapStage, Plate, usePlateTextures } from "./kit/MapStage";
-import { FONT, INOUT, OUT, SAFE, SERIF, fitDisplay, fitSize, gradText, leadText, prog, textW, win } from "./lib";
+import { FONT, INOUT, OUT, SAFE, SERIF, fitDisplay, fitSize, gradText, leadText, prog, textW, win, MEM, neo } from "./lib";
 
 /** CLIP BẢN ĐỒ NGẮN chèn vào video khác (Talking Head / Voice to Motion) — tông TỐI GIẢN: ảnh vệ tinh hạ màu,
  *  ranh lô nét trắng + nền đỏ nhạt, mũi tên hướng đỏ vẽ dần, nhãn viên than, ghim đỏ; tiêu đề góc trên có gạch đỏ.
@@ -34,7 +34,7 @@ const Label: React.FC<{ p: [number, number] | null; p0?: [number, number] | null
   const q = p0 ?? p;
   const x = Math.max(SAFE.l, Math.min(SAFE.r - w, q[0] - w / 2)) + (p[0] - q[0]);
   return (
-    <div style={{ position: "absolute", left: x, width: w, top: p[1] + dy - 34, display: "flex", justifyContent: "center", opacity: o, transform: `scale(${0.92 + 0.08 * o})` }}>
+    <div style={{ ...neo(x, p[1] + dy - 34), width: w, display: "flex", justifyContent: "center", opacity: o }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 26px", borderRadius: 999, background: "linear-gradient(160deg, rgba(22,30,48,0.88), rgba(8,12,24,0.82))", border: "1.5px solid rgba(255,255,255,0.18)", boxShadow: "0 14px 34px rgba(0,0,0,0.45)", fontFamily: FONT, fontWeight: 800, fontSize: size, letterSpacing: "0.06em", color: INK, whiteSpace: "nowrap" }}>
         <span style={{ width: 12, height: 12, borderRadius: 6, background: RED }} />
         {text}
@@ -178,7 +178,7 @@ export const MapClip: React.FC = () => {
           <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 20, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 22 }}>
               {script ? <span style={{ ...leadText, fontSize: ss, whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1 }}>{script}</span> : null}
-              <span style={{ ...gradText(ttl.grad ?? "gold"), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * bs * 0.22}px) scale(${1.08 - 0.08 * p2})`, transformOrigin: "0% 80%", opacity: Math.min(1, p2 * 2.5) }}>{bigT}</span>
+              <span style={{ ...gradText(ttl.grad ?? "gold"), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, ta + 0.12, 0.4, MEM) }}>{bigT}</span>
             </div>
             {sub ? (
               <div style={{ marginTop: 2, clipPath: `inset(-10px ${(1 - p3) * 100}% -10px 0)` }}>

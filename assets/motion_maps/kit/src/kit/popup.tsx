@@ -1,6 +1,6 @@
 import React from "react";
 import { Img } from "remotion";
-import { BACK, FONT, OUT, SAFE, fitSize, prog, textW, win } from "../lib";
+import { BACK, FONT, MEM, OUT, SAFE, fitSize, neo, prog, textW, win } from "../lib";
 import { H, Pt, W } from "./geo";
 import { Icon } from "./ui";
 
@@ -27,7 +27,7 @@ export const GlassPop: React.FC<{ t: number; it: Pop; b: number; accent: string;
   const ic = prog(t, it.a + 0.05, 0.55, BACK);
   const h = it.kicker ? 150 : 124;
   return (
-    <div style={{ position: "absolute", left: (W - w) / 2, top, width: w, height: h, opacity: o, transform: `translateY(${(1 - s) * 40 - out * 24}px) scale(${0.94 + 0.06 * s})`, filter: `blur(${(1 - clamp(s * 1.4)) * 8}px)`, fontFamily: FONT }}>
+    <div style={{ position: "absolute", left: (W - w) / 2, top, width: w, height: h, opacity: o, transform: `translateY(${(1 - s) * 34 - out * 24}px)`, filter: `blur(${(1 - clamp(s * 1.4)) * 8}px)`, fontFamily: FONT }}>
       {/* quầng màu dự án phía sau */}
       <div style={{ position: "absolute", inset: "10px 40px -16px", borderRadius: 40, background: accent, opacity: 0.16, filter: "blur(34px)" }} />
       <div style={{ position: "absolute", inset: 0, borderRadius: 34, overflow: "hidden", background: "linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0.03) 100%), rgba(8,14,26,0.55)", backdropFilter: "blur(26px) saturate(1.6)", WebkitBackdropFilter: "blur(26px) saturate(1.6)", border: "1.5px solid rgba(255,255,255,0.22)", boxShadow: "inset 0 1.5px 0 rgba(255,255,255,0.4), inset 0 -1px 0 rgba(255,255,255,0.06), 0 24px 60px rgba(0,0,0,0.5)" }}>
@@ -37,7 +37,7 @@ export const GlassPop: React.FC<{ t: number; it: Pop; b: number; accent: string;
         <div style={{ position: "absolute", left: 34, right: 34, bottom: 0, height: 3, borderRadius: 2, background: `linear-gradient(90deg, ${accent}00, ${accent}, ${accent}00)`, opacity: 0.9 }} />
       </div>
       {/* huy hiệu icon */}
-      <div style={{ position: "absolute", left: 26, top: (h - 96) / 2, width: 96, height: 96, transform: `scale(${0.5 + 0.5 * ic}) rotate(${(1 - ic) * -30}deg)` }}>
+      <div style={{ position: "absolute", left: 26, top: (h - 96) / 2, width: 96, height: 96, transform: `scale(${0.8 + 0.2 * ic})`, opacity: ic }}>
         <div style={{ position: "absolute", inset: -6, borderRadius: "50%", border: `2px solid ${accent}`, opacity: 0.45 }} />
         <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: `radial-gradient(circle at 35% 30%, #ffffff66 0%, ${accent} 42%, ${accent}aa 100%)`, boxShadow: `0 0 28px ${accent}99, inset 0 -6px 14px rgba(0,0,0,0.25)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div style={{ transform: "scale(2.1)", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.35))" }}><Icon kind={it.icon} /></div>
@@ -129,7 +129,7 @@ export const PinPhoto: React.FC<{ p: Pt; p0?: Pt | null; src: string; kicker: st
         <Pin p={p} accent={accent} t={t} a={a} o={o} />
       </svg>
       {pop > 0 ? (
-        <div style={{ position: "absolute", left, top, width: w, height: cardH, opacity: o * clamp(pop * 2), transform: `rotate(${rot}deg) scale(${0.55 + 0.45 * pop})`, transformOrigin: `${anchor[0] - left}px ${anchor[1] - top}px`, fontFamily: FONT }}>
+        <div style={{ ...neo(left, top + (1 - pop) * 46, `translate(${w / 2}px, ${cardH / 2}px) rotate(${rot}deg) translate(${-w / 2}px, ${-cardH / 2}px)`), width: w, height: cardH, opacity: o * prog(t, a + 0.45, 0.35, MEM), fontFamily: FONT }}>
           {/* ảnh viền trắng kiểu sticker */}
           <div style={{ position: "absolute", left: 0, top: 0, width: w, height: ih, borderRadius: 26, background: "#fff", padding: 7, boxShadow: `0 30px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.2), 0 0 40px ${accent}${hex2(0.25)}` }}>
             <div style={{ width: "100%", height: "100%", borderRadius: 20, overflow: "hidden", position: "relative" }}>
@@ -139,7 +139,7 @@ export const PinPhoto: React.FC<{ p: Pt; p0?: Pt | null; src: string; kicker: st
           </div>
           {/* tag nhãn nhỏ góc trên */}
           {kick > 0 ? (
-            <div style={{ position: "absolute", left: 18, top: -18, height: 40, width: kW, borderRadius: 20, background: accent, color: "#062012", fontSize: kSize, fontWeight: 800, letterSpacing: "0.14em", display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", boxShadow: `0 8px 20px rgba(0,0,0,0.4), 0 0 18px ${accent}88`, transform: `scale(${kick})`, transformOrigin: "left center" }}>{kicker}</div>
+            <div style={{ position: "absolute", left: 18, top: -18, height: 40, width: kW, borderRadius: 20, background: accent, color: "#062012", fontSize: kSize, fontWeight: 800, letterSpacing: "0.14em", display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", boxShadow: `0 8px 20px rgba(0,0,0,0.4), 0 0 18px ${accent}88`, opacity: kick, transform: `translateX(${(1 - kick) * -18}px)` }}>{kicker}</div>
           ) : null}
           {/* tên dạng viên thuốc đè mép dưới ảnh */}
           {tag > 0 ? (

@@ -16,7 +16,7 @@ edl.json:
                "broll": [{"clip": "IMG_7.MOV", "in": 2.0, "at": 1.5, "dur": 3.0, "desc": "hồ bơi"}],
                "cover": [{"at": 4.5, "dur": 2.4, "desc": "MG: 3 tiện ích"}]}],
  "notes": "..."}
-- in/out: giây trong file đoạn nói. at: giây tính từ đầu segment. cam=false → phải che kín bằng broll/cover.
+- in/out: giây trong file đoạn nói. at: giây tính từ đầu segment. cam=false = người nói đang CẦM KỊCH BẢN / ĐIỆN THOẠI ĐỌC → phải che kín bằng broll/cover (không nhìn máy vì lý do khác: cam=true, giữ hình người).
 - clips/index.json "voice": "nguoi_dung" | "loi_sau_may" | "khong" | "phim_dung_san". Đoạn "phim_dung_san" (phim quảng cáo
   của chủ đầu tư / nhãn hàng: thuyết minh không thấy người nói, cắt cảnh dày) KHÔNG được làm segment — chỉ làm "broll".
   Mạch video = lời của người dùng; video ngắn theo lời họ, không độn bằng lời thuyết minh của phim.

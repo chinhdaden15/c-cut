@@ -67,9 +67,9 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    - KHÔNG có script.txt → tự dựng kịch bản từ lời nói: gom các lần nói lại cùng một ý (khớp nội dung transcript), mỗi ý chọn take tốt nhất,
      sắp theo mạch tự nhiên (mở đầu/giới thiệu → nội dung chính → kết/CTA; không rõ thì theo thứ tự quay), bỏ câu hỏng/lạc đề.
      Ghi thứ tự đã chọn + lý do vào confirm.json. Không dừng chờ kịch bản.
-   - Đoạn nói nhưng không nhìn máy (nhìn điện thoại/kịch bản, quay sang nhìn bảng/màn hình trình chiếu, quay đi — mọi trường hợp
-     không nhìn thẳng ống kính, theo nhãn cam của clips/*.json) → cam=false: CHỈ LẤY TIẾNG, hình phải che kín bằng broll (đoạn quay không người/không nói,
+   - CHỈ khi người nói CẦM ĐIỆN THOẠI / GIẤY / KỊCH BẢN RA ĐỌC (Read ảnh để chắc) → cam=false: CHỈ LẤY TIẾNG, hình phải che kín bằng broll (đoạn quay không người/không nói,
      chọn khớp ý câu nói) và/hoặc cover (= Motion Graphics minh họa). Ưu tiên: b-roll của dự án > MG > ảnh minh họa web.
+     Không nhìn ống kính vì đang làm gì đó (chỉ bảng, cầm sản phẩm, nhìn màn hình, liếc đi, quay sang người bên cạnh) KHÔNG phải đọc → cam=true, giữ hình người.
    - Đoạn nhìn máy cũng có thể chèn broll ngắn khi câu nói tả cảnh/tiện ích. Không dùng 1 khúc b-roll 2 lần.
    - PHIM DỰNG SẴN của chủ đầu tư / nhãn hàng (clips/index.json "voice": "phim_dung_san" — thuyết minh không thấy người nói, cắt cảnh
      dày, logo hãng cuối phim): CHỈ lấy HÌNH làm broll đúng chỗ người dùng nói tới; KHÔNG làm segment, KHÔNG dùng lời thuyết minh làm mạch.
@@ -77,13 +77,17 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    - Câu kịch bản không có take nào, b-roll không dùng tới, take còn nghi ngờ → ghi confirm.json. KHÔNG dừng chờ duyệt.
    - Ghi {pdir}/edl.json theo định dạng ở .claude/shared/schemas/edl.md (app cũng gửi kèm trong yêu cầu ghép), "ready": true. App tự kiểm tra; nếu báo lỗi thì sửa và ghi lại.
    - Sau khi app ghép xong: {pdir}/covers.json liệt kê các khoảng (giây trên video mới) kind=broll/mg/audio_only.
-     kind=mg và audio_only phải có MG phủ kín; trên khoảng broll/mg chỉ dùng chữ lớp front_of_subject (không có người để tách nền).
+     kind=audio_only (đang đọc kịch bản) phải có MG phủ kín; kind=mg: đồ hoạ minh hoạ, app tự giữ người nói trong ô nếu họ vẫn trong hình; trên khoảng broll/mg chỉ dùng chữ lớp front_of_subject (không có người để tách nền).
 1. Đọc transcript, sửa lỗi chép lời theo ngữ cảnh. Mỗi chỗ sửa/nghi vấn (tên riêng, số liệu, điều kiện) ghi vào {pdir}/confirm.json dạng
    [{{"id":"c1","text":"“vi ta min đê” → vitamin D","status":"auto"}}] — đây là NHẬT KÝ, không chờ duyệt: tự quyết theo nhận định của bạn và làm tiếp ngay; người dùng sẽ góp ý khi xem bản hoàn thiện.
-2. Tìm đoạn nhân vật không nói vào máy: đọc {pdir}/work/gaze.json (cam=false khi không nhìn máy) + xem ảnh để chắc. PHÂN BIỆT 2 kiểu:
-   - TRÌNH DIỄN (demo=true: tay cầm/chỉ vật trong khung, cúi xem sách, mở hộp, cầm sản phẩm — review, unbox) → GIỮ HÌNH NGƯỜI, KHÔNG che MG; nhấn bằng chữ nổi bật + zoom vào vật (VideoFxEvent highlight khoanh vật — mục 2b).
-   - RỜI MÁY THẬT (đọc kịch bản/điện thoại ngoài khung, quay đi) → che kín bằng MG.
-   App đoán sai → ghi {pdir}/work/gaze_override.json [{{"t0": giây, "t1": giây, "kind": "demo"|"away"}}]. Ảnh minh hoạ cắt từ clip (c_*) chỉ là cận cảnh VẬT, không có mặt người nói (preflight lỗi).
+2. LUẬT GIỮ MẶT NGƯỜI NÓI (người dùng chốt, app kiểm — LỖI chặn xuất): người nói luôn phải thấy MẶT, hoặc toàn khung, hoặc trong một Ô chữ nhật (dọc / vuông / ngang) cạnh đồ hoạ.
+   Đồ hoạ TOÀN KHUNG chỉ được phép ở một chỗ: lúc họ CẦM ĐIỆN THOẠI / GIẤY / KỊCH BẢN RA ĐỌC. Không nhìn máy CHƯA CHẮC là đọc — phải nhìn ảnh mới kết luận:
+   Chạy .venv/bin/python -m thagent.giu_mat {pid} → Read {pdir}/work/khong_nhin_may.jpg (mỗi khúc không nhìn máy vài ảnh lớn + lời lúc đó), rồi ghi {pdir}/work/gaze_override.json
+   [{{"t0": giây, "t1": giây, "kind": "read"|"talk"|"demo"|"action", "vi_sao": "thấy gì trong ảnh"}}] cho MỌI khúc bị hỏi (và khúc nào app đoán sai):
+   - read = thấy điện thoại / tờ giấy / kịch bản trên tay hoặc mắt chạy theo dòng chữ ngoài khung trong khi vẫn nói đều → phủ đồ hoạ / b-roll toàn khung, chỉ lấy tiếng.
+   - talk = vẫn đang nói với người xem, chỉ liếc đi / múa tay / nghĩ. demo = cầm, chỉ, mở, thử một vật trong khung. action = đang làm việc khác (nhìn màn hình, quay sang ai đó, đi lại).
+     Cả ba kiểu này GIỮ HÌNH NGƯỜI; nhấn bằng chữ + zoom vào vật (VideoFxEvent highlight khoanh vật — mục 2b).
+   Cảnh đồ hoạ m_* / bản đồ / clip đặt trên lúc người nói đang nói: app TỰ thu người vào ô và xếp đồ hoạ vào vùng bên cạnh — cứ viết cảnh như thường, chữ ngắn gọn (≤ 4 mục, mỗi mục ≤ 3 từ) cho to rõ trong vùng đó. Ảnh minh hoạ cắt từ clip (c_*) chỉ là cận cảnh VẬT, không có mặt người nói (preflight lỗi).
    MỞ ĐẦU & KẾT (bắt buộc, app kiểm): đoạn mở đầu (hook = câu nói đầu, 2–6s) và đoạn kết (khoảng CTA ~5s cuối; câu cuối bắt đầu sớm hơn thì tính từ đầu câu, tối đa 6s) CHỈ có hình nhân vật + chữ (chữ hook xuất hiện trong 1s đầu; đoạn kết là chữ CTA lớn, nổi bật, nhấn mạnh) — KHÔNG Motion Graphics, KHÔNG ảnh/thẻ ảnh/b-roll; MG và ảnh chỉ nằm giữa hai đoạn này. Nhân vật không nhìn máy ở câu đầu/cuối (cúi đọc kịch bản) → chọn take/câu khác làm hook/kết hoặc cắt bỏ khúc đó, không che MG.
    Mỗi cảnh MG phải có ảnh (lưu {pdir}/assets_web/). CLIP chỉ khi clip quay ĐÚNG vật/cảnh đang nói → cắt khung c_*; thứ clip không có (khái niệm, cảnh chung) → ảnh minh họa i_* (Unsplash/Pexels qua Bing, ĐÚNG BỐI CẢNH CHỦ ĐỀ và khán giả — vd y tế: phòng khám/bác sĩ, ẩm thực: món/bếp, công nghệ: thiết bị, BĐS văn phòng: không gian văn phòng chứ không kiểu ở nhà), nguồn lưu assets_web/illus_sources.json; ảnh ĐÚNG CHỦ THỂ w_* (thương hiệu, sản phẩm, địa điểm, dự án, người, sự kiện có thật — nguồn thật có URL, nhãn tên chủ thể) khi nói tới chính chủ thể đó. Không cố cắt clip cho vừa ý.
    ẢNH CHỦ THỂ CÓ TÊN (bắt buộc, app kiểm): ghi {pdir}/entities.json — mọi dự án/khu đô thị/toà nhà/thương hiệu/địa danh có tên được nói (name + aka đúng cách người nói gọi, photos = ảnh THẬT w_* của chính chủ thể tải từ web chủ đầu tư/trang dự án/báo, nguồn là URL trang; Read từng ảnh để chắc đúng nơi đó). Cảnh MG lúc đang nói tên chủ thể phải có ảnh trong photos của nó; ảnh minh hoạ i_* KHÔNG được gắn nhãn tên chủ thể. Tìm kỹ không có ảnh thật → "no_photo": "lý do", dùng bản đồ/chữ tên, không lấy ảnh nơi khác, ghi confirm.json. Nội thất/tiện ích/khái niệm nói chung chung (không gọi tên chủ thể) vẫn dùng ảnh minh hoạ i_*. Không có chủ thể nào → entities.json = [].
@@ -94,13 +98,15 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    VideoFxEvent(type="highlight", params={{"box":[x,y,w,h] (0–1, khung gốc), "label":"TÊN VẬT", "tone":"gold", "shape":"rect|ring"}}) — viền sáng + làm tối xung quanh.
    Số bị ASR nghe nhầm thành chữ (“Chín”→“Chính”, “Ba”→“Bà”) app đã tự sửa qua fix_numbers và đánh dấu cần xác nhận; số liệu phải là chữ chính cả cụm (9 MÁY LẠNH, 3 VIÊN/NGÀY, 200 GRAM).
 2b'. KHUÔN MẪU ĐÃ DUYỆT (bắt buộc, preflight chặn kiểu cũ) — ĐỌC phần đầu SKILL.md + mẫu reference/plan_mau_duyet.py và làm đúng:
-   - Phụ đề BẬT (Claude viết phude.json cụm theo ý 2–3 từ). Chữ nhấn 2 tầng: chữ dẫn (Playfair nghiêng) + chữ chính (Anton IN HOA gradient + glow nhẹ) = 2 span neon CÙNG cỡ ~112, hiện đúng mốc từ, tắt khi sang lời mới.
+   - Phụ đề BẬT (Claude viết phude.json cụm theo ý 3–6 từ, hiện nguyên cụm một lượt — cụm ≥ 1 giây để kịp đọc). Chữ nhấn 2 tầng: chữ dẫn (Playfair nghiêng) + chữ chính (Anton IN HOA gradient + glow nhẹ) = 2 span neon CÙNG cỡ ~112, hiện đúng mốc từ, tắt khi sang lời mới.
    - Zoom có động cơ ĐÚNG từ nhấn (plan.fx type "zoom", params scale 1.1–1.18, mode "punch" | "out") — không zoom ngẫu nhiên.
    - Liệt kê / giới thiệu nhiều thứ: thu người vào ô CHỮ NHẬT (plan.layouts pip "portrait" | "landscape", đổi góc "corner": "tl") + mg2 "pip_cards" (khối tên kick / lead / name, thẻ hiện lần lượt "at" đúng lúc nói, "bar"/"bar_at", ≤ 1 thẻ "hot").
-   - Ý trừu tượng / số liệu: cảnh tối giản phủ khung mg2 m_nodes / m_number / m_compare / m_steps / m_chart / m_words / m_object / m_portrait (nền "bgv"). Số tiền đúng đơn vị + hit_at; tên phần mềm / hãng = logo thật; video tiếng Anh chữ tiếng Anh.
+   - Ý trừu tượng / số liệu: cảnh tối giản mg2 m_nodes / m_number / m_compare / m_steps / m_chart / m_words / m_object / m_portrait (app tự đặt cạnh ô người nói, xem mục 2). Số tiền đúng đơn vị + hit_at; tên phần mềm / hãng = logo thật; video tiếng Anh chữ tiếng Anh.
    - MỘT màu nhấn cho cả video ("accent" thẻ + palette chữ), đổi theo nội dung từng video.
    - CẤM (kiểu cũ, preflight LỖI): plan.callouts (khung kính + icon 3D), plan.stage (chữ khổng lồ / bokeh / icon bay sau lưng), mg2 money / checklist / compare / doc / notif / chips / iconrow / question / chart / headline nền blur, icon trong nhóm chữ, loé trắng.
-   VỊ TRÍ CHỮ NHẤN: dải CỔ → NGANG NÁCH (zone "chest" app tự đặt); không đẩy chữ xuống bụng.
+   VỊ TRÍ CHỮ NHẤN: app tự đặt — khung dọc: ngang ngực (zone "chest"); khung ngang: giữa dưới, chữ dẫn trên chữ chính, nền tối mềm phía sau. Không tự chỉnh dy / anchor để né.
+   BỐ CỤC CHỮ: một ý một cụm chữ; chữ dẫn ngắn (≤ 4 từ) + chữ chính 1–3 từ quan trọng nhất; không hai cụm chữ cùng lúc; để chữ đứng yên ≥ 0,9 s sau khi hiện xong.
+   TIẾNG: chuyển cảnh, thẻ, chữ hiện đều IM LẶNG; chỉ thêm tiếng nhỏ ở vài điểm nhấn thật (app lọc: cách nhau ≥ 3 s).
 2c. NHỊP NHẤN (app kiểm — LỖI chặn xuất): MỌI đoạn nói đều có thứ gì đó trên hình (phụ đề luôn bật); cứ ≤ 3s có một nhịp MỚI
    (zoom theo từ nhấn, chữ chính, thẻ pip hiện ra / vạch chạy, đổi bố cục, mục trong cảnh m_*). Cảnh m_* luôn chuyển động, đổi trạng thái mỗi 2–3s.
    Người nói LIỆT KÊ (first/second, thứ nhất/thứ hai…) → pip + pip_cards hoặc m_steps / m_compare, từng mục đúng lúc nói; TỪ LIỆT KÊ là chữ chính to.

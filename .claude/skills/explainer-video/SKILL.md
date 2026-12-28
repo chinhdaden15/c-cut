@@ -1,6 +1,6 @@
 ---
 name: explainer-video
-version: 1.0.2
+version: 1.0.3
 description: >-
   CARTOON — video hoạt hình / giải thích vẽ thuần bằng code (Canvas 2D + Three.js) theo giọng đọc tiếng Việt của app, dựng ĐÚNG một trong
   132 mẫu phong cách người dùng chọn trong thư viện (8 mục: ra mắt sản phẩm, short viral, AI & công nghệ, điều tra & vụ án, kinh tế & bản đồ,
@@ -120,11 +120,11 @@ st.start((t) => {
 
 ## Tiếng hiệu ứng (`events`)
 
-`{t, sfx, gain}` — app trộn bằng **kho tiếng thật của người dùng** (`assets/sfx_v2m`, cùng nguồn Talking Head; đỉnh âm đặt đúng `t`, tự lọc
-tiếng gần nhau < 0,32 s). Tên dùng được: `whoosh` / `swoosh` (máy quay bay, chuyển cảnh), `swish` (vật trượt vào), `click` (bộ phận khớp,
-callout), `pop` / `blip` (thẻ, nhãn bật ra), `tick` / `data_tick` (liệt kê, số chạy), `riser` (dâng trước cú đập), `impact` / `stamp` / `boom`
-(câu chốt), `chime` / `success` (hoàn tất, pin đầy), `shutter` / `camera` (chụp ảnh, camera), `glitch`, `transition`, `flash`, `paper`,
-`write`, `typing`, `money`, `data`. Mỗi cú máy bay → 1 whoosh/swoosh; vật bật ra → pop/click; câu chốt → impact. gain mặc định 0.72.
+`{t, sfx, gain}` — app trộn bằng **kho tiếng thật của người dùng** (`assets/sfx_v2m`; đỉnh âm đặt đúng `t`).
+**CHUYỂN CẢNH, MÁY QUAY BAY, THẺ TRƯỢT VÀO: IM LẶNG** (người dùng chốt 2026-12-28: tiếng chuyển cảnh nghe điếc tai). App bỏ mọi `whoosh` / `swoosh` /
+`swish` / `riser` / `glitch` / `transition` / `flash` / `tick` / `typing` khi trộn và lọc thưa: hai tiếng cách nhau ≥ 3 s, ≤ 1 tiếng / 6 s.
+Chỉ đặt tiếng ở điểm nhấn thật: `click` / `pop` / `blip` (bộ phận khớp, mục quan trọng), `success` / `chime` (hoàn tất), `camera` (chụp ảnh),
+`paper`, `money`, `impact` / `stamp` / `boom` (câu chốt, ≤ 1 lần / 12 s). gain mặc định 0.72.
 
 ## Tham khảo thêm
 

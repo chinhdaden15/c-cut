@@ -2,6 +2,10 @@
 
 Phân tích phổ âm + từng frame của video mẫu (11/2026). Áp cho Talking Head, Review, Voice to Motion, Text to Video.
 
+> **LUẬT CỦA NGƯỜI DÙNG (2026-12-28) THẮNG MỌI ĐIỀU DƯỚI ĐÂY:** chuyển cảnh, thẻ trượt vào, chữ hiện, máy quay bay đều IM LẶNG ("toàn tiếng chuyển cảnh, nghe điếc tai").
+> Chỉ vài tiếng nhỏ ở điểm nhấn thật, cách nhau ≥ 3 s, ≤ 1 tiếng / 6 s. App tự bỏ whoosh / swish / riser / glitch / flash / tick khi trộn (`thagent/tieng.py`).
+> Bảng dưới chỉ mô tả video mẫu.
+
 ## 1. Nhạc nền là sàn, SFX là dấu chấm câu
 - Có NHẠC NỀN suốt video (bass sâu, đều), hạ dưới giọng. SFX nằm trên nền nhạc nên nghe liền, không "trơ trọi".
 - **Tắt nhạc ngắn (~0.3–0.6s) ngay trước khoảnh khắc lớn** rồi cho nhạc + tiếng nổ vào cùng lúc cảnh mới hiện → cảnh "nổ" ra.
@@ -33,6 +37,6 @@ Phân tích phổ âm + từng frame của video mẫu (11/2026). Áp cho Talkin
 
 ## 4. Chèn cảnh phủ khung theo nhịp
 - Cứ ~4–6s có một thay đổi lớn: đổi cỡ cảnh, chữ từ khoá, chip / thẻ, hoặc cảnh phủ khung (đếm tiền, mô hình 3D, bản đồ…).
-- Vào cảnh phủ khung: loé nhẹ + whoosh; trở về người nói: **loé trắng sáng loá rồi hạ** (app tự làm cho mọi cảnh MG phủ khung) + swish.
+- Vào / ra cảnh đồ hoạ: chuyển mềm, không loé trắng, không tiếng.
 - Cảnh phủ khung ngắn 2–4s, có MỘT chuyển động chính (số chạy, vật rơi, camera lướt) — không đứng yên.
 - Chữ từ khoá: dòng nhỏ trắng dẫn phía trên + từ khoá to màu nhấn hiện theo từng từ đúng lúc nói, kèm icon lấp lánh nhỏ.

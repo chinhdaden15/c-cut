@@ -11,7 +11,8 @@ plan.layouts = [{"kind": "card" | "split" | "pullback", "start": frame, "end": f
             NỀN TỐI (navy | studio) có lưới mảnh trôi chậm → vùng dưới (y ≈ 34–72% khung) trống cho thẻ MG (mg2 kind "pip_cards").
             shape: portrait (chữ nhật dọc 3:4 góc phải trên, x 590–960 / y 250–744) | landscape (chữ nhật ngang 16:9 trên cùng,
             x 120–960 / y 236–708) | square; KHÔNG dùng circle (người dùng chê). corner: tr | tl; src: [cx, cy, rộng] phần khung nguồn
-            quanh mặt (bỏ trống → tự canh theo mặt); bg: beam | spot | navy | studio | paper — đổi giữa các video (không lặp nền cũ).
+            quanh mặt (bỏ trống → tự canh theo mặt); KHUNG NGANG 1920×1080: portrait = ô dọc bên phải (tl: bên trái), square = ô
+            vuông, landscape = ô ngang — phần còn lại là vùng đồ hoạ (VUNG). noi true: ô nhỏ nổi trên cảnh phủ khung (bản đồ). bg: beam | spot | navy | studio | paper — đổi giữa các video (không lặp nền cũ).
   pullback  lùi khung từ mép dưới (thu nhỏ ~82%), lấp phần trên bằng bản mờ của chính cảnh → chừa chỗ TRÊN ĐẦU cho chữ lớn
 Vào / ra mượt 10 frame (expo). Trong lúc khung đổi, chữ nhấn / callout / sân khấu (vốn đặt theo khung thường) tạm ẩn,
 phụ đề xuống dải dưới; đặt MG2 kiểu chồng (bg "none") vào vùng trống của khung đó.
@@ -27,7 +28,34 @@ KINDS = {"card", "split", "pullback", "pip"}
 # x, y, rộng, cao, bo góc (khung 1080 ngang). Người dùng 2026-12-10: KHÔNG dùng ô tròn — ưu tiên chữ nhật DỌC / NGANG.
 PIP_BOX = {"square": (600, 300, 340, 340, 42), "portrait": (590, 250, 370, 494, 34), "landscape": (120, 236, 840, 472, 34),
            "circle": (120, 320, 272, 272, 136)}
+PIP_BOX.update({"giua": (260, 150, 560, 560, 40), "rong": (110, 158, 860, 520, 36), "nho": (660, 232, 300, 400, 30)})   # ô vuông giữa trên (tự động); ô nhỏ nổi trên bản đồ
+# khung NGANG 1920×1080: x, y, rộng, cao, bo góc (góc "tr"; "tl" = lật ngang)
+PIP_BOX_H = {"portrait": (1256, 104, 564, 752, 40), "square": (1140, 130, 680, 680, 40), "landscape": (960, 238, 860, 484, 36),
+             "giua": (1140, 130, 680, 680, 40), "rong": (960, 238, 860, 484, 36), "nho": (1450, 92, 370, 494, 32)}
+# vùng đồ hoạ cạnh ô người nói (x0, y0, x1, y1) — trên dải phụ đề, trong vùng an toàn
+VUNG = {"v": {"landscape": (110, 756, 970, 1306), "giua": (110, 776, 970, 1300), "rong": (110, 776, 970, 1300), "portrait": (110, 800, 970, 1306), "square": (110, 700, 970, 1306)},
+        "h": {"portrait": (100, 112, 1186, 848), "square": (100, 120, 1076, 836), "giua": (100, 120, 1076, 836), "landscape": (100, 130, 896, 836)}}
+TU_DONG = {"v": [("rong", "tr"), ("giua", "tr")], "h": [("portrait", "tr"), ("square", "tl"), ("portrait", "tl"), ("square", "tr")]}   # xoay vòng cho đỡ lặp
 PIP_SHAPES = ("portrait", "landscape", "square")
+
+
+def hop(shape: str, corner: str | None, ngang: bool) -> tuple[float, float, float, float, float]:
+    """ô người nói (px theo khung 1080 cạnh ngắn)."""
+    box = PIP_BOX_H if ngang else PIP_BOX
+    shape = "portrait" if shape == "circle" or shape not in box else shape
+    x, y, w, h, r = box[shape]
+    if corner == "tl" and not (not ngang and shape in ("landscape", "giua", "rong")):
+        x = (1920 if ngang else 1080) - x - w
+    return x, y, w, h, r
+
+
+def vung(shape: str, corner: str | None, ngang: bool) -> tuple[float, float, float, float]:
+    """vùng đặt đồ hoạ khi người nói ở trong ô."""
+    v = VUNG["h" if ngang else "v"]
+    x0, y0, x1, y1 = v.get(shape) or v["portrait"]
+    if ngang and corner == "tl":
+        x0, x1 = 1920 - x1, 1920 - x0
+    return x0, y0, x1, y1
 _FACE: dict = {}
 _BG: dict = {}
 EASE_F = 10
@@ -44,17 +72,36 @@ def _ease2(u: float) -> float:
     return 16 * u ** 5 if u < 0.5 else 1 - (-2 * u + 2) ** 5 / 2
 
 
+KE = 24                                    # hai ô người nói cách nhau ít hơn chừng này frame → trượt thẳng ô cũ sang ô mới (không bung ra rồi thu vào)
+TRUOT = 18
+
+
+def _ke(plan, L) -> tuple[dict | None, dict | None]:
+    """ô người nói liền trước / liền sau của L (sát nhau)."""
+    ps = sorted((x for x in getattr(plan, "layouts", None) or [] if x.get("enabled", True) and x.get("kind") == "pip"), key=lambda x: int(x["start"]))
+    i = next((j for j, x in enumerate(ps) if x is L), -1)
+    if i < 0:
+        return None, None
+    t = ps[i - 1] if i > 0 and int(L["start"]) - int(ps[i - 1]["end"]) <= KE else None
+    n = ps[i + 1] if i + 1 < len(ps) and int(ps[i + 1]["start"]) - int(L["end"]) <= KE else None
+    return t, n
+
+
 def at(plan, f: int):
     """(layout, k 0..1) đang hiệu lực ở frame f, hoặc (None, 0)."""
     for L in getattr(plan, "layouts", None) or []:
         if not L.get("enabled", True) or L.get("kind") not in KINDS:
             continue
         a, b = int(L["start"]), int(L["end"])
+        if L.get("kind") == "pip":
+            tr, sau = _ke(plan, L)
+            b = int(sau["start"]) if sau else b
+            if a <= f < b:
+                n = int(L.get("ease_f", 16))
+                return L, min(1.0 if tr else _ease2((f - a + 1) / n), 1.0 if sau else _ease2((b - f) / n))
+            continue
         if a <= f < b:
-            n = int(L.get("ease_f", 16 if L.get("kind") == "pip" else EASE_F))   # pip: thu / bung 16 frame (~0.5s, như mẫu 0.8s)
-            k = min(_ease2((f - a + 1) / n), _ease2((b - f) / n)) if L.get("kind") == "pip" else \
-                min(_ease((f - a + 1) / EASE_F), _ease((b - f) / EASE_F))
-            return L, k
+            return L, min(_ease((f - a + 1) / EASE_F), _ease((b - f) / EASE_F))
     return None, 0.0
 
 
@@ -87,7 +134,9 @@ def set_anchors(plan, anchors_tl):
             cx = float(np.median([x["face_cx"] for x in fr]))
             fb = float(np.median([x["face_bottom"] for x in fr]))
             fh = float(np.median([x["face_h"] for x in fr]))
-            _FACE[(a, b)] = [cx, fb - fh * 0.42, min(0.95, fh * 2.6 * 1920 / 1080)]
+            if L.get("tu_dong") and L.get("shape") == "rong" and plan.height > plan.width and fh * plan.height * 2.0 > plan.width * 0.6:
+                L["shape"] = "giua"                                  # mặt to trong khung: ô ngang sẽ cắt mất tóc / cằm → ô vuông (cùng vùng đồ hoạ)
+            _FACE[(a, b)] = [cx, fb - fh * 0.42, min(0.95, fh * 2.6 * plan.height / max(1, plan.width))]
 
 
 def _grain(H: int, W: int, f: int) -> np.ndarray:
@@ -104,8 +153,9 @@ def _light_bg(H: int, W: int, kind: str, f: int) -> np.ndarray:
     """nền ÁNH SÁNG kiểu minimalism (người dùng 2026-12-09/10): than gần đen + đèn rọi mềm từ trên 'thở' chậm;
     beam: thêm vệt sáng chéo như nắng qua cửa sổ lướt chậm qua khung; paper: giấy trắng ngà sáng giữa, tối góc."""
     key = ("light", H, W, kind)
+    q = 4                                                             # dải sáng rất mềm: tính ở 1/4 cỡ rồi phóng lên (nhanh ~10 lần, mắt không thấy khác); hạt phim vẫn đủ cỡ
     if key not in _BG:
-        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        yy, xx = np.mgrid[0:H // q, 0:W // q].astype(np.float32) * q + (q - 1) / 2
         spot = np.exp(-(((xx - W * 0.5) / (W * 0.75)) ** 2 + ((yy - H * 0.08) / (H * 0.42)) ** 2))
         vig = np.clip(1 - 0.55 * (((xx - W / 2) / (W * 0.8)) ** 2 + ((yy - H * 0.45) / (H * 0.75)) ** 2), 0, 1)
         _BG[key] = (xx, yy, spot, vig)
@@ -124,7 +174,9 @@ def _light_bg(H: int, W: int, kind: str, f: int) -> np.ndarray:
             beam = np.exp(-((u - (-0.25 + 1.5 * ph)) / 0.07) ** 2) * 0.07
             img = img + beam[..., None] * np.array([0.8, 0.88, 1.0], np.float32)
         img = img * (0.6 + 0.4 * vig)[..., None]
-    return np.clip(img + (_grain(H, W, f) * (0.012 if kind == "paper" else 0.018))[..., None], 0, 1)
+    img = cv2.resize(img.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR)
+    g = _grain(H, W, f) * np.float32(0.012 if kind == "paper" else 0.018)
+    return np.clip(cv2.add(img, cv2.merge([g, g, g])), 0, 1)
 
 
 def _grid_bg(H: int, W: int, kind: str, f: int) -> np.ndarray:
@@ -148,26 +200,37 @@ def _grid_bg(H: int, W: int, kind: str, f: int) -> np.ndarray:
     return bg + (g * mask * 0.045)[..., None]
 
 
-def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray):
-    H, W = base.shape[:2]
-    sx = W / 1080
+def _o_dich(L, W: int, H: int):
+    """→ (vùng nguồn quanh mặt, ô đích, bo góc) của một ô người nói, px."""
+    ngang = W > H
+    sx = min(W, H) / 1080
     shape = L.get("shape", "portrait")
-    shape = "portrait" if shape == "circle" else shape if shape in PIP_BOX else "portrait"
-    x, y, bw0, bh0, rad = PIP_BOX[shape]
-    corner = L.get("corner") or "tr"
-    if corner == "tl" and shape != "landscape":
-        x = 1080 - x - bw0
-    x, y, bw0, bh0, rad = x * sx, y * sx, bw0 * sx, bh0 * sx, rad * sx
+    x, y, bw0, bh0, rad = (v * sx for v in hop(shape, L.get("corner"), ngang))
     cx, cy, cs = L.get("src") or _FACE.get((int(L["start"]), int(L["end"]))) or [0.5, 0.3, 0.62]
     asp = bh0 / bw0                                                 # cao / rộng của ô đích
-    cw = cs * W * (1.55 if shape == "landscape" else 1.0)           # ngang: lấy rộng hơn (thấy cả không gian quanh người)
+    cw = cs * W * (1.55 if shape in ("landscape", "rong") else 1.18 if shape in ("giua", "square") else 1.0)   # ngang: lấy rộng hơn (thấy cả không gian quanh người)
+    if ngang:
+        cw = max(cw, H * 0.62 / asp)                                # khung ngang: không cắt quá sát mặt
     cw = min(cw, W, H / asp)
     ch = cw * asp
     cx0 = min(max(cx * W, cw / 2), W - cw / 2)
     cy0 = min(max(cy * H, ch / 2 * 0.9), H - ch / 2)
+    return (np.array([cx0 - cw / 2, cy0 - ch * 0.45, cw, ch], np.float32), np.array([x, y, bw0, bh0], np.float32), rad)
+
+
+def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray, truoc=None):
+    """truoc: ô liền trước (sát nhau) → trượt từ ô đó sang ô này trong TRUOT frame đầu."""
+    H, W = base.shape[:2]
+    ngang, sx = W > H, min(W, H) / 1080
+    c1, d1, rad = _o_dich(L, W, H)
+    m = 1.0
+    if truoc is not None:
+        m = _ease2((f - int(L["start"]) + 1) / TRUOT)
+        c9, d9, r9 = _o_dich(truoc, W, H)
+        c1, d1, rad = c9 + (c1 - c9) * m, d9 + (d1 - d9) * m, r9 + (rad - r9) * m
+        c1[3] = c1[2] * d1[3] / d1[2]                                # giữ đúng tỉ lệ hình suốt lúc trượt
+        c1[1] = min(max(float(c1[1]), 0.0), H - float(c1[3]))
     c0 = np.array([0, 0, W, H], np.float32)
-    c1 = np.array([cx0 - cw / 2, cy0 - ch * 0.45, cw, ch], np.float32)
-    d1 = np.array([x, y, bw0, bh0], np.float32)
     c = c0 + (c1 - c0) * k
     d = c0 + (d1 - c0) * k
     s = d[2] / c[2]
@@ -177,19 +240,65 @@ def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray):
     dh = c[3] * s
     dh = min(dh, d[3]) if k >= 0.999 else dh
     r = int(rad * k)
-    rm = np.zeros((H, W), np.float32)
     bx, by, bw, bh = int(round(d[0])), int(round(d[1])), max(2, int(round(d[2]))), max(2, int(round(dh)))
-    mm = _round_mask(bw, bh, max(1, r))
-    ya, yb, xa, xb = max(0, by), min(H, by + bh), max(0, bx), min(W, bx + bw)
-    if yb > ya and xb > xa:
-        rm[ya:yb, xa:xb] = mm[ya - by:yb - by, xa - bx:xb - bx]
+    pad = int(24 * sx * 4) + int(18 * sx) + 6                        # chỉ tính quanh ô (bóng đổ lan tới đâu tính tới đó), ngoài ra là nền
+    X0, Y0, X1, Y1 = max(0, bx - pad), max(0, by - pad), min(W, bx + bw + pad), min(H, by + bh + pad)
+    key = ("o", W, H, bx, by, bw, bh, r)
+    yen = k >= 0.999 and m >= 0.999                                  # ô đã đứng yên → mặt nạ, bóng, viền không đổi, dùng lại
+    if yen and key in _BG:
+        rm, sh, ring, A, B, C = _BG[key]
+    else:
+        rm = np.zeros((Y1 - Y0, X1 - X0), np.float32)
+        mm = _round_mask(bw, bh, max(1, r))
+        ya, yb, xa, xb = max(0, by), min(H, by + bh), max(0, bx), min(W, bx + bw)
+        if yb > ya and xb > xa:
+            rm[ya - Y0:yb - Y0, xa - X0:xb - X0] = mm[ya - by:yb - by, xa - bx:xb - bx]
+        dy = int(18 * sx)
+        lech = np.zeros_like(rm)
+        lech[dy:] = rm[:rm.shape[0] - dy]
+        sh = cv2.GaussianBlur(lech, (0, 0), 24 * sx) * np.float32(0.5 * k)
+        ring = np.clip(cv2.dilate(rm, np.ones((max(3, int(3 * sx) | 1),) * 2, np.uint8)) - rm, 0, 1) * np.float32((0.6 if not ngang else 0.32) * k)   # viền trắng mảnh
+        A, B, C = (cv2.merge([v, v, v]) for v in ((1 - sh) * (1 - rm) * (1 - ring), rm * (1 - ring), ring))
+        if yen:
+            for old in [q for q in _BG if q[0] == "o"][:-7]:
+                del _BG[old]
+            _BG[key] = (rm, sh, ring, A, B, C)
     bg = _grid_bg(H, W, L.get("bg", "beam"), f)
-    sh = cv2.GaussianBlur(np.roll(rm, int(18 * sx), axis=0), (0, 0), 24 * sx) * 0.5 * k
-    bg = bg * (1 - sh[..., None])
-    out = bg * (1 - rm[..., None]) + fg * rm[..., None]
-    ring = np.clip(cv2.dilate(rm, np.ones((int(5 * sx) | 1,) * 2, np.uint8)) - rm, 0, 1)[..., None] * 0.6 * k   # viền trắng mảnh
-    out = out * (1 - ring) + ring
-    return out, a2 * rm
+    if m < 0.999 and truoc.get("bg", "beam") != L.get("bg", "beam"):
+        bg = _grid_bg(H, W, truoc.get("bg", "beam"), f) * (1 - m) + bg * m
+    out = np.array(bg, np.float32)
+    vung_ = (slice(Y0, Y1), slice(X0, X1))
+    out[vung_] = cv2.add(cv2.add(cv2.multiply(out[vung_], A), cv2.multiply(np.ascontiguousarray(fg[vung_], np.float32), B)), C)
+    al = np.zeros((H, W), np.float32)
+    al[vung_] = a2[vung_] * rm
+    O_NOI.clear()
+    if L.get("noi"):                                                # ô nổi trên bản đồ / clip phủ khung: render dán lại ô này lên trên cùng
+        r_, s_ = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+        r_[vung_], s_[vung_] = np.clip(rm + ring, 0, 1), sh
+        O_NOI.update(rm=r_, bong=s_)
+    return out, al
+
+
+O_NOI: dict = {}
+
+
+def hien_do_hoa(plan, f: int, L, k: float) -> float:
+    """0..1: độ hiện của đồ hoạ cạnh ô người nói — chỉ hiện khi ô đã gần về chỗ, tắt trước khi ô bung ra (không bao giờ lướt ngang mặt)."""
+    if not L or L.get("kind") != "pip" or L.get("noi"):
+        return 1.0
+    x = _ease2((k - 0.8) / 0.18)
+    tr = _ke(plan, L)[0]
+    if tr is not None:                                                # ô cũ đang trượt sang chỗ mới
+        x = min(x, _ease2((_ease2((f - int(L["start"]) + 1) / TRUOT) - 0.8) / 0.18))
+    return float(x)
+
+
+def noi_len(L, out: np.ndarray, base: np.ndarray) -> np.ndarray:
+    """cảnh phủ khung (bản đồ, clip) đã vẽ xong → dán ô người nói lên trên (base = khung đã thu người vào ô)."""
+    if not L or not L.get("noi") or not O_NOI:
+        return out
+    rm = O_NOI["rm"][..., None]
+    return out * (1 - O_NOI["bong"][..., None]) * (1 - rm) + base * rm
 
 
 def apply(plan, f: int, base: np.ndarray, alpha: np.ndarray):
@@ -200,7 +309,7 @@ def apply(plan, f: int, base: np.ndarray, alpha: np.ndarray):
     H, W = base.shape[:2]
     kind = L["kind"]
     if kind == "pip":
-        o, a2 = _pip(L, k, f, base, alpha)
+        o, a2 = _pip(L, k, f, base, alpha, _ke(plan, L)[0])
         return o, a2, L, k
     if kind == "pullback":
         s = 1 - (1 - float(L.get("scale", 0.82))) * k
@@ -263,6 +372,8 @@ def check(plan, fps: int) -> list[tuple[str, str]]:
         if L.get("kind") not in KINDS:
             out.append(("error", f"layout {L.get('kind')}: không có (card | split | pullback)")); continue
         d = (int(L["end"]) - int(L["start"])) / fps
+        if L.get("tu_dong"):
+            continue
         if L.get("kind") == "pip" and L.get("shape", "portrait") not in PIP_SHAPES:
             out.append(("warn" if L.get("shape") == "circle" else "error",
                         f"layout pip {L['start']}: shape {L.get('shape')} — dùng portrait | landscape | square (không dùng ô tròn)"))
@@ -273,6 +384,6 @@ def check(plan, fps: int) -> list[tuple[str, str]]:
     if plan.duration_frames and tot / plan.duration_frames > 0.35:
         out.append(("warn", f"khung card / split / pullback chiếm {tot / plan.duration_frames:.0%} thời lượng — mặt người nói nên giữ khung thường ≥ 65%"))
     tp = sum((int(L["end"]) - int(L["start"])) for L in Ls if L.get("kind") == "pip")
-    if plan.duration_frames and tp / plan.duration_frames > 0.75:      # mẫu đã duyệt: pip nhiều nhưng vẫn có đoạn toàn khung xen kẽ
+    if plan.duration_frames and tp / plan.duration_frames > 0.8:      # mẫu đã duyệt: pip nhiều nhưng vẫn có đoạn toàn khung xen kẽ
         out.append(("warn", f"khung pip chiếm {tp / plan.duration_frames:.0%} — xen đoạn toàn khung (mở đầu, câu chốt) cho người xem thấy mặt"))
     return out

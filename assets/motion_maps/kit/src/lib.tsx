@@ -41,7 +41,14 @@ export const fitDisplay = (text: string, width: number, max: number) => {
 
 export const OUT = Easing.bezier(0.16, 1, 0.3, 1);
 export const INOUT = Easing.bezier(0.87, 0, 0.13, 1);
-export const BACK = Easing.bezier(0.34, 1.56, 0.64, 1);
+/** vào nhanh rồi dừng êm, KHÔNG nảy quá đích (trước đây nảy 1.56 → chữ / thẻ to nhỏ giật; giữ tên cũ để bản dựng cũ dùng được) */
+export const BACK = Easing.bezier(0.22, 1, 0.36, 1);
+/** mờ dần đều tay (OUT / INOUT đổi gần hết trong 2–3 khung → nhìn như bật tắt) */
+export const MEM = Easing.bezier(0.4, 0, 0.3, 1);
+
+/** neo chữ / thẻ bám bản đồ tại (x, y) px: dời bằng transform có góc xoay cực nhỏ → trình duyệt không làm tròn chân chữ theo từng px
+ *  (dùng left / top thì nhãn rung 4–5–4–5 px khi máy quay trượt) */
+export const neo = (x: number, y: number, them = ""): React.CSSProperties => ({ position: "absolute", left: 0, top: 0, transform: `translate(${x.toFixed(3)}px, ${y.toFixed(3)}px) rotate(0.02deg) ${them}`, transformOrigin: "0 0", willChange: "transform" });
 
 const C = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -51,7 +58,7 @@ export const prog = (t: number, a: number, d: number, ease = OUT) =>
 
 /** hiện trong cửa sổ [a,b] với fade vào/ra */
 export const win = (t: number, a: number, b: number, fi = 0.25, fo = 0.25) =>
-  Math.min(prog(t, a, fi, OUT), 1 - prog(t, b - fo, fo, INOUT));
+  Math.min(prog(t, a, fi >= 0.1 ? Math.max(0.3, fi) : fi, MEM), 1 - prog(t, b - fo, fo, MEM));
 
 export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 

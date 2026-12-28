@@ -1,6 +1,6 @@
 import React from "react";
 import { Img } from "remotion";
-import { FONT, fitSize, textW, SAFE } from "../lib";
+import { FONT, fitSize, neo, textW, SAFE } from "../lib";
 import { H, Pt, W } from "./geo";
 
 // Callout kiểu "đường dẫn gấp khúc": chấm vị trí có sóng toả, đường dẫn chéo + ngang, nhãn kính mờ có vạch màu.
@@ -49,7 +49,7 @@ export const Callout: React.FC<{ p: Pt; kicker: string; title: string; accent: s
         <path d={`M${p[0]} ${p[1]}L${d1[0]} ${d1[1]}${l2 > 0 ? `L${d2b[0]} ${d2b[1]}` : ""}`} fill="none" stroke="#fff" strokeOpacity={0.9 * o} strokeWidth={2} />
       </svg>
       {lb > 0 ? (
-        <div style={{ position: "absolute", left, top: g.e[1] - bh / 2, width: bw, height: bh, opacity: o * lb, transform: `translateX(${(1 - lb) * -16 * g.dir}px)`, fontFamily: FONT, borderRadius: 16, overflow: "hidden", background: "linear-gradient(135deg, rgba(14,20,36,0.82), rgba(6,9,20,0.7))", backdropFilter: "blur(14px) saturate(1.4)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 16px 36px rgba(0,0,0,0.45)" }}>
+        <div style={{ ...neo(left + (1 - lb) * -16 * g.dir, g.e[1] - bh / 2), width: bw, height: bh, opacity: o * lb, fontFamily: FONT, borderRadius: 16, overflow: "hidden", background: "linear-gradient(135deg, rgba(14,20,36,0.82), rgba(6,9,20,0.7))", backdropFilter: "blur(14px) saturate(1.4)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 16px 36px rgba(0,0,0,0.45)" }}>
           <div style={{ position: "absolute", [g.dir > 0 ? "left" : "right"]: 0, top: 0, bottom: 0, width: 4, background: accent }} />
           <div style={{ position: "absolute", left: 22, right: 18, top: 14 }}>
             <div style={{ fontSize: kSize, fontWeight: 700, letterSpacing: "0.18em", color: accent, whiteSpace: "nowrap" }}>{kicker}</div>
@@ -83,7 +83,7 @@ export const PhotoCallout: React.FC<{ p: Pt; src: string; kicker: string; title:
         <path d={`M${p[0]} ${p[1]}L${d1[0]} ${d1[1]}${l2 > 0 && !over ? `L${d2b[0]} ${d2b[1]}` : ""}`} fill="none" stroke="#fff" strokeOpacity={0.9 * o} strokeWidth={2} />
       </svg>
       {lb > 0 ? (
-        <div style={{ position: "absolute", left, top, width: w, height: bh, opacity: o * Math.min(1, lb * 1.5), fontFamily: FONT, borderRadius: 22, overflow: "hidden", background: "linear-gradient(160deg, rgba(14,20,36,0.86), rgba(6,9,20,0.78))", backdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 24px 50px rgba(0,0,0,0.55)", clipPath: `inset(0 ${g.dir > 0 ? (1 - lb) * 100 : 0}% 0 ${g.dir < 0 ? (1 - lb) * 100 : 0}% round 22px)` }}>
+        <div style={{ ...neo(left, top), width: w, height: bh, opacity: o * Math.min(1, lb * 1.5), fontFamily: FONT, borderRadius: 22, overflow: "hidden", background: "linear-gradient(160deg, rgba(14,20,36,0.86), rgba(6,9,20,0.78))", backdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 24px 50px rgba(0,0,0,0.55)", clipPath: `inset(0 ${g.dir > 0 ? (1 - lb) * 100 : 0}% 0 ${g.dir < 0 ? (1 - lb) * 100 : 0}% round 22px)` }}>
           <div style={{ position: "absolute", left: 8, top: 8, width: w - 16, height: ih - 8, borderRadius: 16, overflow: "hidden" }}>
             <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${1.15 - 0.15 * lb})` }} />
           </div>
@@ -105,7 +105,7 @@ export const MapLabel: React.FC<{ p: Pt; p0?: Pt | null; text: string; o: number
   const q = p0 ?? p;                                   // kẹp vùng an toàn chốt theo lúc hiện, rồi dính cứng theo điểm
   const left = Math.max(SAFE.l, Math.min(SAFE.r - w, q[0] - w / 2)) + (p[0] - q[0]);
   return (
-    <div style={{ position: "absolute", left, top: p[1] - size, width: w, textAlign: "center", opacity: o, fontFamily: FONT, fontWeight: 800, fontSize: size, letterSpacing: "0.22em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 0 18px rgba(0,0,0,0.95), 0 2px 6px rgba(0,0,0,0.9)" }}>
+    <div style={{ ...neo(left, p[1] - size), width: w, textAlign: "center", opacity: o, fontFamily: FONT, fontWeight: 800, fontSize: size, letterSpacing: "0.22em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 0 18px rgba(0,0,0,0.95), 0 2px 6px rgba(0,0,0,0.9)" }}>
       {T}
       {accent ? <div style={{ margin: "6px auto 0", width: 36 * o, height: 3, borderRadius: 2, background: accent }} /> : null}
     </div>

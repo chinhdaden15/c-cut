@@ -1,6 +1,6 @@
 ---
 name: text-to-video
-version: 1.1.5
+version: 1.1.6
 description: Dựng video từ kịch bản hoặc yêu cầu ngắn của người dùng — app đọc kịch bản bằng giọng đã chọn (tốc độ 1.1, mốc từng từ đúng chữ kịch bản), Claude chia cảnh theo câu và dựng bằng bộ kit Voice to Motion: video/ảnh minh hoạ thật đúng vật đang nói + motion graphic (số, sơ đồ, bản đồ, chữ động). Xuất cả dọc lẫn ngang. Dùng khi người dùng chọn style Text to Video.
 ---
 
@@ -84,7 +84,7 @@ nhưng tự chia ngắn từ đầu thì nhịp đẹp hơn; không ngắt giữ
 
 ## 5. Nhịp, mở đầu, kết
 - Cảnh 2,5–6s; ≤ 3s phải có thay đổi gắn với từ đang đọc (khối mới, số chạy, zoom, chữ nhấn) — check báo “hình đứng im” là lỗi.
-- Ảnh tĩnh luôn có chuyển động chậm (kb); chuyển cảnh đúng chỗ ngắt câu, kèm SFX vai trò tương ứng.
+- Ảnh tĩnh luôn có chuyển động chậm (kb); chuyển cảnh đúng chỗ ngắt câu, IM LẶNG (không tiếng chuyển cảnh).
 - Mở đầu: hook trong 1s đầu (hình mạnh nhất + chữ lớn). Kết: ~5s cuối CTA chữ lớn, nhịp chậm lại.
 
 ## 5b. Thu hút, không đơn điệu (app kiểm, chặn xuất)
@@ -97,7 +97,7 @@ không 3 cảnh liền cùng kiểu, không một nền suốt video, thẻ kế
 - **Icon 3D mặc định:** `s.icons` / `s.steps` tự đổi icon phẳng sang icon 3D cùng nghĩa (kho chung); ghi thẳng `"3d:<id>"`
   (`.venv/bin/python -m thagent.tools icon3d <từ khoá>`) để chọn đúng hình. Icon phẳng trong vòng tròn chỉ là phụ.
 - **Nhấn nhá mỗi ý chính:** chữ khoá to bật vào đúng lúc nói (`s.keyword` / `s.title(... size="xl")`) + `s.pulse`, ~4s một lần;
-  con số → `s.mg("money"|"chart"…)` hoặc `s.stat`; chuyển cảnh có SFX. Nền đổi theo đoạn ý (2 màu chủ đạo, gradient/bokeh/
+  con số → `s.mg("money"|"chart"…)` hoặc `s.stat`; chuyển cảnh im lặng. Nền đổi theo đoạn ý (2 màu chủ đạo, gradient/bokeh/
   ảnh mờ từ b-roll), không giữ một nền phẳng suốt video.
 - **Bộ màu (look) do APP chọn cho mỗi video** (tối giản — khác các video gần nhất, ghi ở `look.json`): nền gần đen + ánh sáng mềm (đèn rọi từ trên, vệt sáng chéo lướt chậm, hạt phim; lưới / chấm chỉ quanh giữa khung rồi tan dần — không rải hình trang trí), thẻ kính mờ, chữ nhấn gradient dọc, phụ đề Be Vietnam Pro trắng. Chữ / thẻ / icon / số / đường nối được app
   dựng lại bằng HyperFrames (GSAP) lúc xuất — kit giữ nguyên cách gọi, bố cục vẫn do kit đo. KHÔNG tự đặt mã màu nền / `tone` /
@@ -164,7 +164,7 @@ quầng / hạt sáng, mạch điện, emoji. Chuyển cảnh mặc định "whi
 **Chữ động mới:** `s.mg("headline"|"scramble"|"drum"|"flipstack"|"spring", t0, t1, …, at=[giây từng từ])` — xem talking-head-mg2.md (scramble chỉ cho video công nghệ); thay cho chữ nhấn tĩnh ở câu mang ý (1–2 lần / phút).
 **Nhắc tên web / app / hãng / nhân vật → TƯ LIỆU THẬT làm motion graphic (bắt buộc khi được nhắc):** `python -m thagent.tools brand <dự-án> <url trang chủ>` (logo chính thức + icon + ảnh đại diện + màu thương hiệu → assets_web/brand_x/, Read sheet.jpg), `tools webshot <dự-án> <url>` (ảnh chụp trang thật), `tools paper <dự-án> <ảnh nhân vật>` (xoá nền → sticker giấy viền trắng; người tự cắt ngang THẮT LƯNG — chỉ thêm `full` khi dáng đẹp). Dựng bằng mg2 / s.mg kind `brand` (logo bật trong ô sáng màu hãng), `webpage` (trang thật trong khung trình duyệt; nói tới MỘT MỤC NHỎ → `mark` + `at` = camera từ giao diện chính ĐẨY VÀO đúng mục đó rồi khoanh, làm tối phần còn lại), `paper` (nhân vật sticker giấy + băng nhãn tên) — xem talking-head-mg2.md. Ảnh nhân vật lấy ảnh THẬT của đúng người (báo, trang chính thức, Wikimedia), ghi nguồn.
 **Không đè dính:** icon, shape, ảnh, nhãn minh hoạ KHÔNG chồng / chạm nhau (chừa ≥ 24px); vật chuyển động (xe, mũi tên, con trỏ) dừng TRƯỚC vật đích, xuất phát SAU vật nguồn; nhãn nằm hẳn ngoài khung / vòng của icon. Xem ảnh tĩnh lúc vào, giữa và cuối chuyển động.
-**Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, 6–12 âm nhẹ / phút, âm phản ứng vào khoảng ngừng sau câu chốt; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
+**Luật đo trên reel thật + gu người dùng:** `.claude/shared/editatlas/bai-hoc-ghost-editor.md` (b-roll đúng câu, ưu tiên tư liệu của người dùng và ảnh trong khung, một ý một cảnh, liệt kê → chữ; SFX theo đỉnh giọng, ≤ 10 âm nhẹ / phút, chuyển cảnh im lặng; phụ đề ≥ 48px, tương phản ≥ 3:1). Người dùng góp ý cách dựng → sửa + `python -m thagent.tools taste add "<lời họ>" [skill|all]`.
 
 ## 5e. Video TIN TỨC từ bài báo (article.json có sẵn — từ 2.5.11)
 
@@ -194,7 +194,7 @@ s = K.scene(t_end, K.T, "nguồn"); s.news_end(t_end, summary="câu tóm")   # c
 - Ảnh trong bài là của báo: chỉ dùng để minh hoạ đúng bài đó (đã ghi nguồn trong illus_sources.json).
 
 ## 5c. Âm thanh + chuyển động
-Nhạc nền (Mixkit, `musicsearch` → `music` → `K.music`), SFX hiện đại, chuyển cảnh zoom/glitch, icon nét `ui:` — engagement.md §4b.
+Nhạc nền (Mixkit, `musicsearch` → `music` → `K.music`), SFX rất thưa (chuyển cảnh im lặng), chuyển cảnh zoom/glitch, icon nét `ui:` — engagement.md §4b.
 
 ## 6. Sửa
 Người dùng góp ý → chỉ sửa đúng cảnh được nhắc. Sửa LỜI → app đọc lại câu đó (người dùng sửa trong ô kịch bản), không tự đổi lời.

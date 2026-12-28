@@ -7,7 +7,7 @@ App kiểm (`qa.engagement`, lỗi chặn xuất). Các mục đánh dấu **[ap
 - **[app kiểm]** Trong 1 giây đầu phải có chữ lớn (`s.title(..., size="xl")`, ≥ 96px) hoặc hình phủ khung (`s.photo_bg`).
 - Khung đầu tiên không được trống. Chữ hook phải hiện ngay từ 0.0–0.2s, không chờ lời đọc tới.
 - Hook nêu **nỗi đau hoặc lợi ích**, ngắn 3–6 chữ, một hoặc hai từ đổi màu nhấn. Ví dụ: “NGẠI DỰNG VIDEO?”, “30 GIÂY CÓ VIDEO”.
-- Có chuyển động mạnh ngay frame đầu: chữ đập vào (`style="pop"`), camera đẩy nhẹ, hoặc b-roll đang chuyển động. Kèm SFX `impact` / `whoosh`.
+- Có chuyển động mạnh ngay frame đầu: chữ đập vào (`style="pop"`), camera đẩy nhẹ, hoặc b-roll đang chuyển động. Tối đa một tiếng `impact` nhỏ.
 
 ## 2. Mỗi cảnh: một điểm nhấn lớn
 - **[app kiểm]** Mỗi cảnh có ít nhất một khối lớn: chữ khoá ≥ 100px, icon 3D ≥ 260px, số khổng lồ (`s.stat`), mẫu `s.mg(...)`, hoặc ảnh/video phủ khung.
@@ -36,7 +36,7 @@ App kiểm (`qa.engagement`, lỗi chặn xuất). Các mục đánh dấu **[ap
 ## 3. Nhịp
 - **[app kiểm]** Cảnh dài tối đa 6 giây. Dài hơn thì tách theo ý hoặc theo câu.
 - **[app kiểm]** Tối đa 3 giây không có thay đổi hình. Thay đổi phải gắn với từ đang đọc: khối mới vào, số chạy, chữ khoá bật, đổi màu, camera zoom, đổi b-roll.
-- Khoảng 4 giây một lần có “nhấn” rõ: chữ khoá to + `s.pulse` + SFX vai trò.
+- Khoảng 4 giây một lần có “nhấn” rõ: chữ khoá to + `s.pulse` (không cần tiếng).
 - Đặt một khoảnh khắc “à ra vậy” ở giữa video: lật trước/sau, số lớn hiện ra, so sánh hai bên.
 
 ## 4. Đổi kiểu cảnh, không lặp
@@ -57,9 +57,8 @@ App kiểm (`qa.engagement`, lỗi chặn xuất). Các mục đánh dấu **[ap
 - **Nhạc nền BẮT BUỘC** cho video quảng bá / giới thiệu / mạng xã hội: `.venv/bin/python -m thagent.v2m musicsearch "<thể loại>"`
   (tech-house, upbeat, corporate, cinematic, energetic, hip-hop…) → chọn theo không khí → `music <dự-án> mixkit:<mã>` →
   trong builder `K.music("assets_web/m_<mã>.mp3", gain_db=-20)` (app tự hạ nhạc dưới giọng nói).
-- **SFX:** app tự rải theo chuyển động (swoosh mỗi lần chuyển cảnh, boom + riser cho chữ lớn mở đầu / câu kết, blip thưa cho thẻ,
-  glitch/data cho cảnh công nghệ, bản đồ). Tự đặt thêm: `s.sound(t, "boom")` cho cú đập chính (hook, câu chốt), không quá 1 boom / 4s.
-  Không dùng pop/click dày đặc.
+- **SFX:** CHUYỂN CẢNH IM LẶNG. App chỉ giữ vài tiếng nhỏ ở điểm nhấn thật, cách nhau ≥ 3 s (`sound-design.md`); mọi whoosh / swoosh / glitch /
+  riser bị bỏ khi trộn. Tự đặt thêm: `s.sound(t, "boom")` cho câu chốt, ≤ 1 lần / 12 s.
 - **Chuyển cảnh:** mặc định `zoom` (phóng nhanh qua điểm cắt). Cảnh công nghệ / đổi không khí mạnh: `K.scene(..., transition="glitch")`.
 - **Icon:** trong cảnh hoạt hình ưu tiên icon nét `"ui:<tên>"` (Uicons solid-rounded: microphone, clapperboard-play, sparkles, share,
   home, graduation-cap, robot, microchip, rocket, brain, globe, map-marker, mobile, laptop…) — tô gradient + kính tròn; logo thật giữ nguyên.
