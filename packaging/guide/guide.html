@@ -28,7 +28,7 @@ ol li,ul li{margin:3px 0}
 <div class="box warn"><b>Lần đầu mở app có thể bị chặn</b> vì app chưa đăng ký chữ ký số:<br>
 • <b>Mac:</b> chuột phải vào C-Cut trong Applications → <b>Mở</b> → <b>Mở</b>. Nếu vẫn bị chặn: <b>Cài đặt hệ thống → Quyền riêng tư &amp; Bảo mật</b> → kéo xuống bấm <b>Vẫn mở</b>.<br>
 • <b>Windows:</b> nếu hiện màn hình xanh “Windows protected your PC”, bấm <b>More info → Run anyway</b>.</div>
-<p>Cần trống ít nhất <b>10 GB</b> ổ đĩa (app ~1 GB, model chép lời ~3 GB, phần còn lại cho dự án). Nên dùng máy RAM 8 GB trở lên.</p>
+<p>Cần trống ít nhất <b>10 GB</b> ổ đĩa (app ~1 GB, giọng đọc và chép lời ~4 GB, phần còn lại cho dự án). Nên dùng máy RAM 8 GB trở lên.</p>
 
 <h2>2. Thiết lập lần đầu</h2>
 <p>Lần đầu mở, C-Cut hiện bảng <b>Thiết lập lần đầu</b>. Python, ffmpeg, font, SFX và style đã có sẵn trong app — chỉ còn:</p>
@@ -36,9 +36,9 @@ ol li,ul li{margin:3px 0}
 <li><b>Cài Claude Code</b> — “bộ não” lên kế hoạch dựng. Bấm <b>Mở cửa sổ cài đặt</b>, một cửa sổ Terminal (Mac) / PowerShell (Windows) chạy lệnh cài, chờ đến khi báo xong.</li>
 <li><b>(Chỉ Windows) Cài Git for Windows</b> — Claude Code cần. Bấm nút tương ứng, hoặc tải tại git-scm.com.</li>
 <li><b>Đăng nhập Claude</b> — bấm <b>Đăng nhập</b>, trình duyệt mở trang Claude, đăng nhập và bấm cho phép. Cần tài khoản Claude trả phí (Pro hoặc Max).</li>
-<li><b>Tải model chép lời</b> (~3 GB, một lần) — bấm <b>Tải ngay</b> và chờ thanh tiến trình chạy hết.</li>
+<li><b>Giọng đọc (~640 MB) và bộ chép lời (~3 GB)</b> — app tự tải khi mở, chỉ một lần. Không cần bấm gì; tắt app giữa chừng thì lần sau tải tiếp.</li>
 </ol>
-<p>Làm xong bấm <b>Kiểm tra lại</b>, đủ 4 dấu ✓ thì bấm <b>Bắt đầu dùng</b>. Muốn mở lại bảng này: biểu tượng ⚙ → <b>Công cụ</b> → <b>Thiết lập lần đầu…</b></p>
+<p>Làm xong bấm <b>Kiểm tra lại</b>, phần Claude có dấu ✓ là bấm được <b>Bắt đầu dùng</b>. Muốn mở lại bảng này: biểu tượng ⚙ → <b>Công cụ</b> → <b>Thiết lập lần đầu…</b></p>
 
 <h2>3. Màn hình chính</h2>
 <img src="main.png">
@@ -76,7 +76,7 @@ ol li,ul li{margin:3px 0}
 <table><tr><th>Hiện tượng</th><th>Cách xử lý</th></tr>
 <tr><td>“Chưa cài Claude Code”</td><td>⚙ → Công cụ → Thiết lập lần đầu… → làm lại bước 1–3.</td></tr>
 <tr><td>Claude dừng giữa chừng, báo hết giới hạn</td><td>Xem thẻ Claude: chờ đến giờ <b>reset</b> rồi bấm Bắt đầu dựng lại — app chạy tiếp từ chỗ dừng.</td></tr>
-<tr><td>Chép lời rất lâu ở lần đầu</td><td>Model chép lời đang tải (~3 GB). Tải sẵn ở bảng Thiết lập lần đầu.</td></tr>
+<tr><td>Chép lời rất lâu ở lần đầu</td><td>Model chép lời đang tải (~3 GB). App tự tải; xem phần trăm ở bảng Thiết lập lần đầu.</td></tr>
 <tr><td>Báo thiếu dung lượng / render dừng</td><td>Giải phóng ổ đĩa; dự án cũ có thể xóa trong thư mục dự án (⚙ → Cài đặt → Nơi lưu dự án).</td></tr>
 <tr><td>Không mở được app trên Mac</td><td>Xem hộp cảnh báo ở mục 1 (chuột phải → Mở).</td></tr>
 <tr><td>Trạng thái góc trên màu đỏ</td><td>Bấm vào để xem công cụ nào thiếu → Kiểm tra lại.</td></tr></table>

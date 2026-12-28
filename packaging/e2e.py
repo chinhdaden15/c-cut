@@ -911,6 +911,72 @@ def _v2m_mg():
     return "2 tỷ lệ + mẫu MG + nền đơn giản"
 
 
+@case("common", "tự tải giọng đọc + chép lời: mất mạng tự thử lại, video đợi rồi chạy tiếp, bấm Dừng được, đầy ổ báo rõ, tải dở không tính là xong")
+def _autodl():
+    import threading
+    from thagent import autodl as A, voice as V
+    d = WORK / "autodl"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    keep = {k: getattr(A, k) for k in ("_have", "_complete", "_fetch", "_dir_bytes", "_space")}
+    old_dir, th, env = V.MODEL_DIR, A._TH, os.environ.pop("CCUT_ASR_MODEL", None)
+    got, calls, gate = set(), [], threading.Event()
+
+    def fetch(k):
+        calls.append(k)
+        if calls.count(k) == 1:
+            raise OSError("mất mạng")
+        gate.wait(20)
+        got.add(k)
+    try:
+        A._TH = None
+        A._have = A._complete = lambda k: k in got
+        A._fetch, A._dir_bytes, A._space = fetch, lambda k: int(A.BYTES[k] * .4), lambda k: None
+        for st in A.STATE.values():
+            st.update(running=False, error=None, full=False, fresh=False)
+        A.start(); time.sleep(.3)
+        assert calls == ["voice", "whisper"] and "thử lại" in A.status("voice")["error"], (calls, A.status("voice"))
+        logs, n = [], [0]
+
+        def stop():
+            n[0] += 1
+            if n[0] > 3:
+                raise RuntimeError("cancelled")
+        try:                                              # người dùng bấm Dừng trong lúc đợi
+            A.need(logs.append, "voice", tick=stop, poll=.05)
+            raise AssertionError("bấm Dừng mà video vẫn đợi")
+        except RuntimeError as e:
+            assert str(e) == "cancelled", e
+        threading.Timer(.4, gate.set).start()
+        A.need(logs.append, "voice", "whisper", poll=.05)  # có video đợi → thử lại ngay, không chờ 30 giây
+        assert got == {"voice", "whisper"} and any("40%" in m for m in logs), logs
+        got.clear(); A._TH.join(5); A._TH = None
+        A._space = lambda k: "Ổ đĩa còn trống 1 GB"
+        try:
+            A.need(logs.append, "voice", poll=.05)
+            raise AssertionError("đầy ổ đĩa mà không báo")
+        except RuntimeError as e:
+            assert "Ổ đĩa" in str(e), e
+        V.MODEL_DIR = d                                   # tắt app giữa chừng: còn thiếu bộ giải mã → chưa tính là xong
+        m, c = V._model_paths()
+        (m / V.FULL).mkdir(parents=True); c.mkdir(parents=True)
+        for f in ("vieneu_prefill.onnx", "vieneu_decode_step.onnx", "vieneu_acoustic_cached.onnx", "vieneu_backbone_shared.data", "vieneu_v3_heads.npz", "config.json"):
+            (m / V.FULL / f).touch()
+        (m / "speaker_encoder.onnx").touch(); (c / "moss_audio_tokenizer_encode.onnx").touch()
+        assert not V.ready(), "bộ giọng đọc tải dở mà app coi là xong"
+    finally:
+        A._have = A._complete = lambda k: True            # cho luồng tải của bài kiểm dừng hẳn
+        A._WAKE.set(); time.sleep(.2)
+        for k, v in keep.items():
+            setattr(A, k, v)
+        V.MODEL_DIR, A._TH = old_dir, None
+        for st in A.STATE.values():
+            st.update(running=False, error=None, full=False, fresh=False)
+        if env is not None:
+            os.environ["CCUT_ASR_MODEL"] = env
+    return "thử lại ngay khi có video đợi"
+
+
 @case("common", "sửa đâu dựng lại đó (kho đoạn): xuất lại y nguyên = 0 khung, sửa một cảnh chỉ dựng cảnh đó, đánh số lại lớp không dựng lại, đoạn cũ hỏng thì tự dựng lại")
 def _sua_doan():
     import copy

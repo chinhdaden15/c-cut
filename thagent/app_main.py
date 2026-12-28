@@ -317,6 +317,11 @@ def run_app():
         start_background()
     except Exception:
         pass
+    try:                                        # bộ giọng đọc + bộ chép lời: chưa có → tự tải nền
+        from thagent.autodl import start_background as _auto
+        _auto()
+    except Exception as e:
+        _applog(home, f"tự tải: {e!r}")
     threading.Thread(target=_motion_maps_setup, args=(home,), daemon=True, name="motion-maps-setup").start()
     from thagent import agent
     # không đo giới hạn Claude nền: chỉ đo sau khi xong 1 video hoặc khi bấm làm mới (tiết kiệm token)

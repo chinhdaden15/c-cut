@@ -22,6 +22,10 @@ jobs:
         with: {python-version: "3.11", cache: pip, cache-dependency-path: "requirements.lock.txt"}
       - name: skill đổi phải nhảy số phiên bản (packaging/skills.py bump trước khi phát hành)
         run: python packaging/skills.py check
+      - name: quét tên biến chưa khai báo (mã sót lại sau khi gỡ tính năng)
+        run: |
+          pip install -q pyflakes==4.1.0
+          if python -m pyflakes thagent packaging/e2e.py | grep -E "undefined name|undefined local"; then exit 1; fi
       - uses: actions/cache@v4             # ffmpeg ghim: tải 1 lần, các lần sau lấy từ cache (GitHub hay trả 504 khi tải file release)
         id: ffcache
         with: {path: build/ffmpeg, key: "ffmpeg-mac-${{ matrix.arch }}-tools-ffmpeg-1"}

@@ -34,7 +34,7 @@ CODEC, CODEC_REV = "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX", "ceff0d0749bf
 MODEL_DIR = ROOT / "models" / "vieneu"
 VOICES = ROOT / "voices"
 SR = 48_000
-SIZE_MB = 800
+SIZE_MB = 640
 
 # giọng có sẵn của app = giọng chủ app tự chọn, đóng gói ở assets/voices/<id>.json
 #   {"name", "gender", "speaker_emb", "codes", "temperature", "eq": [[Hz, dB], …]}  (eq: cân âm sắc sau khi đọc, cho giống giọng gốc)
@@ -88,8 +88,8 @@ def full_ready() -> bool:
 
 def ready() -> bool:
     m, c = _model_paths()
-    return _onnx_dir() is not None and (m / "speaker_encoder.onnx").exists() \
-        and (c / "moss_audio_tokenizer_encode.onnx").exists()
+    return _onnx_dir() is not None and (m / "speaker_encoder.onnx").exists() and all(      # đủ cả bộ giải mã: tắt app giữa lúc tải thì chưa tính là xong
+        (c / f"moss_audio_tokenizer_{f}").exists() for f in ("encode.onnx", "encode.data", "decode_full.onnx", "decode_step.onnx", "decode_shared.data"))
 
 
 def download(progress=None) -> None:
@@ -112,20 +112,6 @@ def download(progress=None) -> None:
     finally:
         _DL["busy"] = False
         _ENGINE = None                       # lần đọc sau nạp lại → dùng bản đầy đủ vừa tải
-
-
-def download_bg() -> dict:
-    if not _DL["busy"] and not (ready() and full_ready()):     # máy đang có bản nén → tự tải bản đầy đủ (vẫn đọc bằng bản nén trong lúc chờ)
-        threading.Thread(target=lambda: _safe(download), daemon=True).start()
-        _DL["busy"] = True
-    return status()
-
-
-def _safe(fn):
-    try:
-        fn()
-    except Exception:
-        pass
 
 
 def status() -> dict:
@@ -170,7 +156,7 @@ def engine():
     if _ENGINE is not None:
         return _ENGINE
     if not ready():
-        raise VoiceError("chưa tải bộ giọng đọc — bấm “Tải bộ giọng đọc” (khoảng 320 MB, chỉ tải 1 lần)")
+        raise VoiceError("bộ giọng đọc chưa tải xong — app đang tự tải (khoảng 640 MB, chỉ một lần), đợi xong rồi thử lại")
     from vieneu.v3turbo import V3TurboVieNeuTTS
     from vieneu._v3_turbo_engine.onnx_runtime_lite import OnnxV3LiteEngine
     m, c = _model_paths()

@@ -16,8 +16,6 @@ from fastapi import APIRouter, HTTPException
 router = APIRouter(prefix="/api/ccut/setup")
 IS_WIN = os.name == "nt"
 WHISPER_REPO = "Systran/faster-whisper-large-v3"
-WHISPER_BYTES = 3_090_835_702          # tổng dung lượng các file của model
-DL = {"running": False, "error": None}
 
 CMDS = {
     "claude_install": "irm https://claude.ai/install.ps1 | iex" if IS_WIN else "curl -fsSL https://claude.ai/install.sh | bash",
@@ -60,26 +58,13 @@ def _git_ok() -> bool:
 @router.get("")
 def status():
     from .paths import FROZEN
-    d = _whisper_dir()
-    have = sum(f.lstat().st_size for f in (d / "blobs").glob("*")) if (d / "blobs").exists() else 0
+    from . import autodl
     cl = _claude()
     st = {"frozen": FROZEN, "os": "windows" if IS_WIN else "mac", "claude": cl, "git": _git_ok(),
-          "whisper": {"ready": whisper_ready(), "running": DL["running"], "error": DL["error"],
-                      "pct": 100 if whisper_ready() else min(99, round(100 * have / WHISPER_BYTES))},
+          "voice": autodl.status("voice"), "whisper": autodl.status("whisper"),      # app tự tải nền — không chặn bắt đầu dùng
           "cmds": CMDS, "hyperframes": _hf_status()}
-    st["done"] = cl["installed"] and cl["logged_in"] and st["git"] and st["whisper"]["ready"]
+    st["done"] = cl["installed"] and cl["logged_in"] and st["git"]
     return st
-
-
-def _download():
-    try:
-        from huggingface_hub import snapshot_download
-        snapshot_download(WHISPER_REPO)
-        DL["error"] = None
-    except Exception as e:
-        DL["error"] = f"Tải lỗi: {e}"[:300]
-    finally:
-        DL["running"] = False
 
 
 def _hf_status() -> dict:
@@ -107,9 +92,8 @@ def start_hyperframes():
 
 @router.post("/whisper")
 def start_whisper():
-    if not DL["running"] and not whisper_ready():
-        DL.update(running=True, error=None)
-        threading.Thread(target=_download, daemon=True).start()
+    from . import autodl
+    autodl.start()
     return status()
 
 

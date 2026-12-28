@@ -411,7 +411,7 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
 <div class="overlay" id="setupBox">
   <div class="modal">
     <div class="mhead"><b>Thiết lập lần đầu</b><button id="closeSetup" aria-label="Đóng">✕</button></div>
-    <p class="small dim" style="margin:0 0 6px">C-Cut đã có sẵn Python, ffmpeg, font, SFX và style. Chỉ còn vài thứ cần có trên máy bạn:</p>
+    <p class="small dim" style="margin:0 0 6px">C-Cut đã có sẵn Python, ffmpeg, font, SFX và style. Giọng đọc, chép lời và công cụ dựng thì app tự tải. Bạn chỉ cần lo phần Claude:</p>
     <div id="setupSteps"></div>
     <div class="row" style="margin-top:12px"><span class="small dim" id="setupNote" style="flex:1"></span><button id="setupRecheck">Kiểm tra lại</button><button class="primary" id="setupDone" style="padding:8px 16px;margin-left:8px">Bắt đầu dùng</button></div>
   </div>
@@ -516,8 +516,8 @@ let scriptIdx=-1;
 function openScript(i){scriptIdx=i;const x=S.queue[i];$('#scriptName').textContent=x.name;$('#scriptText').value=x.script||'';$('#scriptBox').classList.add('show');
   const v2m=S.settings.style==='voice-to-motion'&&x.kind!=='t2v'&&x.kind!=='review';$('#rrBox').hidden=!v2m;
   $('#scriptText').placeholder=v2m?'Dán kịch bản, hoặc LINK bài báo (giọng đọc của bài) — phụ đề lấy đúng chữ trong bài, dựng theo khuôn tin tức':'Dán kịch bản vào đây, hoặc chọn file .txt / .docx / .srt';
-  if(v2m)api('/api/ccut/voices').then(v=>{$('#rrVoice').innerHTML=v.ready?v.voices.map(o=>`<option value="${o.id}">${esc(o.name)}${o.kind==='clone'?' (giọng của bạn)':''}</option>`).join(''):'<option value="">Chưa tải bộ giọng đọc</option>'}).catch(()=>{})}
-$('#rrGo').onclick=async()=>{const voice=$('#rrVoice').value;if(!voice){openVoice();toast('Tải bộ giọng đọc trước');return}
+  if(v2m)api('/api/ccut/voices').then(v=>{$('#rrVoice').innerHTML=v.voices.map(o=>`<option value="${o.id}">${esc(o.name)}${o.kind==='clone'?' (giọng của bạn)':''}</option>`).join('')}).catch(()=>{})}
+$('#rrGo').onclick=async()=>{const voice=$('#rrVoice').value;if(!voice){toast('Chọn giọng đọc');return}
   try{await post(`/api/ccut/queue/${scriptIdx}/script`,{text:$('#scriptText').value});const r=await post(`/api/ccut/queue/${scriptIdx}/reread`,{voice});
     $('#scriptBox').classList.remove('show');toast('Sẽ đọc lại bằng giọng AI: '+r.name);refresh()}catch(e){toast(e.message)}};
 $('#closeScript').onclick=()=>$('#scriptBox').classList.remove('show');
@@ -526,7 +526,7 @@ $('#scriptFile').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'sc
 $('#scriptSave').onclick=async()=>{const a=await post(`/api/ccut/queue/${scriptIdx}/script`,{text:$('#scriptText').value});$('#scriptBox').classList.remove('show');toast(a.chars?'Đã lưu kịch bản':'Đã xoá kịch bản');refresh()};
 let styleFilter='';
 /* Text to Video */
-var tvMode='script',tvPath=null,tvVoicesAt=0;
+var tvMode='script',tvPath=null,tvVoicesAt=0,tvVReady=true;   // tvVReady: bộ giọng đọc đã tải xong — chưa xong vẫn thêm video được, video tự đợi
 const TV_LOCK={'motion-maps':'Motion Maps','explainer-video':'Cartoon'};
 function renderT2V(){const st=S.settings.style,lock=TV_LOCK[st]?st:'',mm=st==='motion-maps',on=st==='text-to-video'||!!lock;$('#t2vBox').hidden=!on;
   // style Motion Maps / Cartoon (explainer-video) dùng chung khung kịch bản + giọng của Text to Video, khoá kiểu video theo style
@@ -537,8 +537,7 @@ function renderT2V(){const st=S.settings.style,lock=TV_LOCK[st]?st:'',mm=st==='m
   $('#srcBox').hidden=on&&!mm;$('#srcTitle').textContent=mm?'Kịch bản hoặc file voice':on?'Kịch bản':'Video gốc';
   $('#vdrop').textContent=mm?'Hoặc kéo thả file voice / video (chỉ lấy tiếng) vào đây':'Kéo thả file hoặc thư mục vào đây';
   if(on&&Date.now()-tvVoicesAt>15000){tvVoicesAt=Date.now();api('/api/ccut/voices').then(v=>{const cur=$('#tvVoice').value;
-    $('#tvVoice').innerHTML=v.voices.map(x=>`<option value="${x.id}">${esc(x.name)}${x.kind==='clone'?' (giọng của bạn)':''}</option>`).join('');if(cur)$('#tvVoice').value=cur;
-    if(!v.ready){$('#tvVoice').innerHTML='<option value="">Chưa tải bộ giọng đọc</option>'}}).catch(()=>{})}}
+    $('#tvVoice').innerHTML=v.voices.map(x=>`<option value="${x.id}">${esc(x.name)}${x.kind==='clone'?' (giọng của bạn)':''}</option>`).join('');if(cur)$('#tvVoice').value=cur;tvVReady=v.ready}).catch(()=>{})}}
 document.querySelectorAll('.tvm').forEach(b=>b.onclick=()=>{tvMode=b.dataset.m;document.querySelectorAll('.tvm').forEach(x=>x.classList.toggle('on',x===b));
   $('#tvSecRow').hidden=tvMode!=='request';$('#tvFileRow').hidden=tvMode!=='script';
   $('#tvText').placeholder=tvMode==='request'?'Mô tả video bạn muốn, vd: “Video giới thiệu cây son kem lì mới, nhấn mạnh đầu cọ mềm và giữ màu 8 tiếng”':tvMode==='article'?'Dán link bài báo (VnExpress, Tuổi Trẻ, Thanh Niên…). Trang không mở được thì dán tiêu đề + nội dung bài (dòng đầu là tiêu đề). Có thể dặn thêm, vd “nhấn mạnh con số”':'Dán kịch bản (một hoặc nhiều video — mỗi video bắt đầu bằng “Video 1:”, “Video 2:”…)'});
@@ -547,14 +546,14 @@ var tvDocs=[];
 function tvDocsShow(){$('#tvDocsName').innerHTML=tvDocs.length?esc(tvDocs.map(x=>x.split(/[\\/]/).pop()).join(', '))+' <button class="link small" id="tvDocsClr">Bỏ</button>':tr('Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).');
   const c=$('#tvDocsClr');if(c)c.onclick=()=>{tvDocs=[];tvDocsShow()}}
 $('#tvDocs').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'docs'});if(r.path&&!tvDocs.includes(r.path)){tvDocs.push(r.path);tvDocsShow()}};
-$('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v){openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};
+$('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v||!tvVReady){tvVoicesAt=0;openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};
 $('#tvClone').onclick=()=>openVoice();
 const tvEN=()=>window.CCUT_LANG==='en';
 function tvKindApply(){const mh=$('#tvKind').value==='explainer-video',mm=$('#tvKind').value==='motion-maps';$('#tvFmt').hidden=mm;$('#tvEvBox').hidden=!mh;$('#tvDocsRow').hidden=!mm;
   if(mh){if(!evPick)evPick=localStorage.getItem('ccut_ev_style');evLoad().then(()=>{if(!evStyle(evPick))evPick=null;evSelRender()}).catch(()=>{})}
   document.querySelector('.tvm[data-m="article"]').hidden=mh;if(mh&&tvMode==='article')document.querySelector('.tvm[data-m="script"]').click()}
 $('#tvKind').onchange=tvKindApply;
-$('#tvAdd').onclick=async()=>{const voice=$('#tvVoice').value,t=$('#tvText').value.trim();if(!voice){openVoice();toast('Tải bộ giọng đọc trước');return}
+$('#tvAdd').onclick=async()=>{const voice=$('#tvVoice').value,t=$('#tvText').value.trim();if(!voice){toast('Chọn giọng đọc');return}
   const fm=$('#tvFmt').value,formats=fm==='both'?['9x16','16x9']:[fm];
   let b=tvMode==='request'?{request:t,seconds:Number($('#tvSec').value)||60,voice,formats}:tvMode==='article'?{text:t,mode:'article',voice,formats}:{text:tvPath?null:t,path:tvPath,voice,formats};
   if($('#tvKind').value==='motion-maps')b={...b,style:'motion-maps',formats:['9x16'],...(tvDocs.length?{docs:tvDocs}:{})};
@@ -903,8 +902,8 @@ var VO=null,vPoll=null;
 async function openVoice(){$('#voiceBox').classList.add('show');await loadVoice()}
 async function loadVoice(){try{VO=await api('/api/ccut/voices')}catch(e){toast(e.message);return}
   $('#vDl').hidden=VO.ready;$('#vMain').hidden=!VO.ready;
-  $('#vDlTxt').textContent=VO.downloading?'Đang tải bộ giọng đọc… (khoảng '+VO.size_mb+' MB, chỉ tải 1 lần)':(VO.error||'Bộ giọng đọc chưa được tải (khoảng '+VO.size_mb+' MB, chỉ tải 1 lần).');
-  $('#vDlBtn').hidden=VO.downloading;clearTimeout(vPoll);if(VO.downloading)vPoll=setTimeout(loadVoice,3000);
+  $('#vDlTxt').textContent=VO.downloading?'App đang tự tải bộ giọng đọc: '+VO.pct+'% (khoảng '+VO.size_mb+' MB, một lần)':(VO.error||'Bộ giọng đọc chưa được tải (khoảng '+VO.size_mb+' MB, chỉ tải 1 lần).');
+  $('#vDlBtn').hidden=VO.downloading;clearTimeout(vPoll);if(!VO.ready)vPoll=setTimeout(loadVoice,3000);
   $('#vRows').innerHTML=VO.voices.map(v=>`<div class="lic-row"><span class="n">${esc(v.name)}</span>${v.kind==='clone'?'<span class="ltag trial">Giọng của bạn</span>':''}<button class="link" data-play="${v.id}">▶ Nghe thử</button>${v.kind==='clone'?`<button class="link" data-del="${v.id}">Xoá</button>`:''}</div>`).join('');
   const cur=$('#vSel').value;$('#vSel').innerHTML=VO.voices.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');if(cur)$('#vSel').value=cur;
   document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>vPlay('/api/ccut/voices/sample/'+b.dataset.play,b));
@@ -949,22 +948,24 @@ function renderSetup(){
   steps.push({ok:c.installed,t:'Cài Claude',d:c.installed?'Đã cài.':`Bộ não lên kế hoạch dựng, chạy bằng tài khoản Claude của bạn (gói Pro/Max).<br>${cmd('claude_install')}<div style="margin-top:6px">${btn('claude_install','Mở cửa sổ cài đặt')}</div>`});
   if(SU.os==='windows')steps.push({ok:SU.git,t:'Cài Git for Windows',d:SU.git?'Đã cài.':`Claude trên Windows cần Git.<br>${cmd('git_install')}<div style="margin-top:6px">${btn('git_install','Mở cửa sổ cài đặt')}</div>`});
   steps.push({ok:c.logged_in,t:'Đăng nhập Claude',d:c.logged_in?`Đã đăng nhập${c.email?': <b>'+esc(c.email)+'</b>':''}. <button class="small" id="claudeSwitch">Đổi tài khoản</button>`:!c.installed?'Cài Claude trước.':`Trình duyệt sẽ mở để đăng nhập tài khoản Claude.<div style="margin-top:6px">${btn('claude_login','Đăng nhập')}</div>`});
-  steps.push({ok:w.ready,t:'Tải model chép lời (~3 GB, một lần)',d:w.ready?'Đã có.':w.running?`Đang tải… ${w.pct}%<div class="pbar"><i style="width:${w.pct}%"></i></div>`:`${w.error?`<span style="color:var(--err)">${esc(w.error)}</span><br>`:''}Dùng để nghe lời nói tiếng Việt trong clip. Nên tải ngay, không thì lần dựng đầu sẽ phải chờ.<div style="margin-top:6px"><button class="small" id="dlWhisper">Tải ngay</button></div>`});
+  const pack=(p,t,use)=>steps.push({ok:p.ready,opt:1,t,d:p.ready?'Đã có.':p.running?`Đang tự tải… ${p.pct}%<div class="pbar"><i style="width:${p.pct}%"></i></div>${use}`:p.error?`<span style="color:var(--err)">${esc(p.error)}</span><div style="margin-top:6px"><button class="small" data-dl>Tải lại ngay</button></div>`:`Chờ tải… ${use}`});
+  pack(SU.voice,'Bộ giọng đọc (~640 MB, app tự tải)','Dùng cho video làm từ kịch bản.');
+  pack(w,'Bộ chép lời (~3 GB, app tự tải)','Dùng để nghe lời nói và khớp phụ đề.');
   const hf=SU.hyperframes||{};const nodeOk=!(hf.problems||[]).some(p=>p.includes('Node'));
   steps.push({ok:hf.ok,opt:1,t:'Công cụ dựng HyperFrames (tự cài)',d:hf.ok?`Sẵn sàng — bản ghim ${esc(hf.version||'')}. Mọi style video dùng chung.`:hf.running?`Đang tự cài nền: ${esc(hf.stage||'')}… ${hf.pct||0}%<div class="pbar"><i style="width:${hf.pct||0}%"></i></div>`:`${hf.error?`<span style="color:var(--err)">${esc(hf.error)}</span><br>`:''}Dựng chữ động, sơ đồ, biểu đồ, nhãn/spotlight bằng HTML. ${esc((hf.problems||[]).join('; '))}`
     +(hf.running?'':`<div style="margin-top:6px">App tự cài khi mở (tự tải Node.js nếu máy chưa có). <button class="small" id="instHF">Cài ngay</button></div>`)});
   $('#setupSteps').innerHTML=steps.map((s,i)=>`<div class="sustep ${s.ok?'ok':''}"><div class="num">${s.ok?'✓':i+1}</div><div class="body"><b>${s.t}</b><div class="small dim" style="margin-top:3px">${s.d}</div></div></div>`).join('');
-  $('#setupNote').textContent=SU.done?'Đã đủ — có thể bắt đầu.':'Làm xong từng bước rồi bấm Kiểm tra lại.';
+  $('#setupNote').textContent=SU.done?(SU.voice.ready&&SU.whisper.ready?'Đã đủ — có thể bắt đầu.':'Có thể bắt đầu — phần còn lại app tự tải tiếp.'):'Làm xong từng bước rồi bấm Kiểm tra lại.';
   $('#setupDone').disabled=!SU.done;
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const t=SU.cmds[b.dataset.copy],ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();navigator.clipboard?.writeText(t).catch(()=>{});toast('Đã chép lệnh')});
   document.querySelectorAll('[data-run]').forEach(b=>b.onclick=async()=>{await post('/api/ccut/setup/run/'+b.dataset.run);toast('Đã mở cửa sổ — làm theo hướng dẫn trong đó')});
   const sw=$('#claudeSwitch');if(sw)sw.onclick=async()=>{if(S.job&&S.job.state==='running'){toast('Đang dựng — dừng trước khi đổi tài khoản');return}
     if(!confirm('Đăng xuất tài khoản Claude hiện tại và đăng nhập tài khoản khác?'))return;
     try{SU=await post('/api/ccut/setup/claude_logout');renderSetup();toast('Đã đăng xuất — đăng nhập tài khoản mới trong cửa sổ vừa mở, rồi bấm Kiểm tra lại')}catch(e){toast(e.message)}};
-  const d=$('#dlWhisper');if(d)d.onclick=async()=>{SU=await post('/api/ccut/setup/whisper');renderSetup()};
+  document.querySelectorAll('[data-dl]').forEach(d=>d.onclick=async()=>{SU=await post('/api/ccut/setup/whisper');renderSetup()});
   const h=$('#instHF');if(h)h.onclick=async()=>{SU=await post('/api/ccut/setup/hyperframes');renderSetup()};
 }
-function openSetup(){$('#setupBox').classList.add('show');loadSetup();clearInterval(suTimer);suTimer=setInterval(()=>{if(SU&&(SU.whisper.running||!SU.done||(SU.hyperframes||{}).running))loadSetup()},3000)}
+function openSetup(){$('#setupBox').classList.add('show');loadSetup();clearInterval(suTimer);suTimer=setInterval(()=>{if(SU&&(!SU.whisper.ready||!SU.voice.ready||!SU.done||(SU.hyperframes||{}).running))loadSetup()},3000)}
 function closeSetup(){$('#setupBox').classList.remove('show');clearInterval(suTimer)}
 $('#closeSetup').onclick=closeSetup;$('#setupDone').onclick=closeSetup;
 $('#setupRecheck').onclick=async()=>{await loadSetup();await post('/api/ccut/syscheck');refresh()};

@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.1.1"
+APP_VERSION = "3.1.2"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -570,7 +570,7 @@ def frozen_check():
     add("bộ SFX", any((ROOT / "assets" / "sfx").glob("*")))
     hf = Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface") / "hub"
     add("model chép lời Whisper", any(hf.glob("models--Systran--faster-whisper-large-v3/snapshots/*/model.bin")),
-        "tải ~3 GB ở lần chép lời đầu tiên", miss="warn")
+        "app tự tải ~3 GB, một lần", miss="warn")
     cl = shutil.which("claude")
     add("Claude Code", bool(cl), cl or "chưa cài — xem Hướng dẫn sử dụng")
     if os.name == "nt":
@@ -1106,6 +1106,7 @@ def _run_multi(item: dict, pid: str, job: dict, settings: dict, log) -> Path:
     from . import agent as A, clips as CL
     pdir = P.PROJECTS / pid
     asm = pdir / "work" / "assembled.mov"
+    _need(job, log, "whisper")
     CL.analyze(pid, item["clips"], log); job["done"].append("analyze")
     job["stage"] = "edl"
     _write_script(pid, item.get("script"))
@@ -1318,6 +1319,7 @@ def _run_review(item: dict, pid: str, job: dict, settings: dict, log):
         if m.startswith("Phân tích F"):
             done[0] += 1
         log(f"analyze frame {min(done[0], n)}/{n} · {m}" if m.startswith("Phân tích") else m)
+    _need(job, log, "whisper")
     RI.inventory(pdir, clips, alog, item.get("refs") or [], cancel=lambda: job["cancel"])
     job["done"].append("analyze"); job["stage"] = "select"
     _write_script(pid, item.get("script"))
@@ -1408,6 +1410,7 @@ def _run_v2m(item: dict, pid: str, job: dict, settings: dict, log):
     if not (pdir / "transcript.json").exists():
         log("Nhập voice" + (" (chỉ lấy tiếng của video)" if Path(item["path"]).suffix.lower() in VIDEO_EXT else ""))
         job["done"].append("ingest"); job["stage"] = "transcribe"
+        _need(job, log, "whisper")
         V.init(item["path"], pdir, progress=log)   # "ASR x s / y s" → thanh % bước Chép lời chạy
     else:
         job["done"].append("ingest")
@@ -1576,7 +1579,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
         sj = pdir / "script.json"
         if sj.exists() and script.exists():
             old = [x["text"] for x in json.loads(sj.read_text(encoding="utf-8")).get("sentences", [])]
-            new = [x["text"] for x in TV.sentences(TV.spoken(TV.read_text(str(script))), gt)]
+            new = [x["text"] for x in TV.sentences(TV.spoken(TV.read_text(str(script))))]
             if old != new:
                 log("Kịch bản đã đổi — đọc lại giọng từ đầu")
                 for n in ("script.json", "transcript.json", "voice.wav", "plan_ready.json", "script_ready.json"):
@@ -1584,6 +1587,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     except Exception as e:
         log(f"Không so được kịch bản với giọng cũ: {e}")
     if not (pdir / "transcript.json").exists() or not (pdir / "script.json").exists():
+        _need(job, log, "voice", "whisper")
         TV.prepare(pdir, str(script), item.get("voice") or "nam_huong_dan", float(item.get("speed") or TV.SPEED), progress=log, tail_s=1.5)   # đuôi lặng 1,5 s: câu kết có thời gian đọc (hết lỗi QA "câu kết chỉ còn … s")
     meta = json.loads((pdir / "script.json").read_text(encoding="utf-8"))
     job["done"].append("voice"); job["stage"] = "plan"
@@ -1714,6 +1718,7 @@ def _run_mm_voice(item: dict, pid: str, job: dict, settings: dict, log):
     job["done"].append("ingest"); job["stage"] = "transcribe"
     if not (pdir / "transcript.json").exists():
         log("Nhập voice" + (" (chỉ lấy tiếng của video)" if Path(item["path"]).suffix.lower() in VIDEO_EXT else ""))
+        _need(job, log, "whisper")
         V.init(item["path"], pdir, progress=log)
         if item.get("script"):                      # có kịch bản → phụ đề đúng chữ kịch bản (tên dự án, số liệu)
             from . import t2v as TV
@@ -2082,7 +2087,10 @@ def _run_queue(settings: dict):
                 c = P.Ctx(pid, log, cancel=lambda: job["cancel"])
                 job["stage"] = "ingest"
             P.step_ingest(c, src); job["done"].append("ingest")
-            job["stage"] = "transcribe"; P.step_transcribe(c); job["done"].append("transcribe")
+            job["stage"] = "transcribe"
+            if not c.path("work", "transcript.json").exists():
+                _need(job, log, "whisper")
+            P.step_transcribe(c); job["done"].append("transcribe")
             job["frames"] = int(c.project.source.duration * 30)
             job["stage"] = "matting"; P.step_matting(c); job["done"].append("matting")
             if not multi:   # clip đơn: dò đoạn nhìn điện thoại/quay đi để agent che bằng MG
@@ -2283,6 +2291,17 @@ def _children():
         except Exception:
             pass
     return out
+
+
+def _need(job, log, *packs):
+    """bộ giọng đọc / bộ chép lời chưa có trên máy → app tự tải, video đợi tại đây (hiện phần trăm, bấm Dừng được)."""
+    from . import autodl
+
+    def tick():
+        _pause_wait(job)
+        if job["cancel"]:
+            raise RuntimeError("cancelled")
+    autodl.need(log, *packs, tick=tick)
 
 
 def _pause_wait(job):
@@ -2704,15 +2723,17 @@ def _voice_call(fn, *a, **k):
 @router.get("/voices")
 def voices_get():
     def f(V):
-        if V.ready() and not V.full_ready():     # máy đang dùng bản nén → tự tải bản đầy đủ nền (giọng hay hơn), vẫn đọc được trong lúc tải
-            V.download_bg()
-        return {**V.status(), "voices": V.voices()}
+        from . import autodl
+        return {**V.status(), **{k: v for k, v in autodl.status("voice").items() if k != "running"}, "downloading": autodl.STATE["voice"]["running"],
+                "voices": V.voices()}
     return _voice_call(f)
 
 
 @router.post("/voices/download")
 def voices_download():
-    return _voice_call(lambda V: V.download_bg())
+    from . import autodl
+    autodl.start()
+    return voices_get()
 
 
 @router.get("/voices/sample/{vid}")
