@@ -146,6 +146,13 @@ def ease_out_back(t, s=1.7):
     return t * t * ((s + 1) * t + s) + 1
 
 
+VAO_CHU = {"v": ""}
+_VEN = {"quet_trai", "go_may", "mo_giua", "mo_ngang", "dung_len", ""}                 # vén trái → phải
+_HUONG = {"troi_len": (0, .75), "mat_na_len": (0, .75), "lat_len": (0, .55), "nghieng_len": (0, .6), "roi_xuong": (0, -.75), "mat_na_xuong": (0, -.75),
+          "truot_trai": (-1.1, 0), "xien": (-.9, 0), "nhoe_ngang": (-1.4, 0), "truot_phai": (1.1, 0), "quet_phai": (1.1, 0), "lat_ngang": (.8, 0),
+          "mo_net": (0, .1), "hien_dan": (0, 0), "xen_ke": (0, .5), "tu_giua_bung": (0, .25), "tu_ngoai_vao": (0, -.25)}
+
+
 VAO, VAO_DAN = 15, 11                 # khung hình để chữ chính / chữ dẫn hiện xong
 
 
@@ -165,7 +172,13 @@ def preset_state(g: TextGroup, si: int, f: int) -> dict | None:
         dan = span.neon_role in ("script", "serif") or span.size < 80
         u = clamp01((f - start + 1) / (VAO_DAN if dan else VAO))
         k = ease_out_quart(u)
-        st.update(wipe=k, o=clamp01(u * 3), dy=(1 - k) * span.size * (0.12 if dan else 0.2), b=(1 - k) * (3 if dan else 6))
+        kv = VAO_CHU["v"]
+        if kv in _HUONG:                                  # bộ kiểu của video: hướng vào khác nhau, vẫn đúng cỡ từ đầu (không phóng / co)
+            hx, hy = _HUONG[kv]
+            st.update(o=clamp01(u * (1.3 if kv == "hien_dan" else 2.2)), dx=(1 - k) * span.size * hx, dy=(1 - k) * span.size * hy,
+                      b=0 if kv == "hien_dan" else (1 - k) * (14 if kv in ("mo_net", "nhoe_ngang") else 6))
+        else:
+            st.update(wipe=k, o=clamp01(u * 3), dy=(1 - k) * span.size * (0.12 if dan else 0.2), b=(1 - k) * (3 if dan else 6))
         if x > 0:
             e_ = x * x * (3 - 2 * x)
             st["o"] *= 1 - e_

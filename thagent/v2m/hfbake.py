@@ -414,8 +414,10 @@ class _Scene:
             if i in hl_idx:
                 col = hcol if hl.get("t") is None else base
                 if not stroke and hl.get("t") is None and _lum(hcol) > 0.25:      # cụm nhấn: đổ màu dọc sáng → đậm (không đổ ngang)
-                    extra = (f"background:linear-gradient(180deg,{_shade(hcol, 0.35)} 10%,{hcol} 55%,{_shade(hcol, -0.12)});"
+                    mo = lambda k: f"{rs * .32 + k * (asc + desc):.0f}px"      # mốc màu theo thân chữ, không theo hộp đã nới
+                    extra = (f"background:linear-gradient(180deg,{_shade(hcol, 0.35)} {mo(.1)},{hcol} {mo(.55)},{_shade(hcol, -0.12)} {mo(1)});"
                              f"-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;"
+                             f"box-sizing:content-box;padding:{rs * .32:.0f}px 0;margin-top:-{rs * .32:.0f}px;"      # hộp tô màu trùm hết dấu
                              f"filter:drop-shadow(0 4px 14px rgba(0,0,0,.35));text-shadow:none;")
                 if hl.get("font"):
                     hf_, hw_ = _family(hl["font"])
@@ -449,9 +451,9 @@ class _Scene:
                 times.append((times[-1] if times else 0) + 0.12)
             style = p.get("word_style", "up")
             wd = _num(p.get("word_dur"), 0.26)
-            fr = {"mask": "{y:%s,clipPath:'inset(0 0 100%% 0)'}" % (rs * 0.9), "fade": "{opacity:0,y:%s}" % (rs * 0.12),
+            fr = {"mask": "{y:%s,clipPath:'inset(-35%% 0 100%% 0)'}" % (rs * 0.9), "fade": "{opacity:0,y:%s}" % (rs * 0.12),
                   "scale": "{opacity:0,scale:.82}"}.get(style, "{opacity:0,y:%s,filter:'blur(8px)'}" % (rs * 0.4))
-            to = {"mask": "{y:0,clipPath:'inset(0 0 0% 0)'", "fade": "{opacity:1,y:0", "scale": "{opacity:1,scale:1"}.get(
+            to = {"mask": "{y:0,clipPath:'inset(-35% 0 -35% 0)'", "fade": "{opacity:1,y:0", "scale": "{opacity:1,scale:1"}.get(
                 style, "{opacity:1,y:0,filter:'blur(0px)'")
             self.js.append(f"tl.set('#{pid} .w',{{opacity:0}},0);")
             for i, tt in enumerate(times[:len(words)]):

@@ -29,7 +29,7 @@ export const GRADS: Record<string, [string, string]> = {          // [gradient, 
 /** style chữ chính: Anton IN HOA, gradient dọc, glow cùng tông + bóng tối để nổi trên bản đồ */
 export const gradText = (g = "gold"): React.CSSProperties => {
   const [bg, gl] = GRADS[g] ?? GRADS.gold;
-  return { fontFamily: DISPLAY, fontWeight: 400, textTransform: "uppercase", letterSpacing: "0.012em", backgroundImage: bg, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", textShadow: "none", filter: `drop-shadow(0 0 8px ${gl}) drop-shadow(0 8px 24px rgba(0,0,0,0.7))` };
+  return { fontFamily: DISPLAY, fontWeight: 400, textTransform: "uppercase", letterSpacing: "0.012em", paddingTop: "0.36em", marginTop: "-0.36em", paddingBottom: "0.32em", marginBottom: "-0.32em" /* hộp tô màu trùm hết dấu tiếng Việt */, backgroundImage: bg.replace(/([\d.]+)%/g, (_, p) => `${(0.36 + (Number(p) / 100) * 1.42).toFixed(3)}em`) /* mốc theo cỡ chữ: hộp nới cho dấu mà dải màu đứng yên */, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", textShadow: "none", filter: `drop-shadow(0 0 8px ${gl}) drop-shadow(0 8px 24px rgba(0,0,0,0.7))` };
 };
 /** chữ dẫn: Playfair nghiêng trắng */
 export const leadText: React.CSSProperties = { fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, color: "rgba(255,255,255,0.94)", textShadow: "0 3px 14px rgba(0,0,0,0.8)" };

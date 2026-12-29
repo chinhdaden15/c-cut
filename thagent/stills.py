@@ -101,11 +101,11 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
             busy = any(x["start"] <= f < x["end"] for x in cos) or any(
                 m.get("enabled", True) and not MG2.full(m) and int(m["start"]) <= f < int(m["end"]) for m in pl.mg2)
         MG.chain(pl.mg)
-        mgsp = [MG.covered_range(m) for m in pl.mg]
+        mgsp, txon = R.mg_spans(pl), R.chu_dong(pl, f)
         act = [g for g in pl.text_groups if g.enabled and g.start <= f < g.end and not full2]
         if caps and not full2:
             inmg = any(x <= f < y for x, y in mgsp)
-            if not busy or inmg:
+            if not txon and (not busy or inmg):
                 capcur, gshift = R.caption_with(caps, act, pos, f, atl, H, W, (z, zcx, zcy), inmg, pl.text_groups, lambda x: R.zoom_at(pl, x))
             if capcur and CAP.started_in(caps, f, list(mgsp) + list(MG2.covers(pl))):
                 capcur = None
@@ -141,7 +141,8 @@ def render_stills(pid: str, frames: list[int] | None = None) -> list[str]:
             low = full2 or any(x <= f < y for x, y in mgsp)    # cảnh MG che kín: phụ đề ở dải dưới
             band = (_lay is not None and _lay.get("kind") == "pip") or any(
                 m.get("kind") == "clip" and int(m["start"]) <= f < int(m["end"]) for m in pl.mg2 if m.get("enabled", True))
-            CAP.draw_at(cl, CAP.current(caps, f, atl, H, W) if full2 else capcur, low, band)
+            if not txon:
+                CAP.draw_at(cl, CAP.current(caps, f, atl, H, W) if full2 else capcur, low, band)
             o = o * (1 - cl[..., 3:4]) + cl[..., :3]
         fl = R.flash_at(pl, f)
         if fl > 0:

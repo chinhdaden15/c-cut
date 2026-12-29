@@ -165,7 +165,7 @@ def _co_mat(plan, pdir, a: int, b: int) -> bool:
     return n == 0 or m / n >= 0.3
 
 
-def doi_khung(plan, pdir=None) -> list[str]:
+def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
     from . import layouts as LY, mg2 as M2, timeline as T
     log: list[str] = []
     plan.layouts = [L for L in plan.layouts or [] if not L.get("tu_dong")]
@@ -178,6 +178,8 @@ def doi_khung(plan, pdir=None) -> list[str]:
     doc = tren_timeline(plan, pdir, broll=True) if pdir else []
     fps, ngang = plan.fps, plan.width > plan.height
     kieu = LY.TU_DONG["h" if ngang else "v"]
+    if dau and dau in kieu:                                # bộ kiểu của video: ô đầu tiên khác nhau giữa các video
+        j = kieu.index(dau); kieu = kieu[j:] + kieu[:j]
     i, truoc = 0, None                                     # truoc = ô tự động vừa tạo
     for s in scs:
         if not M2.full(s):

@@ -33,6 +33,8 @@ Lệnh: `.venv/bin/python {pdir}/rmap/tools/m3d.py <lệnh> …` (gọi tắt `m
 - **`tu`** = giây bắt đầu cảnh; cảnh kéo dài tới `tu` của cảnh sau. `tu` sớm hơn câu nói tương ứng khoảng 0,2 giây (mốc chữ trong `transcript.json`).
 - **Loại cảnh, dài tối thiểu**: `vi_tri` 3,4 · `lo_dat` 2,2 · `thap` 4 · `tien_ich` 3,4 (1–4 thẻ) · `mat_bang` 4 · `can_ho` 2,4 · `ngay_dem` 3,4 · `tong_quan` 3,4 (tối đa 5 số).
   Không cảnh nào quá 9 giây.
+- **Lời dài (45–90 giây)**: `tien_ich`, `mat_bang`, `can_ho` dùng được nhiều lần — mỗi ý một cảnh, đổi thẻ / tầng / căn. Vd: `vi_tri` → `lo_dat` → `thap` → `tien_ich` (trong khu)
+  → `tien_ich` (quanh khu, dưới 900 m) → `mat_bang` → `can_ho` (căn nhỏ) → `can_ho` (căn lớn) → `ngay_dem` → `tong_quan`. Khúc nói chuyện khác hẳn (hạ tầng xa, thị trường) → ghép, SKILL.md §7b.
 - **Thứ tự**: `vi_tri` → `lo_dat` → `thap` → (`tien_ich`) → `mat_bang` → `can_ho` → `ngay_dem` → `tong_quan`. Bỏ cảnh không có trong lời, TRỪ `thap`:
   video từ 20 giây luôn phải có cảnh `thap` (nhà mọc lên, cảnh đắt nhất của kiểu này) dù lời không nhắc; chữ lấy số tháp hoặc số tầng ở câu mở đầu,
   lúc đó `vi_tri` khỏi nhắc lại số ấy. Mặt bằng luôn trước cảnh đêm.

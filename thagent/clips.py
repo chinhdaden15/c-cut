@@ -33,7 +33,7 @@ from .render import run
 
 W, H, FPS = 1080, 1920, 30
 STEP = 0.5          # giây giữa 2 mẫu hướng nhìn
-ZOOM = 1.08         # zoom nhẹ ở chỗ nối khác góc
+ZOOM = 1.0          # chỗ nối hai lần quay: giữ nguyên cỡ khung (phóng xen kẽ 1.08 cũ nhìn như giật ra giật vào — người dùng chê 2026-12-29)
 
 
 def _vf(info, zoom: float = 1.0, w: int = W, h: int = H) -> str:

@@ -11,6 +11,7 @@ check() = lỗi chặn dựng cho những gì app không tự sửa được (th
 chữ chính dài một dòng, số tiền không khớp lời, chưa có phude.json)."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -151,8 +152,13 @@ def apply(plan, words, pdir=None) -> list[str]:
                         m[k_m] = L[k_l]
                         log.append(f"mg2 {m.get('id')}: {k_m} = {L[k_l]} theo ô người nói")
                 break
+    from . import kho_kieu as KK
+    bo = KK.chon(pdir, skill="talking-head-style") if pdir else None   # bộ kiểu của video (đổi sau 1–3 video); dự án cũ → None, giữ nguyên
     from . import giu_mat as GM
-    log += GM.doi_khung(plan, pdir)                                    # người nói vẫn đang nói → không cảnh nào che kín mặt
+    log += GM.doi_khung(plan, pdir, KK.o_dau(bo))                                    # người nói vẫn đang nói → không cảnh nào che kín mặt
+    from . import khung_yen as KY
+    log += KY.apply(plan, pdir)                                        # khung hình yên: bỏ zoom dày, ô thu / bung trôi êm
+    log += KK.khoac_th(plan, bo)
     tw = _tl_words(plan, words)
     if not tw:
         return log
@@ -294,7 +300,7 @@ def apply(plan, words, pdir=None) -> list[str]:
 OLD_MG2 = {"money", "compare", "checklist", "doc", "notif", "chips", "iconrow", "question", "chart", "headline"}
 NEW_HINT = ("theo mẫu đã duyệt: thu người vào ô chữ nhật (plan.layouts pip portrait | landscape) + mg2 pip_cards (thẻ hiện lần lượt), "
             "cảnh tối giản cạnh ô người nói m_number / m_compare / m_steps / m_nodes / m_chart / m_words / m_object / m_portrait, chữ nhấn 2 tầng "
-            "(chữ dẫn nghiêng + chữ chính), zoom theo từ nhấn (plan.fx zoom) — xem reference/plan_mau_duyet.py")
+            "(chữ dẫn nghiêng + chữ chính), khung hình đứng yên không zoom — xem reference/plan_mau_duyet.py")
 
 
 def old_style(plan) -> list[tuple[str, str]]:
@@ -316,6 +322,27 @@ def old_style(plan) -> list[tuple[str, str]]:
     return out
 
 
+def phu_de_trung(plan, pdir) -> list[str]:
+    """cảnh tự vẽ lại phụ đề trong html: app đã vẽ phụ đề cả lúc có đồ hoạ → phim ra hai lớp chữ chồng nhau. Trả id các cảnh phạm."""
+    import html
+    f = Path(pdir) / "phude.json"
+    if not plan.captions or not f.exists():
+        return []
+    gon = lambda s: " ".join(re.findall(r"\w+", html.unescape(re.sub(r"<[^>]+>", " ", str(s))).lower()))
+    try:
+        cum = {gon(x) for x in json.loads(f.read_text(encoding="utf-8")) if isinstance(x, str)}
+    except ValueError:
+        return []
+    cum = {c for c in cum if len(c.split()) >= 3}
+    xau = []
+    for m in plan.mg2 or []:
+        if m.get("enabled", True) and m.get("html"):
+            khoi = {gon(k) for k in re.split(r"</?(?:div|p|h\d|li|section)\b[^>]*>", str(m["html"]))}      # nguyên một khối chữ trùng nguyên một cụm phụ đề
+            if len(khoi & cum) >= 2:
+                xau.append(str(m.get("id")))
+    return xau
+
+
 def check(plan, words, pdir) -> list[tuple[str, str]]:
     """lỗi chặn dựng (app không tự sửa được)."""
     from . import variety as V
@@ -324,8 +351,12 @@ def check(plan, words, pdir) -> list[tuple[str, str]]:
     out += old_style(plan)
     from . import giu_mat as GM
     out += GM.check(plan, words, pdir)
+    from . import khung_yen as KY
+    out += KY.check(plan, pdir)
     tw = _tl_words(plan, words)
     pdir = Path(pdir)
+    for i in phu_de_trung(plan, pdir):
+        add(f"mg2 {i}: tự vẽ lại phụ đề trong cảnh — app đã vẽ phụ đề ở dải dưới cả lúc có đồ hoạ, phim sẽ ra hai lớp chữ chồng nhau. Bỏ lớp phụ đề khỏi html")
     if plan.captions and not (pdir / "phude.json").exists() and "heuristic" not in (plan.planner or ""):   # kế hoạch Claude viết
         add("bật phụ đề mà chưa có phude.json — Claude chia lời thành cụm theo Ý (3–6 từ đủ nghĩa, đúng chữ + thứ tự transcript)")
     for g in plan.text_groups:

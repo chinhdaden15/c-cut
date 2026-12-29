@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.1.3"
+APP_VERSION = "3.1.4"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1111,6 +1111,7 @@ def _run_multi(item: dict, pid: str, job: dict, settings: dict, log) -> Path:
     job["stage"] = "edl"
     _write_script(pid, item.get("script"))
     sess = A.get(pid, settings["style"])
+    _nghe_kieu(pid, item)
     edl = CL.load_edl(pid)
     if edl is None:
         if not sess.messages:
@@ -1254,7 +1255,7 @@ def _tool_count(sess) -> int:
 TOOL_SOFT, TOOL_HARD = 60, 90        # lượt gọi công cụ cho MỘT bước Kế hoạch: mỗi lượt tính lại cả cuộc trò chuyện = tốn giới hạn Claude
 
 
-TOOL_MM = (110, 150)                 # Motion Maps: tra OSM từng địa danh, ảnh vệ tinh, ảnh thật từng điểm — cần nhiều lượt hơn
+TOOL_MM = (140, 190)                 # Motion Maps: tra OSM từng địa danh, ảnh vệ tinh, ảnh thật từng điểm, tự tìm + dò mặt bằng tầng — cần nhiều lượt hơn
 
 
 def _budget(sess, st: dict, job: dict, item: dict | None = None):
@@ -1310,6 +1311,7 @@ def _run_review(item: dict, pid: str, job: dict, settings: dict, log):
     (pdir / "review").mkdir(exist_ok=True)
     (pdir / "review" / "options.json").write_text(json.dumps(rv, ensure_ascii=False, indent=1), encoding="utf-8")
     sess = A.get(pid, REVIEW)
+    _nghe_kieu(pid, item)
     clips = item.get("clips") or [item["path"]]
     n = len(clips)
     done = [0]
@@ -1407,6 +1409,7 @@ def _run_v2m(item: dict, pid: str, job: dict, settings: dict, log):
     L.can_start(V2M, pid)
     pdir = P.PROJECTS / pid
     sess = A.get(pid, V2M)
+    _nghe_kieu(pid, item)
     if not (pdir / "transcript.json").exists():
         log("Nhập voice" + (" (chỉ lấy tiếng của video)" if Path(item["path"]).suffix.lower() in VIDEO_EXT else ""))
         job["done"].append("ingest"); job["stage"] = "transcribe"
@@ -1513,6 +1516,7 @@ def _run_t2v(item: dict, pid: str, job: dict, settings: dict, log):
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
     sess = A.get(pid, MM if mm else EV if ev else T2V)       # KHÔNG mở Claude ở đây: bước kịch bản + giọng đọc không dùng Claude, chỉ mở khi vào bước Kế hoạch (send tự mở)
+    _nghe_kieu(pid, item)
     job["stage"] = "script"
     script = pdir / "script.txt"
     if item.get("script"):
@@ -1701,7 +1705,8 @@ def _mm_plan(item: dict, pid: str, pdir: Path, sess, job: dict, voice_note: str)
                  "xem trước tiên để lấy mặt bằng / đường bao toà / số tầng cho kiểu 3D (references/3d/du-lieu.md §2 bước 0). " if docs else "")
               + ("Có kịch bản / ghi chú dựng gốc ở kich_ban_goc.txt (gợi ý hình). " if (pdir / "kich_ban_goc.txt").exists() else "")
               + ("Có bài báo nguồn ở article.json (số liệu, tên riêng lấy đúng theo bài). " if (pdir / "article.json").exists() else "")
-              + _pending_notes(pdir) + "Làm theo quy trình (new_project → dữ liệu → composition → ảnh tĩnh mọi cảnh → SFX) rồi ghi plan_ready.json. "
+              + _pending_notes(pdir) + "Lời nhắc tới khu căn hộ / toà tháp thì TỰ TÌM MẶT BẰNG trước (references/3d/du-lieu.md §2) rồi mới chọn 3D / ghép / 2D. "
+              "Làm theo quy trình (new_project → dữ liệu → composition → ảnh tĩnh mọi cảnh → SFX) rồi ghi plan_ready.json. "
               "KHÔNG render cả video — app tự xuất.", show=False)
     _wait_plan(sess, item, job)
 
@@ -1715,6 +1720,7 @@ def _run_mm_voice(item: dict, pid: str, job: dict, settings: dict, log):
     pdir = P.PROJECTS / pid
     pdir.mkdir(parents=True, exist_ok=True)
     sess = A.get(pid, MM)
+    _nghe_kieu(pid, item)
     job["done"].append("ingest"); job["stage"] = "transcribe"
     if not (pdir / "transcript.json").exists():
         log("Nhập voice" + (" (chỉ lấy tiếng của video)" if Path(item["path"]).suffix.lower() in VIDEO_EXT else ""))
@@ -1744,6 +1750,11 @@ def _mm_render(item: dict, pid: str, job: dict, settings: dict, log, sess):
     pr = sess.plan_ready() or {}
     try:
         total = [0]
+        from . import mat_bang as MB
+        thieu = MB.kiem(pdir, str(pr.get("comp") or "DuAn")) if item.get("mb_nhac", 0) < 2 else None      # nhắc tối đa 2 lần, không để video kẹt
+        if thieu:
+            item["mb_nhac"] = item.get("mb_nhac", 0) + 1
+            raise ValueError(thieu)
 
         def prog(u):
             job["frames"] = job.get("frames") or 1
@@ -2613,6 +2624,15 @@ def chat_post(body: ChatIn):
         raise HTTPException(400, str(e))
     _ensure_watcher()
     return {"ok": True}
+
+
+def _nghe_kieu(pid: str, item: dict) -> None:
+    """lời người dùng gõ lúc thêm video xin "style cũ" / "đổi kiểu khác" → bộ kiểu của video (thagent/kho_kieu.py)."""
+    try:
+        from . import kho_kieu as KK
+        KK.nghe(P.PROJECTS / pid, " . ".join(str(item.get(k) or "") for k in ("note_user", "request", "note", "user_text")))
+    except Exception:
+        pass
 
 
 def _pending_notes(pdir: Path) -> str:

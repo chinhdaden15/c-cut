@@ -14,6 +14,7 @@ Vùng dùng (khung 1080×1920): khối tên cạnh ô pip (y 330–640), thẻ y
 from __future__ import annotations
 
 from . import minimal as MZ
+from .kho_kieu import dan as kho_dan
 
 ICONS = {
     "eye": '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -46,7 +47,7 @@ CSS = """
 .pc .card.hot .tile{background:var(--acc);border-color:var(--acc)}
 .pc .tt{font-weight:800;letter-spacing:-.025em;white-space:nowrap;line-height:1.15;display:inline-block;padding-top:.16em;margin-top:-.16em}
 .pc .tt .w{display:inline-block;margin-right:.26em}
-.pc .card.hot .tt .w{background-image:linear-gradient(180deg,#FFFFFF 10%,var(--acc2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.08em}
+.pc .card.hot .tt .w{background-image:linear-gradient(180deg,#FFFFFF .48em,var(--acc2) 1.59em);-webkit-background-clip:text;background-clip:text;color:transparent;padding:.36em 0 .3em;margin-top:-.36em;margin-bottom:-.22em}
 .pc .sb{font-weight:500;white-space:nowrap;color:rgba(242,241,236,.62);margin-top:calc(4px*var(--s))}
 .pc .bar{position:relative;height:calc(6px*var(--s));border-radius:9px;background:rgba(255,255,255,.08);margin-top:calc(12px*var(--s));overflow:hidden}
 .pc .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,var(--acc2),var(--acc));transform-origin:0 50%}
@@ -56,7 +57,7 @@ CSS = """
 .pc .ld{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:600;color:rgba(242,241,236,.86);white-space:nowrap;letter-spacing:-.02em}
 .pc .nm{font-family:Anton,'Be Vietnam Pro',sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.005em;white-space:nowrap;line-height:1.02;display:inline-block;padding-top:.2em;margin-top:-.2em;padding-bottom:.08em}
 .pc .nm .w{display:inline-block;margin-right:.22em}
-.pc .nm .w.a{background-image:linear-gradient(180deg,#FFFFFF 0%,var(--acc2) 55%,var(--acc) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+.pc .nm .w.a{padding:.36em 0 .32em;margin-top:-.36em;margin-bottom:-.32em;background-image:linear-gradient(180deg,#FFFFFF .12em,var(--acc2) .93em,var(--acc) 1.6em);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 calc(14px*var(--s)) color-mix(in srgb,var(--acc) 55%,transparent))}
 .pc .ul{display:none}
 .pc.hd{font-weight:600;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;
@@ -138,9 +139,10 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
                  f'<b>0{n}</b>{MZ.E(hd)}</div>')
     gap, ch, cw = 18, (G["ch"] if len(cards) < 3 else min(G["ch"], 146)), (hw if ngang else 840)     # 3 thẻ: thấp lại, chừa dải phụ đề
     for i, c in enumerate(cards):
-        x, y = (hx0 if ngang else 120), top + i * (ch + gap)
+        dx, cwi = kho_dan(sc, i, cw)                               # bộ kiểu của video: bậc thang / so le / rộng dần… (thagent/kho_kieu.py)
+        x, y = (hx0 if ngang else 120) + dx, top + i * (ch + gap)
         tile = ch - 50
-        inner = cw - 68 - tile - 26
+        inner = cwi - 68 - tile - 26
         title, sub = str(c.get("title", "")), str(c.get("sub", ""))
         ts = MZ._fit(title, 56, inner, weight=800, ls=-0.025)
         icon = ICONS.get(c.get("icon") or "", ICONS["check"])
@@ -151,7 +153,7 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
                 + (f'<div class="bar"><i style="width:{max(4.0, min(100.0, float(bar) * 100)):.1f}%"></i></div>' if bar is not None else "")
                 + "</div>")
         html += (f'<div class="pc"><div class="card c{i}{" hot" if c.get("hot") else ""}" style="left:{_px(x)};top:{_px(y)};'
-                 f'width:{_px(cw)};height:{_px(ch)}"><div class="edge"></div><div class="tile" style="width:{_px(tile)};height:{_px(tile)}">{svg}</div>{body}</div></div>')
+                 f'width:{_px(cwi)};height:{_px(ch)}"><div class="edge"></div><div class="tile" style="width:{_px(tile)};height:{_px(tile)}">{svg}</div>{body}</div></div>')
     if not ngang and pip == "portrait" and sc.get("corner") != "tl":            # thước mảnh dọc giữa khối tên và ô người nói (trang trí mép nhỏ)
         html += f'<div class="pc rule" style="left:{_px(565)};top:{_px(270)};height:{_px(460)}"></div>'
     html = f'<div class="pw" style="position:absolute;inset:0;--acc:{acc};--acc2:{acc2}">{html}</div>'

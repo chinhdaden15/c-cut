@@ -86,7 +86,7 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    [{{"t0": giây, "t1": giây, "kind": "read"|"talk"|"demo"|"action", "vi_sao": "thấy gì trong ảnh"}}] cho MỌI khúc bị hỏi (và khúc nào app đoán sai):
    - read = thấy điện thoại / tờ giấy / kịch bản trên tay hoặc mắt chạy theo dòng chữ ngoài khung trong khi vẫn nói đều → phủ đồ hoạ / b-roll toàn khung, chỉ lấy tiếng.
    - talk = vẫn đang nói với người xem, chỉ liếc đi / múa tay / nghĩ. demo = cầm, chỉ, mở, thử một vật trong khung. action = đang làm việc khác (nhìn màn hình, quay sang ai đó, đi lại).
-     Cả ba kiểu này GIỮ HÌNH NGƯỜI; nhấn bằng chữ + zoom vào vật (VideoFxEvent highlight khoanh vật — mục 2b).
+     Cả ba kiểu này GIỮ HÌNH NGƯỜI; nhấn bằng chữ hoặc khoanh vật (VideoFxEvent highlight — mục 2b).
    Cảnh đồ hoạ m_* / bản đồ / clip đặt trên lúc người nói đang nói: app TỰ thu người vào ô và xếp đồ hoạ vào vùng bên cạnh — cứ viết cảnh như thường, chữ ngắn gọn (≤ 4 mục, mỗi mục ≤ 3 từ) cho to rõ trong vùng đó. Ảnh minh hoạ cắt từ clip (c_*) chỉ là cận cảnh VẬT, không có mặt người nói (preflight lỗi).
    MỞ ĐẦU & KẾT (bắt buộc, app kiểm): đoạn mở đầu (hook = câu nói đầu, 2–6s) và đoạn kết (khoảng CTA ~5s cuối; câu cuối bắt đầu sớm hơn thì tính từ đầu câu, tối đa 6s) CHỈ có hình nhân vật + chữ (chữ hook xuất hiện trong 1s đầu; đoạn kết là chữ CTA lớn, nổi bật, nhấn mạnh) — KHÔNG Motion Graphics, KHÔNG ảnh/thẻ ảnh/b-roll; MG và ảnh chỉ nằm giữa hai đoạn này. Nhân vật không nhìn máy ở câu đầu/cuối (cúi đọc kịch bản) → chọn take/câu khác làm hook/kết hoặc cắt bỏ khúc đó, không che MG.
    Mỗi cảnh MG phải có ảnh (lưu {pdir}/assets_web/). CLIP chỉ khi clip quay ĐÚNG vật/cảnh đang nói → cắt khung c_*; thứ clip không có (khái niệm, cảnh chung) → ảnh minh họa i_* (Unsplash/Pexels qua Bing, ĐÚNG BỐI CẢNH CHỦ ĐỀ và khán giả — vd y tế: phòng khám/bác sĩ, ẩm thực: món/bếp, công nghệ: thiết bị, BĐS văn phòng: không gian văn phòng chứ không kiểu ở nhà), nguồn lưu assets_web/illus_sources.json; ảnh ĐÚNG CHỦ THỂ w_* (thương hiệu, sản phẩm, địa điểm, dự án, người, sự kiện có thật — nguồn thật có URL, nhãn tên chủ thể) khi nói tới chính chủ thể đó. Không cố cắt clip cho vừa ý.
@@ -98,8 +98,11 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    VideoFxEvent(type="highlight", params={{"box":[x,y,w,h] (0–1, khung gốc), "label":"TÊN VẬT", "tone":"gold", "shape":"rect|ring"}}) — viền sáng + làm tối xung quanh.
    Số bị ASR nghe nhầm thành chữ (“Chín”→“Chính”, “Ba”→“Bà”) app đã tự sửa qua fix_numbers và đánh dấu cần xác nhận; số liệu phải là chữ chính cả cụm (9 MÁY LẠNH, 3 VIÊN/NGÀY, 200 GRAM).
 2b'. KHUÔN MẪU ĐÃ DUYỆT (bắt buộc, preflight chặn kiểu cũ) — ĐỌC phần đầu SKILL.md + mẫu reference/plan_mau_duyet.py và làm đúng:
-   - Phụ đề BẬT (Claude viết phude.json cụm theo ý 3–6 từ, hiện nguyên cụm một lượt — cụm ≥ 1 giây để kịp đọc). Chữ nhấn 2 tầng: chữ dẫn (Playfair nghiêng) + chữ chính (Anton IN HOA gradient + glow nhẹ) = 2 span neon CÙNG cỡ ~112, hiện đúng mốc từ, tắt khi sang lời mới.
-   - Zoom có động cơ ĐÚNG từ nhấn (plan.fx type "zoom", params scale 1.1–1.18, mode "punch" | "out") — không zoom ngẫu nhiên.
+   - Phụ đề BẬT (Claude viết phude.json cụm theo ý 3–6 từ, hiện nguyên cụm một lượt — cụm ≥ 1 giây để kịp đọc). App tự vẽ phụ đề CẢ LÚC có thẻ / đồ hoạ (dải dưới): KHÔNG tự vẽ phụ đề trong mg2, chừa trống dải dưới. Chữ nhấn 2 tầng: chữ dẫn (Playfair nghiêng) + chữ chính (Anton IN HOA gradient + glow nhẹ) = 2 span neon CÙNG cỡ ~112, hiện đúng mốc từ, tắt khi sang lời mới.
+   - KHUNG HÌNH YÊN (người dùng chốt, app tự lọc): mặc định KHÔNG zoom, người nói đứng yên như clip gốc. Không thêm zoom vào plan.fx để tạo nhịp, không đặt plan.framing.
+     Chỉ khi người dùng nhắn xin zoom ở một chỗ: VideoFxEvent(type="zoom", params={{"scale": ≤ 1.15, "yeu_cau": true}}), dài ≥ 4s, lúc người nói đang toàn khung (app cho trôi êm).
+     CHỈ bỏ zoom. Người nói thu vào ô chữ nhật / vuông + motion graphic bên cạnh là BỐ CỤC ĐÃ DUYỆT, luôn giữ (app cho ô trôi êm; thiếu là LỖI chặn xuất); không thay bằng thẻ nổi trên khung.
+     Người dùng nhờ sửa một thứ (zoom, chữ, phụ đề…) → chỉ sửa đúng thứ đó, mọi ô / cảnh khác giữ nguyên.
    - Liệt kê / giới thiệu nhiều thứ: thu người vào ô CHỮ NHẬT (plan.layouts pip "portrait" | "landscape", đổi góc "corner": "tl") + mg2 "pip_cards" (khối tên kick / lead / name, thẻ hiện lần lượt "at" đúng lúc nói, "bar"/"bar_at", ≤ 1 thẻ "hot").
    - Ý trừu tượng / số liệu: cảnh tối giản mg2 m_nodes / m_number / m_compare / m_steps / m_chart / m_words / m_object / m_portrait (app tự đặt cạnh ô người nói, xem mục 2). Số tiền đúng đơn vị + hit_at; tên phần mềm / hãng = logo thật; video tiếng Anh chữ tiếng Anh.
    - MỘT màu nhấn cho cả video ("accent" thẻ + palette chữ), đổi theo nội dung từng video.
@@ -107,8 +110,8 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    VỊ TRÍ CHỮ NHẤN: app tự đặt — khung dọc: ngang ngực (zone "chest"); khung ngang: giữa dưới, chữ dẫn trên chữ chính, nền tối mềm phía sau. Không tự chỉnh dy / anchor để né.
    BỐ CỤC CHỮ: một ý một cụm chữ; chữ dẫn ngắn (≤ 4 từ) + chữ chính 1–3 từ quan trọng nhất; không hai cụm chữ cùng lúc; để chữ đứng yên ≥ 0,9 s sau khi hiện xong.
    TIẾNG: chuyển cảnh, thẻ, chữ hiện đều IM LẶNG; chỉ thêm tiếng nhỏ ở vài điểm nhấn thật (app lọc: cách nhau ≥ 3 s).
-2c. NHỊP NHẤN (app kiểm — LỖI chặn xuất): MỌI đoạn nói đều có thứ gì đó trên hình (phụ đề luôn bật); cứ ≤ 3s có một nhịp MỚI
-   (zoom theo từ nhấn, chữ chính, thẻ pip hiện ra / vạch chạy, đổi bố cục, mục trong cảnh m_*). Cảnh m_* luôn chuyển động, đổi trạng thái mỗi 2–3s.
+2c. NHỊP NHẤN (app kiểm — LỖI chặn xuất): MỌI đoạn nói đều có thứ gì đó trên hình (phụ đề luôn bật); cứ ≤ 5s có một nhịp MỚI
+   (chữ chính, thẻ pip hiện ra / vạch chạy, mục trong cảnh m_*; KHÔNG lấp nhịp bằng zoom). Cảnh m_* luôn chuyển động, đổi trạng thái mỗi 2–3s.
    Người nói LIỆT KÊ (first/second, thứ nhất/thứ hai…) → pip + pip_cards hoặc m_steps / m_compare, từng mục đúng lúc nói; TỪ LIỆT KÊ là chữ chính to.
    10s đầu: mỗi câu có chữ chính riêng; chữ hook hiện trong 1s đầu. Chữ chính giữ đủ đọc. Câu nhấn > 12 ký tự → chia chữ dẫn + chữ chính.
    Mốc "at" trong mg2 / thẻ tính bằng GIÂY từ đầu cảnh. MG nền chỉ giữa đoạn mở đầu và kết (hai đoạn này: người + chữ).
@@ -245,9 +248,10 @@ với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/referenc
 - Dự án THẬT phải đúng: ranh dò sát mép đất theo ảnh vệ tinh + nguồn chính thức, số liệu / tên riêng có nguồn (tra web), không toà nhà giả,
   không bịa giá. Thiếu nguồn → nói chung hoặc bỏ, ghi vào result.json "blocked".
 - Ảnh tĩnh MỌI cảnh trước khi xong (render.py --still), Read từng ảnh, sửa hết. KHÔNG render cả video — app tự xuất.
-- KIỂU 3D (SKILL.md §7): khu căn hộ / toà tháp, giọng ≤ ~45 giây → tìm mặt bằng theo ĐỦ các bước references/3d/du-lieu.md §2
-  (tư liệu người dùng ở {pdir}/tu_lieu/ trước). CHỈ dựng 3D khi có MẶT BẰNG TẦNG THẬT (khuôn Khu3D, chỉ viết video.json, lệnh {pdir}/rmap/tools/m3d.py);
-  không có (chỉ có đường bao toà cũng là không có) thì dựng 2D (DuAn) và báo người dùng gửi kèm mặt bằng tầng / brochure lần sau.
+- TỰ TÌM MẶT BẰNG (việc đầu tiên, dù giọng dài hay ngắn, dù người dùng không gửi gì): lời nhắc tới khu căn hộ / toà tháp → làm references/3d/du-lieu.md §2:
+  WebSearch 3–4 câu cùng lúc → .venv/bin/python -m thagent.mat_bang tim {pid} "<tên>" "<tên khác>" <các link tìm được> → Read bảng ảnh → lay → đối chiếu → ket_luan.
+  Có MẶT BẰNG TẦNG THẬT → dựng 3D (SKILL.md §7: khuôn Khu3D, chỉ viết video.json, lệnh {pdir}/rmap/tools/m3d.py; lời nhiều chủ đề / quá ~90 giây → ghép §7b).
+  Tìm đủ mà không có (chỉ có đường bao toà cũng là không có) → dựng 2D (DuAn), báo đã tìm ở đâu. App KHÔNG xuất bản 2D khi chưa có ket_luan.
 - Xong: ghi {pdir}/plan_ready.json = {{"ready": true, "comp": "DuAn", "audio": "voice_sfx.wav", "formats": ["9x16"], "summary": "<1-2 câu>"}}
   (kiểu 3D: "comp": "Khu3D", ghi sau khi m3d.py chot báo xong) và {pdir}/result.json (checked / blocked / mat_bang). Báo ngắn gọn bằng tiếng Việt. Không dừng chờ duyệt.
 Khi người dùng góp ý: chỉ sửa đúng chỗ được góp ý, ảnh tĩnh cảnh đó, ghi lại plan_ready.json (app xuất lại), THÊM "doan_sua": [[t0, t1], …]
@@ -372,14 +376,15 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     """prompt riêng của style (nếu có) — skill mới chưa có prompt riêng dùng SYSTEM_GENERIC (đọc SKILL.md của chính nó);
     + khối CÔNG CỤ DỰNG DÙNG CHUNG (thagent.capabilities) cho MỌI skill video → skill thêm sau tự kế thừa, không sửa từng skill."""
     from .capabilities import prompt_block
+    from .kho_kieu import prompt_block as kho           # bộ kiểu của video (kho 500+ kiểu, tự đổi sau 1–3 video)
     from .taste import prompt_block as taste_block    # góp ý cũ của người dùng → luật cho video này
     if style == "motion-maps":              # Motion Maps: dựng dự án Remotion <pdir>/rmap, app xuất
-        return SYSTEM_MOTIONMAPS.format(pid=pid, pdir=pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
+        return SYSTEM_MOTIONMAPS.format(pid=pid, pdir=pdir) + kho(style, pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
     if style == "explainer-video":          # Hoạt Hình: Claude viết <pdir>/ev/index.html, app xuất (thagent.explainer)
         return SYSTEM_EXPLAINER.format(pid=pid, pdir=pdir) + FACT_RULES + taste_block(style) + WAIT_RULE
     if style == "text-to-video":            # dựng bằng kit Voice to Motion + quy tắc riêng
         from .v2m.variety import prompt_block as fresh
-        return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + fresh(pdir) + FACT_RULES
+        return (SYSTEM_V2M.format(pid=pid, pdir=pdir, style="voice-to-motion") + T2V_RULES.format(pdir=pdir) + fresh(pdir) + kho(style, pdir) + FACT_RULES
                 + prompt_block("voice-to-motion") + taste_block(style) + WAIT_RULE)
     base = STYLE_PROMPTS.get(style)
     if base is None:
@@ -391,7 +396,7 @@ def _system_prompt(style: str, pid: str, pdir: str) -> str:
     if style == "voice-to-motion":
         from .v2m.variety import prompt_block as fresh
         extra = fresh(pdir)                            # ý tưởng hình riêng + mẫu các video gần đây cần tránh
-    return base.format(pid=pid, pdir=pdir, style=style) + FACT_RULES + extra + prompt_block(style) + taste_block(style) + WAIT_RULE
+    return base.format(pid=pid, pdir=pdir, style=style) + FACT_RULES + extra + kho(style, pdir) + prompt_block(style) + taste_block(style) + WAIT_RULE
 
 class Session:
     def __init__(self, pid: str, style: str):
@@ -585,6 +590,11 @@ class Session:
                 self._start()
             if show:
                 self._add("user", text)
+                try:                                       # "style cũ" / "đổi kiểu khác" trong lời người dùng → bộ kiểu của video
+                    from . import kho_kieu as KK
+                    KK.nghe(P.PROJECTS / self.pid, text)
+                except Exception:
+                    pass
             self.busy = True
             self.denied = ""
             self.last_msg = text

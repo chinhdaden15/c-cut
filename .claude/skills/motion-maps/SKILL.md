@@ -1,6 +1,6 @@
 ---
 name: motion-maps
-version: 1.0.5
+version: 1.0.6
 description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu), hoặc kiểu 3D (toà tháp mọc trên bản đồ theo mặt bằng thật, mở tầng, chọn căn, ngày → đêm), xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
 ---
 
@@ -14,8 +14,11 @@ Mẫu đã duyệt: Palm River – Palm City (12/2026), Vinhomes Green Paradise,
 Ví dụ đầy đủ, chạy được: `references/vi-du-palm-river/` (lời, dữ liệu, composition, phụ đề, SFX).
 
 **Hai kiểu dựng, chọn ngay sau khi có lời + giọng:**
-- **3D** (`Khu3D`, §7): khu căn hộ / toà tháp cụ thể, giọng ≤ ~45 giây, và tìm được MẶT BẰNG TẦNG THẬT (`references/3d/du-lieu.md`). Mẫu đã duyệt: Palm Heights, Palm River (12/2026).
-- **2D** (`DuAn`, §1–5): đất nền, khu đô thị rộng / hạ tầng vùng, video dài, hoặc không tìm được mặt bằng tầng thật.
+**Lời nhắc tới một khu căn hộ / toà tháp → TỰ TÌM MẶT BẰNG TRƯỚC, video dài hay ngắn cũng vậy** (`python -m thagent.mat_bang`, `references/3d/du-lieu.md` §2).
+Người dùng không phải gửi gì; app không xuất bản 2D khi chưa có kết luận tìm mặt bằng.
+- **3D** (`Khu3D`, §7): có MẶT BẰNG TẦNG THẬT và lời chủ yếu nói về chính dự án (tới ~90 giây). Mẫu đã duyệt: Palm Heights, Palm River (12/2026).
+- **Ghép** (`DuAn` + đoạn `Khu3D`, §7b): có mặt bằng tầng thật nhưng lời còn nhiều phần khác (hạ tầng, thị trường, so sánh) hoặc dài hơn ~90 giây.
+- **2D** (`DuAn`, §1–5): đất nền, cả khu đô thị / hạ tầng vùng, hoặc đã tìm đủ mà không có mặt bằng tầng thật.
 
 ## 1. Đầu vào — nhận MỌI kiểu, quy về cùng một bộ `loi.txt` + `voice.wav` + `transcript.json`
 | Người dùng gửi | Làm |
@@ -61,7 +64,7 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
 
 ## 3a. Chữ tiêu đề / nhãn
 - Bộ chữ chung mọi skill: `gradText(grad)` + `leadText` + `fitDisplay` trong `lib.tsx` (Anton IN HOA gradient dọc + glow, Playfair nghiêng, không vạch). Màu gradient chọn theo dự án.
-- Chữ dẫn cùng hàng chữ chính (canh chân chữ) là mặc định; khi phải xếp chữ dẫn lên trên thì đứng SÁT chữ chính (hở ≈ 0,1 cỡ chữ dẫn) — giữ `paddingTop .26em` chừa dấu chồng, bù bằng `marginTop` âm trên khối chữ chính.
+- Chữ dẫn cùng hàng chữ chính (canh chân chữ) là mặc định; khi phải xếp chữ dẫn lên trên thì đứng SÁT chữ chính (hở ≈ 0,1 cỡ chữ dẫn) — `gradText` đã tự chừa chỗ cho dấu (trên .36em, dưới .32em, bù bằng lề âm): KHÔNG ghi đè `padding` nhỏ hơn, không đặt chữ trong khối `overflow: hidden` / `clipPath` sát chữ — dấu ngã, hỏi, sắc, huyền, nặng sẽ bị cắt nửa.
 - Nhãn / thẻ bám bản đồ phải DÍNH CỨNG vào điểm mặt đất: truyền `p0` (vị trí lúc hiện, `makeProjector(camAt(CAM, a))`) cho `PinPhoto` / `MapLabel` — bố cục (trên ghim / sang bên, kẹp vùng an toàn) chốt một lần, không quyết lại mỗi khung (lỗi "chữ chạy lung tung"). Neo nhãn vùng / tuyến là một điểm mặt đất cố định, không phải đỉnh / phần tử giữa của điểm đã chiếu.
 
 ## 3b. Màu & nền bản đồ
@@ -172,10 +175,17 @@ Composition `MapClip` (kit/src/MapClip.tsx), tông tối giản hợp Talking He
 ## 7. Motion Maps 3D (khuôn `Khu3D`: nhà mọc trên bản đồ vệ tinh, mở tầng, chọn căn, ngày → đêm)
 Đọc `references/3d/du-lieu.md` rồi `references/3d/khuon.md`. Ví dụ đã duyệt, đủ dữ liệu: `references/3d/vi-du-palm-heights/`.
 1. `new_project.py <pdir>` như §5 (rmap đã có khuôn 3D + công cụ `rmap/tools/m3d.py`).
-2. **Tìm mặt bằng theo đủ các bước** trong du-lieu.md §2 (tư liệu người dùng gửi ở `<pdir>/tu_lieu/` trước, rồi trang chính thức, rồi tìm web, rồi đối chiếu)
-   → không có mặt bằng tầng thật → quay về kiểu 2D, ghi nơi đã tìm vào result.json "blocked", báo người dùng gửi kèm mặt bằng lần sau.
+2. **Tự tìm mặt bằng** theo du-lieu.md §2 (WebSearch → lệnh `mat_bang tim` kèm link → Read bảng ảnh → `lay` → đối chiếu → `ket_luan`)
+   → tìm đủ mà không có mặt bằng tầng thật → kiểu 2D, ghi nơi đã tìm vào result.json "blocked".
 3. Dữ liệu: ảnh vệ tinh (`plate.py`) → `plan3d.py` (mặt bằng tầng) → `site3d.py` → `duong_dan.py` + `diem.json` (du-lieu.md §3).
 4. `video.json` → `m3d chon` → `m3d kiem` (tới ĐẠT) → `m3d xem` và MỞ ảnh ra soát → `m3d chot` → `plan_ready.json` với `"comp": "Khu3D"`.
    KHÔNG viết / sửa mã trong `rmap/src/`: mọi thứ nằm trong `video.json` và dữ liệu dự án.
 5. result.json: `"mat_bang"` (nguồn mặt bằng, đường bao, số tầng), "checked" (ảnh tĩnh đã xem, sai số diện tích căn), "blocked".
 
+### 7b. Ghép đoạn 3D vào video 2D (lời dài / nhiều chủ đề)
+1. Làm dữ liệu + `video.json` như §7 cho RIÊNG khúc lời nói về toà nhà (20–45 giây liền nhau): `dai` = độ dài khúc đó, `tu` tính từ đầu khúc, bỏ `loi` (phụ đề do DuAn vẽ).
+   `m3d chon` → `m3d kiem` ĐẠT → `m3d xem`, rồi chép `video.json` vào `rmap/src/video3d.json`. KHÔNG chạy `m3d chot` (tiếng trộn theo §5 bước 6).
+2. Trong `rmap/src/DuAn.tsx`: `import { Khu3D } from "./Khu3D";` và đặt `<Sequence from={Math.round(T0 * 30)} durationInFrames={Math.round(DAI * 30)}><CanhKhu3D /></Sequence>`
+   với `const CanhKhu3D = () => <Khu3D />;`, nằm TRÊN lớp bản đồ / tiêu đề và DƯỚI phụ đề; trong khoảng đó không để tiêu đề, thẻ, ảnh của bản đồ.
+   Vào / ra khúc 3D theo §2b (mờ dần 0,7 giây), không cắt thẳng.
+3. Ảnh tĩnh cả đầu, giữa, cuối khúc 3D; `plan_ready.json` ghi `"comp": "DuAn"`; ghi `mat_bang ket_luan <pid> dung_2d "ghép đoạn 3D giây a–b"`.

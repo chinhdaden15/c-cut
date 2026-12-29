@@ -49,7 +49,19 @@ def results(query: str, n: int = 12) -> list[dict]:
         out.append({"n": len(out) + 1, "url": url, "page": d.get("purl", ""), "title": d.get("t", ""), "thumb": d.get("turl", "")})
         if len(out) >= n:
             break
-    return out
+    return out if _dung_cau(query, out) else []
+
+
+def _dung_cau(query: str, rs: list[dict]) -> bool:
+    """Bing nhiều lúc trả ảnh KHÔNG LIÊN QUAN cho máy tự động (hỏi "mặt bằng căn hộ The Privia" ra ảnh khuôn mặt, bó hoa): ít nhất 2 kết quả
+    phải chứa quá nửa số từ của câu hỏi, không thì coi như không tìm được (người gọi chuyển sang WebSearch + lục trang)."""
+    import unicodedata
+    bo = lambda s: unicodedata.normalize("NFKD", str(s).lower().replace("đ", "d")).encode("ascii", "ignore").decode()
+    tu = {w for w in re.findall(r"[a-z0-9]+", bo(query)) if len(w) > 1}
+    if not tu or not rs:
+        return bool(rs)
+    trung = lambda r: len(tu & set(re.findall(r"[a-z0-9]+", bo(f"{r['title']} {urllib.parse.unquote(r['url'])} {urllib.parse.unquote(r['page'])}")))) / len(tu)
+    return sum(trung(r) >= 0.5 for r in rs) >= min(2, len(rs))
 
 
 def _thumb(r: dict):

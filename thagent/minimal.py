@@ -130,15 +130,17 @@ CSS = """
 .mz .cam,.mz .stg{position:absolute;inset:0;transform-origin:50% 45%}
 .mz .w{display:inline-block;white-space:pre}
 .mz.dark{--g0:#FFFFFF;--gk:rgba(0,0,0,.55)}.mz.paper{--g0:#161616;--gk:rgba(0,0,0,.12)}
-.mz{--gr:linear-gradient(180deg,var(--g0) 6%,color-mix(in srgb,var(--acc) 42%,var(--g0)) 42%,var(--acc) 78%,color-mix(in srgb,var(--acc) 78%,#000) 100%)}
+.mz{--gr:linear-gradient(180deg,var(--g0) .185em,color-mix(in srgb,var(--acc) 42%,var(--g0)) .7em,var(--acc) 1.21em,color-mix(in srgb,var(--acc) 78%,#000) 1.52em)}   /* mốc theo em: hộp nới cho dấu mà dải màu trên thân chữ đứng yên */
 .mz .big{font-family:'Anton','Be Vietnam Pro',sans-serif;font-weight:400;letter-spacing:.012em;line-height:1.04;text-transform:uppercase;
  filter:drop-shadow(0 0 .07em color-mix(in srgb,var(--acc) 55%,transparent)) drop-shadow(0 .04em .22em var(--gk))}
 .mz .big,.mz .big span,.mz .big .w,.mz .acc.hb{background-image:var(--gr);-webkit-background-clip:text;background-clip:text;color:transparent;
  -webkit-text-fill-color:transparent;text-shadow:none}   /* chữ trong suốt: bóng kế thừa sẽ lộ xuyên qua làm tối chữ */
-.mz .big span,.mz .big .w{display:inline-block;padding-top:.26em;padding-bottom:.12em;line-height:1.04}
+.mz .big span,.mz .big .w{display:inline-block;padding:.36em 0 .32em;margin-top:-.1em;margin-bottom:-.2em;line-height:1.04}   /* hộp tô màu phải trùm hết dấu: Anton có dấu cao 1,21em, dấu nặng xuống 0,33em (người dùng 2026-12-29: dấu bị cắt nửa) */
+.mz .big .dx{padding:.36em 0 .32em;margin:-.36em 0 -.32em}
+.mz .big .kch{margin-top:-.36em;margin-bottom:-.32em}   /* chữ cái tách rời nằm trong .w: không cộng khoảng chừa dấu hai lần (dòng giãn xa) */
 .mz .big .sf{text-transform:none}
-.mz .acc.hb{filter:drop-shadow(0 0 .1em color-mix(in srgb,var(--acc) 50%,transparent))}
-.mz .lead{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:500;color:var(--ink);opacity:.92;letter-spacing:-.01em;line-height:1.05}
+.mz .acc.hb{padding:.32em 0 .26em;margin-top:-.32em;margin-bottom:-.26em;filter:drop-shadow(0 0 .1em color-mix(in srgb,var(--acc) 50%,transparent))}
+.mz .lead{position:relative;z-index:2;font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:500;color:var(--ink);opacity:.92;letter-spacing:-.01em;line-height:1.05}
 .mz .sf{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:600;letter-spacing:-.03em}
 .mz .acc{color:var(--acc)}
 .mz .ul{position:relative;display:inline-block}
@@ -352,6 +354,7 @@ def fit_js(vung) -> str:
             "const add=r=>{if(r.width<1&&r.height<1)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)};"
             "const tw=document.createTreeWalker(S,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.data.trim()||n.parentElement.closest('style'))continue;"
             "const g=document.createRange();g.selectNodeContents(n);add(g.getBoundingClientRect())}"
+            "S.querySelectorAll('.ttl').forEach(e=>{if(parseFloat(getComputedStyle(e).paddingBottom)>0)add(e.getBoundingClientRect())});"   # khung / thẻ sau tiêu đề cũng phải nằm trong vùng
             "S.querySelectorAll('img,.card,.pill,.nbar,.tp,.disc,svg line,svg rect,svg circle,svg path').forEach(e=>{"
             "if(e.getAttribute('opacity')==='0'||e.getAttribute('opacity')==='.0')return;add(e.getBoundingClientRect())});"
             f"if(c>a){{const w={x1 - x0:.1f},h={y1 - y0:.1f},k=Math.min(1.35,w/(c-a),h/(d-b));"
@@ -574,7 +577,7 @@ CSS += """
 .mz .tpn .mono{display:block}
 .mz .w2{display:inline-block;white-space:pre}     /* tên / vai trò: không tính vào thời gian giữ đọc theo số chữ (.w) */
 .mz .big .w2{background-image:var(--gr);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
- padding-top:.26em;padding-bottom:.12em;line-height:1.04}
+ padding:.36em 0 .32em;margin-top:-.1em;margin-bottom:-.2em;line-height:1.04}
 """
 
 
@@ -792,7 +795,7 @@ def t_compare(sc, V, D=None):
         else:
             vs = _fit(val, 170 if V else 150, w * W / 100 * 0.82, weight=400, ls=.012)
             body = (f'<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6%">'
-                    f'<div class=big style="font-size:{px(vs)};{"color:var(--acc)" if i else ""}">{E(val)}</div>'
+                    f'<div class=big style="font-size:{px(vs)};{"color:var(--acc)" if i else ""}"><span class=dx>{E(val)}</span></div>'
                     + (f'<div class=lead style="font-size:{px(36 if V else 30)};margin-top:{px(18)}">{E(it.get("sub", ""))}</div>' if it.get("sub") else "")
                     + '</div>')
         lab = str(it.get("label") or ("Trước" if not i else "Sau"))
@@ -838,7 +841,7 @@ def t_number(sc, V, D=None):
     lw = W * (0.8 if V else 0.56)
     html = (f'<div style="position:absolute;left:0;right:0;top:{34 if V else 28}%;display:flex;justify-content:center">'
             f'<div style="display:inline-flex;flex-direction:column;align-items:stretch">'
-            + (f'<div class="nl1 lead" style="font-size:{px(max(40, size * .2))};text-align:left">{_words(title)}</div>' if title else "")
+            + (f'<div class="nl1 lead" style="position:relative;z-index:2;font-size:{px(max(40, size * .2))};text-align:left">{_words(title)}</div>' if title else "")
             + f'<div class=big style="font-size:{px(size)};white-space:nowrap;margin-top:{px(size * .06)}"><span class=npre>{E(pre)}</span><span class=nv>{_num_fmt(0, d, en)}</span>'
             + (f'<span class="sf nu" style="font-size:.36em;margin-left:.12em;letter-spacing:-.01em;color:var(--acc)">{E(unit)}</span>' if unit else "")
             + '</div>'
@@ -877,7 +880,7 @@ def t_steps(sc, V, D=None):
     js = "WI(Q('.sh .big .w'),.1,.08);tl.from(Q('.sh .mono'),{opacity:0,duration:.4},.05);" if title else ""
     for i in range(n):
         t = _at(sc, i, .45 + i * .55)
-        js += (f"tl.fromTo(q('.sr{i}'),{{clipPath:'inset(0 0 100% 0)',y:20,filter:'blur(10px)'}},{{clipPath:'inset(0 0 0% 0)',y:0,filter:'blur(0px)',"
+        js += (f"tl.fromTo(q('.sr{i}'),{{clipPath:'inset(-30% 0 100% 0)',y:20,filter:'blur(10px)'}},{{clipPath:'inset(-30% 0 -30% 0)',y:0,filter:'blur(0px)',"
                f"duration:.45,ease:'expo.out'}},{t});tl.set(q('.sr{i}'),{{filter:'none'}},{t + .46});tl.fromTo(q('.sr{i} .si'),{{color:'var(--mute)'}},{{color:'{'var(--acc)'}',duration:.2}},{t});")
         if i:
             js += (f"tl.to(q('.sr{i - 1} .st'),{{opacity:.38,duration:.3}},{t});tl.to(q('.sr{i - 1} .si'),{{color:'var(--mute)',duration:.3}},{t});")

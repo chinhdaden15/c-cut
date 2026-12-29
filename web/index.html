@@ -216,7 +216,7 @@ main{position:relative;flex:1;display:grid;grid-template-columns:270px minmax(0,
         <div class="row" style="gap:6px"><button class="small tvm on" data-m="script">Có kịch bản</button><button class="small tvm" data-m="request">Chỉ có ý tưởng</button><button class="small tvm" data-m="article">Từ bài báo</button></div>
         <textarea id="tvText" rows="5" style="width:100%;margin-top:6px" placeholder="Dán kịch bản (một hoặc nhiều video — mỗi video bắt đầu bằng “Video 1:”, “Video 2:”…)"></textarea>
         <div class="row" style="gap:8px;margin-top:6px" id="tvFileRow"><button id="tvFile" class="small">Chọn file kịch bản</button><span class="small dim" id="tvFileName"></span></div>
-        <div style="margin-top:6px" id="tvDocsRow" hidden><button id="tvDocs" class="small">+ Mặt bằng / brochure</button><div class="small dim" id="tvDocsName" style="margin-top:4px;overflow-wrap:anywhere">Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).</div></div>
+        <div style="margin-top:6px" id="tvDocsRow" hidden><button id="tvDocs" class="small">+ Mặt bằng / brochure</button><div class="small dim" id="tvDocsName" style="margin-top:4px;overflow-wrap:anywhere">Không cần gửi: app tự tìm mặt bằng trên mạng để dựng 3D. Có sẵn thì thêm vào cho chính xác hơn.</div></div>
         <div class="row" style="gap:8px;margin-top:6px" id="tvSecRow" hidden><label class="small" style="flex:1">Độ dài video (giây)</label><input id="tvSec" type="number" min="15" max="600" value="60" style="width:90px"></div>
         <div class="row" style="gap:6px;margin-top:8px"><select id="tvFmt" style="flex:1"><option value="both">Cả dọc lẫn ngang</option><option value="9x16">Dọc 9:16</option><option value="16x9">Ngang 16:9</option></select></div>
         <select id="tvKind" hidden><option value=""></option></select>
@@ -543,7 +543,7 @@ document.querySelectorAll('.tvm').forEach(b=>b.onclick=()=>{tvMode=b.dataset.m;d
   $('#tvText').placeholder=tvMode==='request'?'Mô tả video bạn muốn, vd: “Video giới thiệu cây son kem lì mới, nhấn mạnh đầu cọ mềm và giữ màu 8 tiếng”':tvMode==='article'?'Dán link bài báo (VnExpress, Tuổi Trẻ, Thanh Niên…). Trang không mở được thì dán tiêu đề + nội dung bài (dòng đầu là tiêu đề). Có thể dặn thêm, vd “nhấn mạnh con số”':'Dán kịch bản (một hoặc nhiều video — mỗi video bắt đầu bằng “Video 1:”, “Video 2:”…)'});
 $('#tvFile').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'script'});if(r.path){tvPath=r.path;$('#tvFileName').textContent=r.path.split(/[\\/]/).pop();$('#tvText').value=''}};
 var tvDocs=[];
-function tvDocsShow(){$('#tvDocsName').innerHTML=tvDocs.length?esc(tvDocs.map(x=>x.split(/[\\/]/).pop()).join(', '))+' <button class="link small" id="tvDocsClr">Bỏ</button>':tr('Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).');
+function tvDocsShow(){$('#tvDocsName').innerHTML=tvDocs.length?esc(tvDocs.map(x=>x.split(/[\\/]/).pop()).join(', '))+' <button class="link small" id="tvDocsClr">Bỏ</button>':tr('Không cần gửi: app tự tìm mặt bằng trên mạng để dựng 3D. Có sẵn thì thêm vào cho chính xác hơn.');
   const c=$('#tvDocsClr');if(c)c.onclick=()=>{tvDocs=[];tvDocsShow()}}
 $('#tvDocs').onclick=async()=>{const r=await post('/api/ccut/pick',{kind:'docs'});if(r.path&&!tvDocs.includes(r.path)){tvDocs.push(r.path);tvDocsShow()}};
 $('#tvPlay').onclick=()=>{const v=$('#tvVoice').value;if(!v||!tvVReady){tvVoicesAt=0;openVoice();return}vPlay('/api/ccut/voices/sample/'+v,$('#tvPlay'))};

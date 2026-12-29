@@ -96,7 +96,7 @@
     'Tiếng Việt': 'Vietnamese',
     'Google Maps API key (bản đồ vệ tinh — bật Map Tiles API trong Google Cloud; để trống = bản đồ đường phố OpenStreetMap)': 'Google Maps API key (satellite maps — enable the Map Tiles API in Google Cloud; leave empty = OpenStreetMap street map)',
     'Model Claude khi dựng': 'Claude model for editing', '+ Mặt bằng / brochure': '+ Floor plan / brochure',
-    'Không bắt buộc. Có mặt bằng tầng thật thì dựng được kiểu 3D (nhà mọc, chọn căn).': 'Optional. With a real floor plan, the video can be made in 3D (towers rise, units highlighted).', 'Mới nhất': 'Latest', 'Đời trước': 'Older', '(khuyên dùng)': '(recommended)',
+    'Không cần gửi: app tự tìm mặt bằng trên mạng để dựng 3D. Có sẵn thì thêm vào cho chính xác hơn.': 'Not required: the app looks for the floor plan online to build in 3D. Add yours if you have it, for better accuracy.', 'Mới nhất': 'Latest', 'Đời trước': 'Older', '(khuyên dùng)': '(recommended)',
     'nhanh và tốt, khuyên dùng': 'fast and good, recommended', 'kỹ hơn, tốn giới hạn hơn': 'more thorough, uses more of your limit',
     'mạnh nhất, có thể cần mua thêm credit': 'most capable, may need extra usage credits', 'có thể cần mua thêm credit': 'may need extra usage credits',
     'nhanh nhất, ít tốn nhất': 'fastest, uses the least', 'không có mức suy nghĩ': 'no effort levels',

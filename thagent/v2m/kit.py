@@ -146,10 +146,17 @@ class Kit:
         if theme == "dark" and not os.environ.get("CCUT_NO_LOOK"):   # bộ nhìn riêng mỗi video (xoay vòng, khác video gần nhất)
             from . import looks as LK
             self.look = LK.choose(self.pdir)
+            self.kk, self._kk_i = None, 0                 # bộ kiểu của video (thagent/kho_kieu.py): chỉ look tối giản mặc định — kênh có phong cách riêng thì giữ
+            if self.look in LK.MINIMAL:
+                from .. import kho_kieu as KK
+                self.kk = KK.chon(self.pdir, skill="voice-to-motion")
             try:                                          # màu nhấn riêng của video (look.json "accent") — chữ gradient + glow đổi tông theo nội dung
-                acc = json.loads((self.pdir / "look.json").read_text(encoding="utf-8")).get("accent")
+                lj = json.loads((self.pdir / "look.json").read_text(encoding="utf-8"))
+                acc = lj.get("accent")
             except Exception:
-                acc = None
+                lj, acc = {}, None
+            if self.kk and not (acc and lj.get("mau_nguoi_dung")):
+                acc = KK.MAU[self.kk["mau"]]["acc"]
             if acc:
                 L0 = LK.LOOKS[self.look]
                 LK.LOOKS[self.look] = {**L0, "accent": acc,
@@ -300,7 +307,12 @@ class Kit:
                 transition = "whip" if len(self.scenes) % 3 != 2 else "zoom"
         if self.look:                                      # màu nền theo look của video, đổi biến thể theo đoạn
             from . import looks as LK
+            goc = bg or {}
             bg = LK.scene_bg(self.look, bg, len(self.scenes))
+            if getattr(self, "kk", None) and str((bg or {}).get("style", "")).startswith("studio") and not goc.get("keep"):   # nền theo bộ kiểu (cảnh thường: hai nền tối xoay vòng)
+                from .. import kho_kieu as KK
+                m = KK.MAU[self.kk["mau"]]
+                bg = {"style": "kho", "color": m["acc"], "color2": m["toi"], "nen": self.kk["nen"][(len(self.scenes) // 2) % 2], "mau": self.kk["mau"]}
         s = Scene(self, float(t0), float(t1), purpose, transition, bg)
         self.scenes.append(s)
         self.cur = s
@@ -666,7 +678,11 @@ class Kit:
                     cap.update(self.th["caption_fx_media"])          # cảnh có ảnh/video phía sau: chữ trắng viền tối
                 if any(o.get("type") == "hf" and str(o.get("kind", "")).startswith("m_") and
                        (((o.get("spec") or {}).get("layers") or [{}])[0].get("html", "").find('class="mz paper') >= 0) for o in s.objs):
-                    cap.update(color="#111111", stroke=0, shadow=0, active_color=self.th.get("accent", "#FF3B30"))   # cảnh giấy trắng ngà: phụ đề mực đen
+                    sac = self.th.get("accent", "#FF3B30")
+                    if getattr(self, "kk", None):
+                        from .. import kho_nen as KN
+                        sac = KN.dam(self.kk["mau"])                  # màu nhạt trên nền sáng → từ khoá phụ đề biến mất
+                    cap.update(color="#111111", stroke=0, shadow=0, active_color=sac)   # cảnh giấy trắng ngà: phụ đề mực đen
                 cid = s.add(cap,
                             t_in - (0.04 if t_in == a else 0), "pop" if t_in == a else "fade", 0.14 if t_in == a else 0.01)
                 if t_out < s.t1 - 0.05:
@@ -918,6 +934,10 @@ class Scene:
             else:
                 sc["box"] = list(K.zone(region))       # căn + co cả cụm vào vùng minh hoạ của khung (không đè tiêu đề / phụ đề)
         D = round(t1 - t0, 3)
+        if getattr(K, "kk", None) and kind not in ("brand", "custom", "clip"):
+            from .. import kho_kieu as KK
+            sc = KK.gan(sc, K.kk, K._kk_i)
+            K._kk_i += 1
         ics = [str(it.get("icon")) for it in (p.get("items") or []) if isinstance(it, dict) and it.get("icon")]
         ics += [str(x) for x in (p.get("icons") or []) if isinstance(x, str)]
         oid = self.add({"type": "hf", "kind": kind, "full": kind in FX.FULL, "space": "screen", "layer": -20,   # trên nền b-roll (-40), dưới chữ

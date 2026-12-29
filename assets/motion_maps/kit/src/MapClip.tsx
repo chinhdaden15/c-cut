@@ -178,10 +178,10 @@ export const MapClip: React.FC = () => {
           <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 20, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 22 }}>
               {script ? <span style={{ ...leadText, fontSize: ss, whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1 }}>{script}</span> : null}
-              <span style={{ ...gradText(ttl.grad ?? "gold"), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, ta + 0.12, 0.4, MEM) }}>{bigT}</span>
+              <span style={{ ...gradText(ttl.grad ?? "gold"), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.62, marginTop: -bs * 0.48, paddingBottom: bs * 0.32, marginBottom: -bs * 0.32, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, ta + 0.12, 0.4, MEM) }}>{bigT}</span>
             </div>
             {sub ? (
-              <div style={{ marginTop: 2, clipPath: `inset(-10px ${(1 - p3) * 100}% -10px 0)` }}>
+              <div style={{ marginTop: 2, clipPath: `inset(-30px ${(1 - p3) * 100}% -30px 0)` }}>
                 <span style={{ fontSize: Math.min(28, fitSize(sub, SAFE.r - SAFE.l - 20, 28, "800", 0.16)), fontWeight: 800, letterSpacing: "0.16em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 3px 12px rgba(0,0,0,0.85)" }}>{sub}</span>
               </div>
             ) : null}

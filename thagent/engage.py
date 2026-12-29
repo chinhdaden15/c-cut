@@ -3,7 +3,7 @@ mọi đoạn nói đều phải có thứ gì đó trên hình, cứ ~5s có m�
 
 1. Phủ kín lời nói: đang nói mà trên hình không có chữ nhấn / callout / hiệu ứng sân khấu / MG quá 1.5s → lỗi.
 2. Nhịp 5s: khoảng giữa hai lần có thứ MỚI xuất hiện (nhóm chữ, callout, hiệu ứng sân khấu, cảnh MG, từng mục trong cảnh MG) ≤ 5s.
-3–4. (bỏ 2026-12-19) không bắt chữ khổng lồ / callout icon 3D nữa — kiểu cũ. Nhịp nhấn ≤ 3s (zoom theo từ nhấn, chữ, thẻ pip, mục MG).
+3–4. (bỏ 2026-12-19) không bắt chữ khổng lồ / callout icon 3D nữa — kiểu cũ. Nhịp nhấn ≤ 5s (chữ, thẻ pip, mục MG) — KHÔNG tính zoom.
 5. Liệt kê — từ liệt kê (first/second/tip/thứ nhất…) phải là CHỮ CHÍNH to; và ("first / second", "thứ nhất / thứ hai", "một là / hai là"…) → phải có đồ hoạ liệt kê đúng lúc đó
    (MG2 checklist / notif / chips / iconrow / compare hoặc callout checklist / trio / step / stat_pair / dos_donts / photo_strip).
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 LIST_MG2 = {"checklist", "notif", "chips", "iconrow", "compare", "photos", "pip_cards", "m_steps", "m_compare", "m_nodes", "m_words"}
-BEAT_S = 3.0          # nhịp nhấn: cứ ≤ 3s phải có một thứ MỚI (zoom theo từ nhấn, chữ, thẻ, mục MG) — người dùng chốt 2026-12-10
+BEAT_S = 5.0          # nhịp nhấn: cứ ≤ 5s có một thứ MỚI (chữ, thẻ, mục MG). Luật 3s cũ (2026-12-10) ép zoom mỗi câu một lần, người dùng chê giật nhức mắt 2026-12-29
 LIST_CO = {"checklist", "trio", "step", "stat_pair", "dos_donts", "photo_strip", "before_after"}
 ENUM = re.compile(r"^(first(ly)?|second(ly)?|third(ly)?|fourth|fifth|lastly|"
                   r"thứ\s+(nhất|hai|ba|tư|năm)|một\s+là|hai\s+là|ba\s+là|bốn\s+là|"
@@ -39,7 +39,6 @@ def _entries(plan, fps):
           if int(c["start"]) < int(t) < int(c["end"])]
     e += [int(s["start"]) for s in plan.stage if s.get("enabled", True)]
     e += [int(h["start"]) for h in plan.hf if h.get("enabled", True)]
-    e += [int(x.start) for x in plan.fx if x.enabled and x.type == "zoom"]            # zoom có động cơ theo từ nhấn
     e += [int(L["start"]) for L in getattr(plan, "layouts", None) or [] if L.get("enabled", True)]   # đổi bố cục (thu người vào ô)
     for m in plan.mg2:
         if not m.get("enabled", True):
@@ -111,7 +110,7 @@ def check(plan, words, fps: int) -> list[tuple[str, str]]:
         bare = sum(1 for f in range(prev, e) if not any(x <= f < y for x, y in full))   # cảnh MG phủ khung tự chuyển động → không tính
         if bare > BEAT_S * fps:
             out.append(("error", f"{T.tc(prev)}→{T.tc(e)}: {bare / fps:.1f}s không có gì MỚI — cứ ≤ {BEAT_S:.0f}s phải có một nhịp nhấn "
-                                 "(zoom theo từ nhấn trong plan.fx, chữ chính, thẻ pip hiện ra, đổi bố cục, mục trong cảnh MG)"))
+                                 "(chữ chính, thẻ pip hiện ra, mục trong cảnh MG) — KHÔNG dùng zoom để lấp nhịp"))
         prev = max(prev, e)
     # 3, 4) (bỏ 2026-12-19) không còn bắt đủ chữ khổng lồ / callout icon 3D — đó là kiểu cũ; nhịp nhấn đã kiểm ở (2)
     # 2b) 10s đầu (hook): MỖI câu phải có chữ nhấn / callout / MG RIÊNG xuất hiện trong lúc nói câu đó

@@ -59,6 +59,10 @@ GRADS = {   # gradient dọc theo khung dòng chữ (đúng DuAn.tsx GRAD của 
 GRADS["blue"] = [(0, "#F4F7FF"), (.35, "#B3CBFF"), (.7, "#5B8CFF"), (1, "#2A5CF0")]   # xanh điện (minimalism: MỘT màu nhấn)
 GRADS["orange"] = GRADS["gold"]; GRADS["cyan"] = GRADS["teal"]
 ACC_SOLID = {"gold": "#FFC233", "blue": "#3D7BFF", "red": "#FF3B30", "teal": "#22D3C5"}
+from . import kho_nen as _KN                                       # kho màu dùng chung (2026-12-29): 60 màu nhấn, cùng công thức gradient
+for _k, _v in _KN.MAU.items():
+    GRADS[_k], ACC_SOLID[_k] = _KN.grad(_k), _v["acc"]
+    PALETTES[_k] = (_KN.tron(_v["acc"], "#FFFFFF", .5), _v["acc"], _v["acc"])
 ACCENT = {"v": "gold"}          # màu nhấn của CẢ video (plan.notes "accent:blue"): từ khoá phụ đề, vạch, ô icon — mỗi video một màu
 ITALIC = 0.21                                                      # độ nghiêng chữ dẫn (≈ CSS italic tổng hợp)
 
@@ -108,6 +112,8 @@ def set_style(plan_or_name=None) -> str:
         except Exception:
             pass
     ACCENT["v"], MIN_ACC = acc, ACC_SOLID[acc]
+    from . import typography as _TY                       # cách vào của chữ nhấn theo bộ kiểu ("chu:<tên>"), trống = vén mềm như mẫu
+    _TY.VAO_CHU["v"] = next((str(n)[4:].strip() for n in (getattr(plan_or_name, "notes", None) or []) if str(n).startswith("chu:")), "")
     return STYLE["v"]
 
 

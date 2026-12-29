@@ -354,6 +354,19 @@ class _B:
             self.js.append(f'(function(sel,S,D){{{L["js"]}}})("{sel}",{S:.3f},{E - S:.3f});')
 
 
+_TO_CHU = re.compile(r"(\{[^{}]*?background-clip: ?text[^{}]*?)\}|(style=\"[^\"]*?background-clip: ?text[^\"]*?)\"", re.S)
+_CHUA = "padding-top:.36em;margin-top:-.36em;padding-bottom:.32em;margin-bottom:-.32em"
+
+
+def chua_dau(doc: str) -> str:
+    """chữ tô màu bằng background-clip:text chỉ hiện trong hộp của nó; dấu tiếng Việt (ẪỞỀẠ) cao hơn hộp → bị cắt nửa.
+    Luật nào chưa chừa chỗ (cảnh Claude tự viết) → tự noi hộp lên / xuống, bù bằng lề âm nên bố cục không xê dịch."""
+    def noi(m):
+        k = m.group(1) or m.group(2)
+        return m.group(0) if re.search(r"padding|margin", k) else k.rstrip("; \n") + ";" + _CHUA + ("}" if m.group(1) else '"')
+    return _TO_CHU.sub(noi, doc)
+
+
 def build(s: dict, proj: Path) -> Path:
     """viết dự án HyperFrames vào proj/ (ghi đè index.html). Trả về đường dẫn index.html."""
     from .runtime import gsap_js

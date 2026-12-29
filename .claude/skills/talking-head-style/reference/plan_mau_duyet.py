@@ -3,7 +3,8 @@ Copy rồi thay nội dung theo lời của video mới (mốc lấy từ words 
 
 Ngữ pháp:
 - Chữ nhấn 2 tầng: chữ dẫn (Playfair nghiêng trắng) + chữ chính (Anton IN HOA gradient + glow nhẹ) — 2 span CÙNG cỡ, app tự xếp.
-- Zoom có động cơ đúng từ nhấn (plan.fx zoom punch / out) — không zoom ngẫu nhiên. Cứ ≤ 3s có một nhịp mới.
+- KHUNG HÌNH YÊN: không zoom, người nói đứng yên như clip gốc. Nhịp (≤ 5s một thứ mới) đến từ chữ nhấn, thẻ, mục trong cảnh m_*.
+  Bố cục ô người nói + motion graphic bên cạnh giữ nguyên như mẫu này: chỉ zoom là bỏ.
 - Đoạn liệt kê / giới thiệu nhiều thứ: thu người vào ô CHỮ NHẬT (plan.layouts pip portrait | landscape, đổi góc corner "tl")
   + mg2 pip_cards (khối tên kick / lead / name + thẻ hiện lần lượt đúng lúc nói, ≤ 1 thẻ hot, vạch bar chạy theo số).
 - NGƯỜI NÓI LUÔN THẤY MẶT: cảnh m_* / bản đồ đặt lúc họ đang nói → app tự thu họ vào ô, đồ hoạ nằm cạnh; phủ kín khung CHỈ lúc họ cầm
@@ -13,7 +14,7 @@ Ngữ pháp:
   nền blur, KHÔNG loé trắng — preflight chặn.
 """
 from thagent import pipeline as P, timeline as T
-from thagent.schema import EditSegment as E, Plan, TextGroup as G, TextSpan as S, VideoFxEvent as FX, SoundEvent
+from thagent.schema import EditSegment as E, Plan, TextGroup as G, TextSpan as S, SoundEvent
 
 PID = "<id>"
 ACC, PAL = "#3D7BFF", "blue"                  # màu nhấn của video này (thẻ) + tông chữ: blue | gold | red | teal …
@@ -47,10 +48,6 @@ def grp(gid, lead, main, t_lead, t_main, end, size=112):
     pl.text_groups.append(g)
 
 
-def zoom(i, a, b, scale, mode="punch"):
-    pl.fx.append(FX(id=f"z{i:02d}", type="zoom", start=F(a), end=F(b), params={"scale": scale, "mode": mode}))
-
-
 grp("g_open", "Alright,", "ladies & gentlemen", 0.0, 0.47, 1.5)   # hook: chữ hiện trong 1s đầu
 grp("g_hook", "welcome to", "Nexus", 1.57, 2.50, 3.2)
 grp("g_three", "we have", "3 programs", 6.97, 7.23, 9.5)
@@ -60,14 +57,6 @@ grp("g_finish", "We own the", "finish line", 44.45, 45.10, 46.4)
 grp("g_second", "Get used to", "second place", 49.60, 50.16, round(pl.duration_frames / 30 - 0.05, 2))
 pl.text_groups[-1].exit_frames = 0
 
-zoom(0, 0.0, 1.5, 1.14, "out")       # mở: lùi máy chậm
-zoom(1, 2.50, 3.15, 1.12)            # "Nexus"
-zoom(2, 7.23, 9.0, 1.15)             # "three"
-zoom(3, 20.53, 21.2, 1.16)           # "not least"
-zoom(4, 30.16, 31.3, 1.1)            # "video editors"
-zoom(5, 45.10, 45.9, 1.15)           # "finish line"
-zoom(6, 47.16, 48.2, 1.12)           # "exceeds"
-zoom(7, 50.16, 50.9, 1.12)           # "second place"
 
 L, M = [], []
 # sơ đồ: Nexus = nối online business × creator economy
@@ -101,7 +90,7 @@ M.append({"id": "pip_rivals", "kind": "pip_cards", "start": F(a), "end": F(b) - 
                     {"icon": "shield", "title": "Agency owner", "at": round(41.86 - a, 2)},
                     {"icon": "eye", "title": "Watching right now", "at": round(42.76 - a, 2), "hot": True}]})
 pl.layouts, pl.mg2 = L, M
-pl.notes = ["Theo mẫu talking head đã duyệt: ô chữ nhật + thẻ pip, m_nodes / m_number, chữ 2 tầng, zoom theo từ nhấn.", "accent:blue"]
+pl.notes = ["Theo mẫu talking head đã duyệt: ô chữ nhật + thẻ pip, m_nodes / m_number, chữ 2 tầng, khung hình yên không zoom.", "accent:blue"]
 c.project.plan = pl
 c.project.renders = []
 c.save()

@@ -97,7 +97,7 @@ def timeline_anchors(plan: Plan, anchors_src: list[dict]) -> list[dict]:
 
 
 def zoom_at(plan: Plan, f: int) -> tuple[float, float, float]:
-    """(zoom, cx, cy). mode=punch: vào nhanh 4 frame, giữ, ra 10 frame; mode=out: bắt đầu phóng rồi lùi dần về 1."""
+    """(zoom, cx, cy). mode=em: trôi êm (khung_yen.py đưa mọi zoom của dự án mới về kiểu này); punch / out / cut: chỉ còn cho dự án cũ."""
     from . import framing as FR
     bz, cx, cy = FR.at(plan, f)                # cỡ cảnh nền (rộng / trung / cận — đổi ở chỗ ngắt câu)
     z = bz
@@ -111,6 +111,9 @@ def zoom_at(plan: Plan, f: int) -> tuple[float, float, float]:
             if f >= e.end:
                 continue
             k = 1.0
+        elif e.params.get("mode") == "em":     # trôi vào hơn một giây, đứng, trôi ra (khung_yen.py) — cách duy nhất cho dự án mới
+            from . import khung_yen as KY
+            k = KY.muc(e, f, plan.fps, plan.duration_frames)
         elif e.params.get("mode") == "out":
             k = 1 - clamp01((f - e.start) / max(e.end - e.start, 1))
             k = k * k * (3 - 2 * k)
@@ -602,6 +605,17 @@ def dirty_frames(old: dict, new: dict, pad: int = 30) -> set[int]:
     return d
 
 
+def mg_spans(plan) -> list[tuple[int, int]]:
+    """khoảng có đồ hoạ (kể cả thẻ nổi trên khung): phụ đề chạy ở dải dưới. DÙNG CHUNG cho ảnh tĩnh và lúc xuất — ảnh duyệt phải giống phim."""
+    return [(int(m["start"]), int(m["end"])) for m in plan.mg2 if m.get("enabled", True)] + [MG.covered_range(m) for m in plan.mg]
+
+
+def chu_dong(plan, f: int) -> bool:
+    """chữ động (textfx) đang nói đúng câu đó → không vẽ phụ đề."""
+    from .textfx import KINDS as K
+    return any(m.get("enabled", True) and m.get("kind") in K and int(m["start"]) <= f < int(m["end"]) for m in plan.mg2)
+
+
 def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, frame_range=None,
               progress=None, snapshots: list[int] | None = None, snap_dir: Path | None = None,
               cancel=None, hf_items: list[dict] | None = None, wide_out: str | None = None, caps=None, reuse=None):
@@ -627,7 +641,7 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
     colay = CO.layout_all(plan, anchors_tl, W, H)
     from . import mg2 as MG2
     mg2cov = MG2.covers(plan)
-    mgspans = [(int(m["start"]), int(m["end"])) for m in plan.mg2 if m.get("enabled", True)] + [MG.covered_range(m) for m in plan.mg]
+    mgspans = mg_spans(plan)
     a0, a1 = frame_range or (0, plan.duration_frames)
     dirty, prev = None, None
     if reuse:
@@ -684,8 +698,7 @@ def composite(plan: Plan, rc: dict, anchors_src: list[dict], out_video: str, fra
             if v.start <= f < v.end:
                 draw_card(behind if v.zone == "above_head" else front, v, f, *cpos[v.id])
         capcur, gshift = None, {}
-        from .textfx import KINDS as _TXK
-        txon = any(m.get("enabled", True) and m.get("kind") in _TXK and int(m["start"]) <= f < int(m["end"]) for m in plan.mg2)
+        txon = chu_dong(plan, f)
         if caps and not full2:
             from . import captions_th as CAP
             busy = any(c["start"] <= f < c["end"] for c in cos) or any(

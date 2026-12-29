@@ -72,6 +72,19 @@ def _ease2(u: float) -> float:
     return 16 * u ** 5 if u < 0.5 else 1 - (-2 * u + 2) ** 5 / 2
 
 
+def _cong(L, u: float) -> float:
+    """đường cong thu / bung ô: dự án mới ("em", khung_yen.py) trôi êm, dự án cũ giữ đường cong gắt."""
+    if not L.get("em"):
+        return _ease2(u)
+    u = min(max(u, 0.0), 1.0)
+    return u * u * u * (u * (6 * u - 15) + 10)
+
+
+def _truot(L, f: int) -> float:
+    """0..1: ô liền trước đã trượt sang ô L tới đâu."""
+    return _cong(L, (f - int(L["start"]) + 1) / (int(L.get("ease_f", TRUOT)) if L.get("em") else TRUOT))
+
+
 KE = 24                                    # hai ô người nói cách nhau ít hơn chừng này frame → trượt thẳng ô cũ sang ô mới (không bung ra rồi thu vào)
 TRUOT = 18
 
@@ -98,7 +111,7 @@ def at(plan, f: int):
             b = int(sau["start"]) if sau else b
             if a <= f < b:
                 n = int(L.get("ease_f", 16))
-                return L, min(1.0 if tr else _ease2((f - a + 1) / n), 1.0 if sau else _ease2((b - f) / n))
+                return L, min(1.0 if tr else _cong(L, (f - a + 1) / n), 1.0 if sau else _cong(L, (b - f) / n))
             continue
         if a <= f < b:
             return L, min(_ease((f - a + 1) / EASE_F), _ease((b - f) / EASE_F))
@@ -200,12 +213,66 @@ def _grid_bg(H: int, W: int, kind: str, f: int) -> np.ndarray:
     return bg + (g * mask * 0.045)[..., None]
 
 
+def _khung(L) -> tuple[str, str]:
+    """(hoàn thiện mép, cỡ ô) theo bộ kiểu của video (L["kk"], thagent/kho_kieu.py); không có bộ → như mẫu đã duyệt."""
+    if not L.get("kk"):
+        return "", "vua"
+    from . import kho_kieu as KK
+    v, c, _ = KK.KHUNG[L["kk"]["khung"]]
+    return v, c
+
+
+def _nen(L, H: int, W: int, f: int) -> np.ndarray:
+    """nền sau ô người nói: theo bộ kiểu (trôi rất chậm + hạt phim), hoặc nền cũ."""
+    kk = L.get("kk")
+    if not kk:
+        return _grid_bg(H, W, L.get("bg", "beam"), f)
+    key = ("kk", H, W, kk["nen"], kk["mau"])
+    if key not in _BG:
+        from . import kho_nen as KN
+        _BG[key] = cv2.resize(KN.ve(kk["nen"], kk["mau"], W, H), (int(W * 1.04), int(H * 1.04)), interpolation=cv2.INTER_LINEAR)
+    im = _BG[key]
+    t = f / 30.0
+    dx, dy = W * (.02 + .018 * math.sin(t / 9)), H * (.02 + .018 * math.cos(t / 11))
+    bg = cv2.warpAffine(im, np.float32([[1, 0, -dx], [0, 1, -dy]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    g = _grain(H, W, f) * np.float32(.012)
+    return np.clip(cv2.add(bg, cv2.merge([g, g, g])), 0, 1)
+
+
+def _trang_tri(bg: np.ndarray, kieu: str, acc, x: int, y: int, w: int, h: int, r: int, sx: float, k: float) -> np.ndarray:
+    """nét trang trí NGOÀI ô người nói (khung lệch, góc ngoặc) vẽ lên nền, nằm dưới ô."""
+    if kieu not in ("lech", "ngoac") or k < 0.6:
+        return bg
+    m = np.zeros(bg.shape[:2], np.uint8)
+    d, day = int(20 * sx), max(2, int(round((3 if kieu == "lech" else 5) * sx)))
+    if kieu == "lech":
+        to, trong = _round_mask(w, h, max(1, r)), _round_mask(max(2, w - 2 * day), max(2, h - 2 * day), max(1, r - day))
+        vien = to.copy(); vien[day:day + trong.shape[0], day:day + trong.shape[1]] -= trong
+        X, Y = x + d, y + d
+        xa, xb, ya, yb = max(0, X), min(m.shape[1], X + w), max(0, Y), min(m.shape[0], Y + h)
+        if xb > xa and yb > ya:
+            m[ya:yb, xa:xb] = (np.clip(vien[ya - Y:yb - Y, xa - X:xb - X], 0, 1) * 255).astype(np.uint8)
+    else:
+        L_ = int(64 * sx)
+        for cx, cy, ux, uy in ((x - d, y - d, 1, 1), (x + w + d, y - d, -1, 1), (x - d, y + h + d, 1, -1), (x + w + d, y + h + d, -1, -1)):
+            cv2.line(m, (cx, cy), (cx + ux * L_, cy), 255, day, cv2.LINE_AA)
+            cv2.line(m, (cx, cy), (cx, cy + uy * L_), 255, day, cv2.LINE_AA)
+    a = (m.astype(np.float32) / 255 * min(1.0, (k - .6) / .4))[..., None]
+    return bg * (1 - a) + np.float32(acc) * a
+
+
 def _o_dich(L, W: int, H: int):
     """→ (vùng nguồn quanh mặt, ô đích, bo góc) của một ô người nói, px."""
     ngang = W > H
     sx = min(W, H) / 1080
     shape = L.get("shape", "portrait")
     x, y, bw0, bh0, rad = (v * sx for v in hop(shape, L.get("corner"), ngang))
+    kv, kc = _khung(L)
+    if kv:                                                          # bộ kiểu: cỡ ô (cùng tâm, vùng đồ hoạ không đổi) + độ bo góc
+        from . import kho_kieu as KK
+        a, b = KK.CO[kc]
+        x, y, bw0, bh0 = x + bw0 * (1 - a) / 2, y + bh0 * (1 - b) / 2, bw0 * a, bh0 * b
+        rad = 2 * sx if kv in ("vuong", "ngoac") else 96 * sx if kv == "bo_to" else rad
     cx, cy, cs = L.get("src") or _FACE.get((int(L["start"]), int(L["end"]))) or [0.5, 0.3, 0.62]
     asp = bh0 / bw0                                                 # cao / rộng của ô đích
     cw = cs * W * (1.55 if shape in ("landscape", "rong") else 1.18 if shape in ("giua", "square") else 1.0)   # ngang: lấy rộng hơn (thấy cả không gian quanh người)
@@ -225,7 +292,7 @@ def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray, truoc=None):
     c1, d1, rad = _o_dich(L, W, H)
     m = 1.0
     if truoc is not None:
-        m = _ease2((f - int(L["start"]) + 1) / TRUOT)
+        m = _truot(L, f)
         c9, d9, r9 = _o_dich(truoc, W, H)
         c1, d1, rad = c9 + (c1 - c9) * m, d9 + (d1 - d9) * m, r9 + (rad - r9) * m
         c1[3] = c1[2] * d1[3] / d1[2]                                # giữ đúng tỉ lệ hình suốt lúc trượt
@@ -243,7 +310,12 @@ def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray, truoc=None):
     bx, by, bw, bh = int(round(d[0])), int(round(d[1])), max(2, int(round(d[2]))), max(2, int(round(dh)))
     pad = int(24 * sx * 4) + int(18 * sx) + 6                        # chỉ tính quanh ô (bóng đổ lan tới đâu tính tới đó), ngoài ra là nền
     X0, Y0, X1, Y1 = max(0, bx - pad), max(0, by - pad), min(W, bx + bw + pad), min(H, by + bh + pad)
-    key = ("o", W, H, bx, by, bw, bh, r)
+    kv, _ = _khung(L)
+    acc = None
+    if kv:
+        from . import kho_kieu as KK, kho_nen as KN
+        acc = KN.rgb(KK.MAU[L["kk"]["mau"]]["acc"])
+    key = ("o", W, H, bx, by, bw, bh, r, kv, str(acc))
     yen = k >= 0.999 and m >= 0.999                                  # ô đã đứng yên → mặt nạ, bóng, viền không đổi, dùng lại
     if yen and key in _BG:
         rm, sh, ring, A, B, C = _BG[key]
@@ -257,15 +329,24 @@ def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray, truoc=None):
         lech = np.zeros_like(rm)
         lech[dy:] = rm[:rm.shape[0] - dy]
         sh = cv2.GaussianBlur(lech, (0, 0), 24 * sx) * np.float32(0.5 * k)
-        ring = np.clip(cv2.dilate(rm, np.ones((max(3, int(3 * sx) | 1),) * 2, np.uint8)) - rm, 0, 1) * np.float32((0.6 if not ngang else 0.32) * k)   # viền trắng mảnh
+        day = 13 if kv == "nhan" else 3
+        ring = np.clip(cv2.dilate(rm, np.ones((max(3, int(day * sx) | 1),) * 2, np.uint8)) - rm, 0, 1) * np.float32((0.6 if not ngang else 0.32) * k)   # viền trắng mảnh
+        if kv == "nhan":                                             # viền màu nhấn dày
+            ring = np.clip(ring / max(1e-3, (0.6 if not ngang else 0.32)), 0, 1)
+        elif kv in ("khong", "lech", "ngoac"):
+            ring = ring * 0
         A, B, C = (cv2.merge([v, v, v]) for v in ((1 - sh) * (1 - rm) * (1 - ring), rm * (1 - ring), ring))
+        if kv == "nhan":
+            C = C * acc
         if yen:
             for old in [q for q in _BG if q[0] == "o"][:-7]:
                 del _BG[old]
             _BG[key] = (rm, sh, ring, A, B, C)
-    bg = _grid_bg(H, W, L.get("bg", "beam"), f)
-    if m < 0.999 and truoc.get("bg", "beam") != L.get("bg", "beam"):
-        bg = _grid_bg(H, W, truoc.get("bg", "beam"), f) * (1 - m) + bg * m
+    bg = _nen(L, H, W, f)
+    if m < 0.999 and (truoc.get("bg", "beam"), (truoc.get("kk") or {}).get("nen")) != (L.get("bg", "beam"), (L.get("kk") or {}).get("nen")):
+        bg = _nen(truoc, H, W, f) * (1 - m) + bg * m
+    if kv:
+        bg = _trang_tri(bg, kv, acc, bx, by, bw, bh, r, sx, k)
     out = np.array(bg, np.float32)
     vung_ = (slice(Y0, Y1), slice(X0, X1))
     out[vung_] = cv2.add(cv2.add(cv2.multiply(out[vung_], A), cv2.multiply(np.ascontiguousarray(fg[vung_], np.float32), B)), C)
@@ -289,7 +370,7 @@ def hien_do_hoa(plan, f: int, L, k: float) -> float:
     x = _ease2((k - 0.8) / 0.18)
     tr = _ke(plan, L)[0]
     if tr is not None:                                                # ô cũ đang trượt sang chỗ mới
-        x = min(x, _ease2((_ease2((f - int(L["start"]) + 1) / TRUOT) - 0.8) / 0.18))
+        x = min(x, _ease2((_truot(L, f) - 0.8) / 0.18))
     return float(x)
 
 

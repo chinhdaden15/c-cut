@@ -72,7 +72,7 @@ const Punch: React.FC<{ t: number; a: number; b: number; lines: { text: string; 
             {words.map((w, k) => {
               const p = prog(t, a + 0.07 * wi++, 0.45, BACK);
               return (
-                <span key={k} style={{ position: "relative", fontSize: size, fontWeight: 800, lineHeight: 1.15, opacity: Math.min(1, p * 1.2), transform: `translateY(${(1 - p) * 34}px)`, display: "inline-block", whiteSpace: "nowrap", paddingTop: size * 0.28, marginTop: -size * 0.28, paddingBottom: size * 0.2, marginBottom: -size * 0.14, ...(L.accent ? { ...gradText(L.accent), lineHeight: 1.04 } : { ...leadText, fontWeight: 600 }) }}>
+                <span key={k} style={{ position: "relative", fontSize: size, fontWeight: 800, lineHeight: 1.15, opacity: Math.min(1, p * 1.2), transform: `translateY(${(1 - p) * 34}px)`, display: "inline-block", whiteSpace: "nowrap", paddingTop: size * 0.28, marginTop: -size * 0.28, paddingBottom: size * 0.2, marginBottom: -size * 0.14, ...(L.accent ? { ...gradText(L.accent), lineHeight: 1.04, paddingTop: size * 0.64, marginTop: -size * 0.64, marginBottom: -size * 0.26 } : { ...leadText, fontWeight: 600 }) }}>
                   {w}
                 </span>
               );
@@ -147,9 +147,9 @@ const TopicTitle: React.FC<{ t: number; a: number; b: number; script: string; bi
     <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 30, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 20 }}>
         <span style={{ ...leadText, fontSize: 50, whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1 }}>{script}</span>
-        <span style={{ ...gradText(grad), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.26, marginTop: -bs * 0.12, paddingBottom: bs * 0.12, marginBottom: -bs * 0.12, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, a + 0.12, 0.4, MEM) }}>{big}</span>
+        <span style={{ ...gradText(grad), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.62, marginTop: -bs * 0.48, paddingBottom: bs * 0.32, marginBottom: -bs * 0.32, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, a + 0.12, 0.4, MEM) }}>{big}</span>
       </div>
-      <div style={{ marginTop: 2, clipPath: `inset(-10px ${(1 - p3) * 100}% -10px 0)` }}>
+      <div style={{ marginTop: 2, clipPath: `inset(-30px ${(1 - p3) * 100}% -30px 0)` }}>
         <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "0.16em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 3px 12px rgba(0,0,0,0.85)" }}>{sub}</span>
       </div>
     </div>
@@ -193,7 +193,7 @@ const BigText: React.FC<{ text: string; o: number; s: number; y: number; size: n
   const fs = grad ? fitDisplay(text, SAFE.r - SAFE.l - 120, size * 1.15) : fitSize(text, SAFE.r - SAFE.l - 120, size, "800");
   return (
     <div style={{ position: "absolute", left: 0, width: W, top: y, textAlign: "center", fontFamily: FONT, opacity: o, transform: `translateY(${(1 - s) * 34}px)` }}>
-      <div style={{ fontSize: fs, fontWeight: 800, ...(grad ? { ...gradText(grad), lineHeight: 1.04, paddingTop: fs * 0.26, marginTop: -fs * 0.12, paddingBottom: fs * 0.12, marginBottom: -fs * 0.12 } : { color, lineHeight: 1.1, paddingTop: fs * 0.2 }) }}>{text}</div>
+      <div style={{ fontSize: fs, fontWeight: 800, ...(grad ? { ...gradText(grad), lineHeight: 1.04, paddingTop: fs * 0.62, marginTop: -fs * 0.48, paddingBottom: fs * 0.32, marginBottom: -fs * 0.32 } : { color, lineHeight: 1.1, paddingTop: fs * 0.2 }) }}>{text}</div>
       {sub ? <div style={{ marginTop: 10, fontSize: 32, fontWeight: 700, letterSpacing: "0.16em", color: "rgba(255,255,255,0.75)" }}>{sub}</div> : null}
     </div>
   );

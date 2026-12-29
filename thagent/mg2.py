@@ -115,9 +115,9 @@ BASE_CSS = """
 .sweep{position:absolute;z-index:1!important;top:0;bottom:0;width:30%;left:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg)}
 .t1{font-weight:900;letter-spacing:-.01em;line-height:1.18}
 .tt{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55)}.pn{color:rgba(255,255,255,.75)}.light .tt{color:#2a2320;text-shadow:none}.light .pn{color:#6b5a48}   /* chữ ảnh xếp: sáng trên nền tối, tối trên nền kem */
-.gold{background:linear-gradient(#FFE47A,#FF9A1F);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(18px*var(--s)) rgba(255,154,0,.55))}
-.blue{background:linear-gradient(#A6EEFF,#1E86FF);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(18px*var(--s)) rgba(30,144,255,.55))}
-.red{background:linear-gradient(#FF9A86,#FF2B3A);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(18px*var(--s)) rgba(255,43,58,.5))}
+.gold{padding-top:.24em;margin-top:-.24em;padding-bottom:.2em;margin-bottom:-.2em;background:linear-gradient(#FFE47A .24em,#FF9A1F 1.42em);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(18px*var(--s)) rgba(255,154,0,.55))}
+.blue{padding-top:.24em;margin-top:-.24em;padding-bottom:.2em;margin-bottom:-.2em;background:linear-gradient(#A6EEFF .24em,#1E86FF 1.42em);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(18px*var(--s)) rgba(30,144,255,.55))}
+.red{padding-top:.24em;margin-top:-.24em;padding-bottom:.2em;margin-bottom:-.2em;background:linear-gradient(#FF9A86 .24em,#FF2B3A 1.42em);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(18px*var(--s)) rgba(255,43,58,.5))}
 .light .gold{background:none;color:#D27A00;filter:none}.light .blue{background:none;color:#1767D8;filter:none}.light .red{background:none;color:#D61F2C;filter:none}
 .sub{font-weight:600;opacity:.85}
 .ic{position:absolute;filter:drop-shadow(0 calc(16px*var(--s)) calc(18px*var(--s)) rgba(0,0,0,.45))}
@@ -432,9 +432,14 @@ def _t_checklist(sc, V, tone):
     return html, js
 
 
+def _chua_dau(x: str) -> str:
+    from .hyper.compose import chua_dau
+    return chua_dau(x)
+
+
 def _t_custom(sc, V, tone):
     import re
-    html = re.sub(r"\{\{icon:(3d:[\w-]+)\}\}", lambda m: icon_uri(m.group(1)), sc.get("html", ""))
+    html = re.sub(r"\{\{icon:(3d:[\w-]+)\}\}", lambda m: icon_uri(m.group(1)), _chua_dau(sc.get("html") or ""))
     return html, sc.get("js", "")
 
 
@@ -545,6 +550,15 @@ def full(sc: dict) -> bool:
 
 
 def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dict:
+    """một cảnh → lớp html, rồi khoác bộ kiểu của video (sc["kk"], thagent/kho_kieu.py)."""
+    L = _layer(sc, W, H, D, face, fps)
+    if sc.get("kk"):
+        from . import kho_kieu as KK
+        L = KK.ap(L, sc, W, H, D)
+    return L
+
+
+def _layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dict:
     """một cảnh → lớp html HyperFrames (dùng chung: Talking Head plan.mg2, Voice to Motion Kit.mg)."""
     if sc.get("kind") == "clip":                      # video dựng sẵn phủ khung (clip bản đồ: python -m thagent.v2m mapclip …)
         return {"id": "mg", "type": "video", "src": str(sc["src"]), "start": 0, "duration": D, "x": 0, "y": 0, "anchor": "top-left",
@@ -617,7 +631,7 @@ def layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> dic
     fade = (f"tl.from(q('.root'),{{opacity:0,duration:.25}},0);" if bgcss else "") + \
            (f"tl.to(q('{'.root' if bgcss else '.content'}'),{{opacity:0,duration:.3}},{max(0.5, D - 0.3)});" if sc.get("fade_out", True) else "")
     return {"id": "mg", "type": "html", "start": 0, "duration": D, "x": 0, "y": 0, "anchor": "top-left", "w": W, "h": H,
-            "html": root, "css": BASE_CSS + ((sc.get("css") or "") if sc["kind"] == "custom" else "") + (TX.CSS if sc["kind"] in TX.KINDS else "") + (BF.CSS if sc["kind"] in BF.KINDS else "") + (__import__("thagent.thpanel", fromlist=["CSS"]).CSS if sc["kind"] == "pip_cards" else ""), "js": pre + drift + js + ";\n" + fade}
+            "html": root, "css": BASE_CSS + (_chua_dau(sc.get("css") or "") if sc["kind"] == "custom" else "") + (TX.CSS if sc["kind"] in TX.KINDS else "") + (BF.CSS if sc["kind"] in BF.KINDS else "") + (__import__("thagent.thpanel", fromlist=["CSS"]).CSS if sc["kind"] == "pip_cards" else ""), "js": pre + drift + js + ";\n" + fade}
 
 
 def spec(plan, sc: dict, out: Path, face=None) -> dict:

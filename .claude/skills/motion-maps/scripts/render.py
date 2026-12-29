@@ -143,7 +143,8 @@ def main():
     fix = next((x[6:] for x in a if x.startswith("--sua=")), "")
     opts = [x for x in a if x.startswith("--") and x not in ("--still", "--keep") and not x.startswith("--sua=")]
     a = [x for x in a if not x.startswith("--") or x == "--still"]
-    gl = ["--gl=angle"] if comp.startswith("Khu3D") and not any(x.startswith("--gl") for x in opts) else []   # 3D (three.js): không có cờ này Chrome vẽ bằng CPU, chậm ~10 lần
+    co3d = comp.startswith("Khu3D") or comp == "DuAn" and "Khu3D" in (kit / "src" / "DuAn.tsx").read_text(encoding="utf-8")      # DuAn có ghép đoạn 3D (SKILL.md §7b)
+    gl = ["--gl=angle"] if co3d and not any(x.startswith("--gl") for x in opts) else []   # 3D (three.js): không có cờ này Chrome vẽ bằng CPU, chậm ~10 lần
     if a[2] == "--still":
         remotion(kit, "still", comp, str(Path(a[4]).resolve()), f"--frame={a[3]}", "--log=error", *gl, *(opts or ["--scale=0.5"]))
         return

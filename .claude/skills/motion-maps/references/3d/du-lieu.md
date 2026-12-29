@@ -13,19 +13,21 @@ Ví dụ đầy đủ, đã duyệt: `vi-du-palm-heights/` (`plan_cfg.json`, `si
   ghi các toà giống nhau. Toà của dự án lân cận (`near`) chỉ là khối minh hoạ. Không bịa hình toà, số tầng hay mặt bằng căn.
 Luôn giữ dòng "Mô hình 3D minh hoạ" (khuôn tự ghi).
 
-## 2. Tìm mặt bằng: làm ĐỦ các bước theo thứ tự, ghi từng nguồn đã thử vào result.json `"checked"`
-0. **Tư liệu người dùng gửi kèm**: `{pdir}/tu_lieu/` (app chép mặt bằng, brochure, sơ đồ vào đây). Có thì dùng trước tiên.
-   PDF: Read từng trang để tìm trang mặt bằng. Cần ảnh để dò mà chỉ có PDF → tìm bản ảnh của đúng trang đó trên web (bước 1–2).
-   Không có bản ảnh thì báo người dùng xuất trang đó ra ảnh (chụp màn hình) và gửi lại.
-1. **Trang chính thức** (chủ đầu tư, trang dự án): WebFetch, tìm mục "Mặt bằng", "Mặt bằng tầng điển hình", "Layout", "Floor plan", "Mặt bằng tổng thể".
-   Tải ảnh lớn nhất: `.venv/bin/python -m thagent.tools img {pid} <url> mb_t1.jpg "<nguồn>"` → `{pdir}/assets_web/mb_t1.jpg`
-   (bỏ đuôi `-300x200`, `thumb` trong link để lấy ảnh gốc).
-2. **WebSearch** lần lượt, mỗi câu thử cả tên có dấu, không dấu và tên tiếng Anh, thêm tên toà nếu có:
-   `mặt bằng tầng điển hình <tên>` · `mặt bằng <tên> tháp <T1>` · `layout căn hộ <tên>` · `<tên> floor plan` · `<tên> brochure pdf` ·
-   `mặt bằng tổng thể <tên>` · `<tên> site plan` · `sơ đồ phân lô <tên>`.
-   Nguồn hay có: trang đại lý phân phối, batdongsan.com.vn (trang dự án, mục Mặt bằng), cafeland.vn, rever.vn, onehousing.vn, homedy.com, meeyland.com;
-   báo (VnExpress, CafeF, Tuổi Trẻ) thường có mặt bằng tổng thể. Tìm thẳng ảnh: `.venv/bin/python -m thagent.tools imgsearch {pid} "mặt bằng tầng điển hình <tên>"` (in danh sách `#số` → `img {pid} #số …`).
-   Trang có ảnh mà WebFetch không thấy link → `.venv/bin/python -m thagent.tools imgpage {pid} <url>`.
+## 2. TỰ TÌM mặt bằng (người dùng không phải gửi): làm ĐỦ theo thứ tự, ghi từng nguồn đã thử vào result.json `"checked"`
+0. **Tư liệu người dùng gửi kèm** (nếu có): `{pdir}/tu_lieu/` → dùng trước tiên. PDF: Read từng trang để tìm trang mặt bằng; cần ảnh để dò mà chỉ có PDF
+   → tìm bản ảnh của đúng trang đó trên web (bước 1–2).
+1. **WebSearch** 3–4 câu cùng lúc, đọc danh sách LINK (chưa cần mở từng trang):
+   `mặt bằng tầng <tên> tháp / block / tòa` · `<tên> mặt bằng tầng điển hình diện tích từng căn` · `dự án <tên> layout căn hộ` · `<tên> floor plan`.
+   Thử cả tên thương mại, tên tiếng Anh, tên cũ, "<khu đô thị> + mã phân khu" (vd "CT2 The Global City").
+   Để TÊN DỰ ÁN trong ngoặc kép. WebSearch có tham số `mode` → dùng `"extended"` cho bước này (đã đo 12/2026: kiểu thường hay chỉ ra báo và tin rao, kiểu kỹ ra đúng trang "Mặt bằng tòa…").
+   Lời tóm tắt nói "không tìm thấy mặt bằng" KHÔNG phải kết luận: nó không xem được ảnh; cứ lấy link có chữ "mặt bằng / layout" đem lục ở bước 2.
+2. **Một lệnh lục hết các trang đó** (6–10 link: trang chủ đầu tư, trang dự án, trang đại lý, blog có chữ "mặt bằng"):
+   `.venv/bin/python -m thagent.mat_bang tim {pid} "<tên>" "<tên khác>" <link1> <link2> …`
+   → Read `{pdir}/work/mat_bang/bang.jpg`: tìm ảnh MẶT BẰNG TẦNG (nhiều căn quanh lõi thang, có mã căn), mặt bằng tổng thể, và layout từng căn (có diện tích).
+   Trang chủ đầu tư hay chỉ có phối cảnh; trang đại lý / blog mới có đủ mặt bằng tầng. Trang bị chặn (403…) → bỏ qua, tìm trang khác, không vượt chặn.
+   Chưa có mặt bằng tầng → WebSearch câu khác, chạy lại lệnh với link mới (kết quả cộng dồn), tối đa 3 lượt.
+   Chọn được: `.venv/bin/python -m thagent.mat_bang lay {pid} <số> mb_t1.jpg` → `{pdir}/assets_web/mb_t1.jpg` (bản gốc nét nhất, kèm nguồn). Read bản gốc để đọc mã căn, diện tích.
+   Mặt bằng tầng không ghi diện tích từng căn → lấy ở ảnh layout / bảng diện tích cùng bộ (cùng mã căn).
 3. **Đường bao chân toà** (để đặt toà đúng chỗ trên bản đồ): OSM (`site3d.py` tự tải nhà OSM + Overture quanh khu) → mặt bằng tổng thể ghép lên bản đồ
    (mục 4) → chân toà thấy trên ảnh vệ tinh `<du_an>_lot` z19 (toà đã xây / đang xây: đặt theo CHÂN, ảnh chụp nghiêng nên mái lệch ~10–20 m).
 4. **Số tầng**: trang chính thức hoặc báo. Hai nguồn lệch nhau → dùng số của chủ đầu tư, ghi "khoảng".
@@ -35,8 +37,9 @@ Luôn giữ dòng "Mô hình 3D minh hoạ" (khuôn tự ghi).
    - Ảnh môi giới hay bị kéo méo (ảnh T3 Palm River bị kéo cao 8%): so tỷ lệ rộng / cao tường với bản gốc chủ đầu tư, bù bằng `KY`.
    - `plan3d.py` in sai số diện tích từng căn: lệch > 3% là đọc sai bản vẽ, dò lại.
    - Mặt bằng của một toà dùng cho toà khác chỉ khi chủ đầu tư ghi các toà giống nhau; không thì toà kia chỉ dựng khối theo đường bao riêng (`foot`).
-6. Làm hết 0–5 mà vẫn không có mặt bằng tầng thật → dựng 2D. "Không tìm thấy" mà chưa qua đủ các bước là LỖI.
-   Báo người dùng một câu: đã tìm ở đâu, và gửi kèm mặt bằng tầng / brochure (nút "+ Mặt bằng / brochure") thì lần sau dựng được 3D.
+6. **Ghi kết luận** (app kiểm trước khi xuất): có → `.venv/bin/python -m thagent.mat_bang ket_luan {pid} co mb_t1.jpg "<nguồn, toà nào, đã đối chiếu gì>"`.
+   Không → `… ket_luan {pid} khong "<đã tìm gì>" <link> <link> <link>` (≥ 3 trang đã mở) rồi dựng 2D. Đất nền, hạ tầng, cả khu đô thị → `… khong_can "<lý do>"`.
+   Báo người dùng một câu: lấy mặt bằng ở đâu, hoặc đã tìm ở đâu mà không có. KHÔNG bảo người dùng gửi mặt bằng khi chưa làm đủ các bước trên.
 
 ## 3. Dựng dữ liệu
 1. **Ảnh vệ tinh**: `rmap/tools/plate.py <du_an>_city|_near|_lot <lat> <lon> <nửa rộng km> <nửa cao km> <zoom>` (zoom 15 / 17 / 19).

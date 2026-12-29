@@ -49,7 +49,12 @@ def load(pdir) -> dict:
     from .niche import apply
     from .. import fonts as FT
     FT.use_project(pdir)
-    return apply(auto_zoom(fit_vo(json.loads((Path(pdir) / "review" / "edit.json").read_text(encoding="utf-8")), pdir)))
+    e = json.loads((Path(pdir) / "review" / "edit.json").read_text(encoding="utf-8"))
+    if isinstance(e, dict) and not e.get("accent"):        # màu nhấn theo bộ kiểu của video; dự án cũ (không có kieu.json) giữ màu theo ngành
+        from ..kho_kieu import mau_cua
+        if mau_cua(pdir):
+            e["accent"] = mau_cua(pdir)
+    return apply(auto_zoom(fit_vo(e, pdir)))
 
 
 def vo(edit: dict) -> dict | None:

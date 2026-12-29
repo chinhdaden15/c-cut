@@ -114,7 +114,7 @@ CSS = """
  background:rgba(8,12,26,.72);border:2px solid var(--a);box-shadow:0 0 calc(22px*var(--s)) var(--a)}
 .hud{position:absolute;font-family:Menlo,monospace;font-weight:600;color:rgba(170,210,255,.55);letter-spacing:.08em}
 .big{font-weight:900;letter-spacing:-.01em;line-height:1.18;text-align:center}
-.grad{background:linear-gradient(180deg,#fff 0%,var(--a2) 55%,var(--a) 100%);-webkit-background-clip:text;color:transparent;
+.grad{padding-top:.24em;margin-top:-.24em;padding-bottom:.2em;margin-bottom:-.2em;background:linear-gradient(180deg,#fff .24em,var(--a2) .89em,var(--a) 1.42em);-webkit-background-clip:text;color:transparent;
  filter:drop-shadow(0 0 calc(20px*var(--s)) var(--a))}
 """
 

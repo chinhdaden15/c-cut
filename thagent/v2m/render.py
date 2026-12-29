@@ -292,7 +292,7 @@ def scene_at(tl: Timeline, t: float) -> int:
     return idx
 
 
-BG_STYLES = {"gradient", "charcoal", "dots", "spot", "cream", "solid", "diag", "paper", "aurora", "grid", "dotgrid", "lines", "floor", "studio", "studio_grid", "studio_dots", "studio_beam"}
+BG_STYLES = {"gradient", "charcoal", "dots", "spot", "cream", "solid", "diag", "paper", "aurora", "grid", "dotgrid", "lines", "floor", "kho", "studio", "studio_grid", "studio_dots", "studio_beam"}
 
 
 @lru_cache(maxsize=16)
@@ -442,6 +442,20 @@ def _studio(W, H, style, c1, c2, t: float) -> np.ndarray:
     return np.clip(out, 0, 1)
 
 
+@lru_cache(maxsize=4)
+def _kho_to(W, H, nen, mau):
+    from .. import kho_nen as KN
+    im = cv2.resize(KN.ve(nen, mau, W, H), (int(W * 1.04), int(H * 1.04)), interpolation=cv2.INTER_LINEAR)
+    im.flags.writeable = False
+    return im
+
+
+def _kho(W, H, nen, mau, t: float) -> np.ndarray:
+    dx, dy = W * (.02 + .018 * math.sin(t / 9)), H * (.02 + .018 * math.cos(t / 11))
+    out = cv2.warpAffine(_kho_to(W, H, nen, mau), np.float32([[1, 0, -dx], [0, 1, -dy]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return np.clip(out + _grain(W, H)[int(t * 12) % 4], 0, 1)
+
+
 def _bg_style(W, H, style, c1, c2) -> np.ndarray:
     """5 nền đơn giản đã duyệt (dùng chung tinh thần với Talking Head mg2): chữ dễ đọc, không chi tiết chạy qua chỗ đặt chữ."""
     import re
@@ -502,6 +516,8 @@ def background(tl: Timeline, t: float, cam) -> np.ndarray:
     def one(sc):
         b = sc.get("bg") or {}
         st = b.get("style") or th.get("bg_style")
+        if st == "kho" and b.get("nen"):     # nền theo bộ kiểu của video (thagent/kho_nen.py), trôi rất chậm + hạt phim
+            return _kho(tl.W, tl.H, b["nen"], b["mau"], t)
         if st in STUDIO_BG:                  # tối giản: đen + ánh sáng mềm (+ hoa văn chỉ quanh giữa khung)
             return _studio(tl.W, tl.H, st, b.get("color"), b.get("color2"), t)
         if st in MOTIF_BG:                   # nền tối + lưới / chi tiết chuyển động
