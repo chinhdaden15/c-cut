@@ -1,6 +1,6 @@
 ---
 name: talking-head-style
-version: 1.7.8
+version: 1.7.9
 description: Phong cách dựng video Talking Head “Talking Head Style” (mọi lĩnh vực, tiếng Việt, dọc 9:16) đã được người dùng duyệt — theo mẫu talking head Remotion đã duyệt: nền tối, chữ gradient kiểu Motion Maps, người nói thu vào ô góc nhường chỗ thẻ to hiện lần lượt, phụ đề từ khoá gradient vàng, bản đồ vệ tinh Motion Maps khi nói về dự án BĐS, tiêu đề chữ dẫn nghiêng + chữ chính gradient, xếp lớp sau đầu/trước ngực, icon nét trắng phẳng, Motion Graphics bố cục + chuyển động ~10s/cảnh, SFX tiết chế, preflight trước render. Dùng khi người dùng chọn “Talking Head Style”, nói “dựng theo Talking Head Style”, “dựng video talking head như bản B.TA”, hoặc đưa video người nói vào app và muốn dựng full. Bản chuẩn hiện hành: mẫu đã duyệt (ô người nói chữ nhật + thẻ pip, cảnh m_*, chữ 2 tầng, khung hình yên không zoom) — không callout kính / icon 3D / chữ khổng lồ / loé trắng.
 ---
 
@@ -20,6 +20,9 @@ Thông số máy đọc: [style.json](style.json).
 **LUẬT GIỮ MẶT NGƯỜI NÓI (người dùng chốt 2026-12-28, preflight chặn):**
 - Người nói luôn thấy MẶT: toàn khung, hoặc trong một ô chữ nhật (dọc / vuông / ngang) cạnh đồ hoạ. Cảnh `m_*` / bản đồ / clip đặt trên lúc họ đang nói:
   app TỰ thu người vào ô và co đồ hoạ vào vùng bên cạnh (`thagent/giu_mat.py`) — không cần tự thêm pip cho các cảnh này.
+  Bố cục người dùng chốt 2026-12-29 (app TỰ xếp, đừng tự đặt pip cho cảnh `m_*`): video DỌC — ô ngang đặt thấp, đồ hoạ ở trên; hoặc ô dọc to ở trên bên trái, đồ hoạ bên phải + bên dưới.
+  Video NGANG — ô dọc bên trái, đồ hoạ bên phải; hoặc ô ngang ở trên, đồ hoạ ở dưới. KHÔNG đặt ô bên phải (dọc: vướng hàng icon TikTok / Reels). Ô ngang: nửa trên đầu nhô khỏi ô, đè lên chữ (người > ô > chữ).
+  Chữ dẫn / chữ phụ của `m_title`, `m_number` luôn đứng sát chữ chính; để dòng phụ ngắn (≤ 24 chữ cái) vì nó nằm cạnh đầu người.
 - Đồ hoạ TOÀN KHUNG chỉ ở lúc họ CẦM ĐIỆN THOẠI / GIẤY / KỊCH BẢN RA ĐỌC. Không nhìn máy chưa chắc là đọc (có thể đang làm gì đó, cầm vật, liếc đi).
   `python -m thagent.giu_mat <id>` → Read `work/khong_nhin_may.jpg` → kết luận từng khúc trong `work/gaze_override.json` (`read` | `talk` | `demo` | `action`).
 
@@ -27,7 +30,7 @@ Thông số máy đọc: [style.json](style.json).
 - Chữ nhấn 2 tầng: chữ dẫn Playfair nghiêng trắng + chữ chính Anton IN HOA gradient + glow nhẹ (2 span neon CÙNG cỡ ~112, app tự xếp), đúng mốc từ.
 - **KHUNG HÌNH YÊN (người dùng chốt 2026-12-29, app tự lọc — `thagent/khung_yen.py`):** mặc định KHÔNG zoom, người nói đứng yên như clip gốc; không `plan.framing`. Người dùng xin zoom ở đâu mới thêm (`params.yeu_cau: true`, ≥ 4s, app cho trôi êm).
   CHỈ bỏ zoom: bố cục người nói thu vào ô chữ nhật / vuông + motion graphic bên cạnh GIỮ NGUYÊN (ô trôi êm hơn; phim thiếu ô + motion graphic bị preflight chặn). Nhịp nhấn ≤ 5s đến từ chữ, thẻ, mục trong cảnh — không từ zoom.
-- Liệt kê / giới thiệu nhiều thứ: `plan.layouts` pip `portrait` | `landscape` (chữ nhật, KHÔNG tròn; đổi góc `corner: "tl"`)
+- Liệt kê / giới thiệu nhiều thứ: `plan.layouts` pip `portrait` | `landscape` (chữ nhật, KHÔNG tròn; app luôn đặt bên trái)
   + mg2 `pip_cards` (khối tên kick / lead / name, thẻ hiện lần lượt `at`, vạch `bar` / `bar_at`, ≤ 1 thẻ `hot`), kết thúc trước pip 12 frame.
 - Ý trừu tượng / số liệu: cảnh tối giản (nằm cạnh ô người nói) `m_nodes` / `m_number` / `m_compare` / `m_steps` / `m_chart` / `m_words` / `m_object` / `m_portrait` (nền `bgv`).
 - MỘT màu nhấn cho cả video (`accent` thẻ + palette chữ), đổi màu theo nội dung từng video. TIẾNG: chuyển cảnh / thẻ / chữ hiện IM LẶNG, chỉ vài tiếng nhỏ ở điểm nhấn thật, cách nhau ≥ 3 s (`thagent/tieng.py`).

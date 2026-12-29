@@ -347,18 +347,165 @@ def _geom(sc, V):
     return W, H
 
 
-def fit_js(vung) -> str:
+def _tach(sc) -> str:
+    """bố cục cạnh ô người nói (giu_mat._chon_o) cần tách dòng dẫn / dòng phụ / tiêu đề ra chỗ riêng: "tren" | "duoi" | "doc" | ""."""
+    k = sc.get("khung") or {}
+    if not k.get("can"):
+        return ""
+    kd, sh = sc.get("kind"), k.get("shape")
+    if sh == "noi_tren" and kd in ("m_title", "m_number"):
+        return "tren"                                    # video ngang, người ở trên: dẫn | CHỮ CHÍNH | dòng phụ chung một hàng cho chữ to
+    if sh == "noi_nua" and kd in ("m_title", "m_number"):
+        return "duoi"                                    # video dọc, đầu người đè lên chân chữ: dòng phụ đứng cạnh đầu
+    return "doc" if sh == "portrait" and kd == "m_steps" and sc.get("title") and sc.get("_doc") else ""
+
+
+def _ngat(text: str, dai: int = 10) -> str:
+    """ngắt thành các dòng ngắn ≤ dai chữ cái (từ dài hơn thì đứng riêng)."""
+    ra = [""]
+    for w in str(text or "").split():
+        if ra[-1] and len(ra[-1]) + 1 + len(w) > dai:
+            ra.append(w)
+        else:
+            ra[-1] = (ra[-1] + " " + w).strip()
+    return "\n".join(ra)
+
+
+def _hai_dong(text: str, mot: int = 10) -> str:
+    """dòng phụ đứng cạnh: ≤ mot chữ cái một dòng, ngắn thì hai dòng dài xấp xỉ nhau (không để lẻ một từ), dài thì ngắt nhiều dòng."""
+    w = str(text or "").split()
+    if len(" ".join(w)) <= mot or len(w) < 2:
+        return " ".join(w)
+    if len(" ".join(w)) > 30:
+        return _ngat(text, 13)
+    i = min(range(1, len(w)), key=lambda i: (max(len(" ".join(w[:i])), len(" ".join(w[i:]))), len(" ".join(w[:i]))))
+    return " ".join(w[:i]) + "\n" + " ".join(w[i:])
+
+
+def _dong(text: str, **kw) -> str:
+    return "<br>".join(_words(x, **kw) for x in str(text).split("\n"))
+
+
+# mép MỰC thật của chữ trong các phần tử (tính cả dấu, không tính hộp phông) — [trái, trên, phải, dưới] px
+_INK = ("const INK=(els,X)=>{const C=INK.c||(INK.c=document.createElement('canvas').getContext('2d'));let r=[1e9,1e9,-1e9,-1e9];els.forEach(e=>{"
+        "const T=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;while(n=T.nextNode()){let t=n.data.trim();if(!t||n.parentElement.closest('style'))continue;"
+        "const c=getComputedStyle(n.parentElement);if(c.textTransform==='uppercase')t=t.toUpperCase();C.font=`${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;"
+        # X = [trái, phải]: chỉ tính các chữ cái nằm trong khoảng ngang đó (dấu ở chỗ khác không đẩy dòng nhỏ ra xa)
+        "const g=document.createRange();if(X){for(let i=0;i<n.data.length;i++){const h=n.data[i];if(!h.trim())continue;g.setStart(n,i);g.setEnd(n,i+1);const b=g.getBoundingClientRect();"
+        "if(b.right<X[0]||b.left>X[1])continue;const m=C.measureText(c.textTransform==='uppercase'?h.toUpperCase():h),z=b.height/(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent),y=b.top+m.fontBoundingBoxAscent*z;"
+        "r=[Math.min(r[0],b.left),Math.min(r[1],y-m.actualBoundingBoxAscent*z),Math.max(r[2],b.right),Math.max(r[3],y+m.actualBoundingBoxDescent*z)]}continue}"
+        "g.selectNodeContents(n);const b=g.getBoundingClientRect(),m=C.measureText(t),z=b.height/(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent),y=b.top+m.fontBoundingBoxAscent*z;"
+        "r=[Math.min(r[0],b.left),Math.min(r[1],y-m.actualBoundingBoxAscent*z),Math.max(r[2],b.right),Math.max(r[3],y+m.actualBoundingBoxDescent*z)]}});return r};")
+HO = .24              # khoảng hở mực giữa chữ nhỏ và chữ chính, tính theo cỡ chữ nhỏ (người dùng 2026-12-29: xa quá nhìn lạc lõng)
+
+
+def do_js(than: str) -> str:
+    """chạy phần đo–xếp chữ trên BẢN SAO chưa chuyển động rồi chép kết quả sang bản thật; chạy lại khi phông tải xong
+    (đo lúc phông chưa có thì chữ rộng hơn thật ~35% → chữ bé hơn chỗ trống, khoảng cách lệch). than dùng S (.stg) và K0 (.kv)."""
+    chon = ".l1,.l2,.l3,.nl1,.big,.nbar,.nsub,.sh,.srs,.sr"
+    return ("{const G0=q('.kv')||q('.mz'),G1=G0.cloneNode(true),GP=G0.parentElement;"
+            "const XEP=()=>{const K0=G1.cloneNode(true);K0.style.visibility='hidden';GP.appendChild(K0);const S=K0.querySelector('.stg');"
+            "K0.querySelectorAll('.nv[data-v]').forEach(e=>{e.textContent=e.dataset.v});"       # số đang chạy từ 0: đo theo số cuối
+            f"try{{{than}"
+            f"const A=[...K0.querySelectorAll('{chon}')],B=[...G0.querySelectorAll('{chon}')];[K0,...A].forEach((e,i)=>{{const o=i?B[i-1]:G0;if(o)"
+            "['transform','transformOrigin','width','paddingRight','marginTop','marginRight','marginBottom','marginLeft'].forEach(p=>{if(e.style[p])o.style[p]=e.style[p]});if(o&&e.style.textAlign)o.style.setProperty('text-align',e.style.textAlign,'important')})"
+            "}finally{K0.remove()}};XEP();"
+            "const P=[];G0.querySelectorAll('*').forEach(e=>{if([...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())){const c=getComputedStyle(e);"
+            "P.push(document.fonts.load(`${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`,e.textContent).catch(()=>0))}});"
+            "document.fonts.ready.then(XEP);Promise.all(P).then(XEP)}")
+
+
+def sat_js(sc: dict) -> str:
+    """dòng dẫn + dòng phụ đứng SÁT chữ chính thành một cụm: đo mực thật rồi chỉnh lề. Chạy trước fit_js."""
+    kd = sc.get("kind")
+    if kd not in ("m_title", "m_number"):
+        return ""
+    dan, chinh, phu = (".l1", ".l2", ".l3") if kd == "m_title" else (".nl1", ".big", ".nsub")
+    ho = (f"const D=(u,v,x,f)=>{{if(!u||!v)return;const p0=INK([f]),X=[p0[0]-14,p0[2]+14];let A=INK([u],u===f?0:X),B=INK([v],v===f?0:X);if(A[2]<A[0])A=INK([u]);if(B[2]<B[0])B=INK([v]);const c=parseFloat(getComputedStyle(f.querySelector('.w')||f).fontSize)*{HO};"
+          "x.style.marginTop=(parseFloat(getComputedStyle(x).marginTop)+c-(B[1]-A[3]))+'px'};")
+    body = f"const l=S.querySelector('{dan}'),m=S.querySelector('{chinh}'),p=S.querySelector('{phu}');{_INK}{ho}D(l,m,m,l);"
+    if kd == "m_title":
+        body += "D(m,p,p,p);"
+    else:                                                     # số: chân số → vạch → dòng phụ, hai khoảng bằng nhau
+        body += ("const v=S.querySelector('.nbar');if(v){const c=p?parseFloat(getComputedStyle(p).fontSize):36,g=c*.5;"
+                 "v.style.marginTop=(parseFloat(getComputedStyle(v).marginTop)+g-(v.getBoundingClientRect().top-INK([m])[3]))+'px';"
+                 "if(p)p.style.marginTop=(parseFloat(getComputedStyle(p).marginTop)+g-(INK([p])[1]-v.getBoundingClientRect().bottom))+'px'}")
+    return "{" + body + "}"
+
+
+def xep_o(sc: dict, vung) -> dict:
+    """→ tham số fit_js cho cảnh cạnh ô người nói: vùng chữ chính + chữ tách riêng [(sel, kiểu, …)]:
+    T / P = bám mép trái / phải chữ chính; DT / DP (mép đầu người, đáy) = ngay dưới góc trái / phải chữ chính, cạnh đầu người; A (x0, y0, x1, y1) = ô cố định."""
+    t, k = _tach(sc), sc.get("khung") or {}
+    x0, y0, x1, y1 = [float(v) for v in vung]
+    ra = {"canh": [], "day": False, "to": 1.35}
+    tieu = sc.get("kind") == "m_title"
+    if k.get("lo") and k["shape"] != "noi_tren":
+        dinh, xl, xr, yo = k["lo"]
+        y1 = dinh - 18
+        if t:
+            nang = tieu and any(c in "ạặậẹệịọộợụựỵ" for c in str(sc.get("word") or sc.get("text") or "").lower())
+            y1 = dinh + (6 if nang else 44 if tieu else 14)      # tóc đè lên chân chữ chính; có dấu nặng thì chỉ chạm nhẹ, không che mất dấu
+            if sc.get("sub"):
+                q = ".l3" if tieu else ".nsub"
+                ra["canh"] = [(q, "DT", xl - 26, yo - 24) if xl - x0 >= x1 - xr else (q, "DP", xr + 26, yo - 24)]
+            ra.update(day=True, to=1.9)
+    elif t == "tren":
+        dan, phu = (".l1", ".l3") if tieu else (".nl1", ".nsub")
+        r = (x1 - x0) * .25
+        if sc.get("lead" if tieu else "title"):
+            ra["canh"].append((dan, "T", r - 36)); x0 += r
+        if sc.get("sub"):
+            ra["canh"].append((phu, "P", r - 36)); x1 -= r
+        ra["to"] = 1.9
+    elif t == "doc":
+        ra["canh"] = [(".sh", "A", 600, 150, 960, 690)]
+        y0, y1 = 800.0, 1284.0
+    ra["vung"] = (x0, y0, x1, y1)
+    return ra
+
+
+def fit_js(vung, canh=(), day: bool = False, to: float = 1.35, ty: float = 1.0, trong: bool = False) -> str:
     """đo khối nội dung thật (chữ, thẻ, nét) rồi co + canh giữa vào vùng (x0, y0, x1, y1 px) — chạy TRƯỚC khi tạo chuyển động."""
     x0, y0, x1, y1 = [round(float(v), 1) for v in vung]
-    return ("{const S=q('.stg'),K0=q('.kv');let a=1e9,b=1e9,c=-1e9,d=-1e9;"
+    bo = ",".join(["style"] + [c[0] for c in canh])
+    dat, hang = "", any(c[1] in "TP" for c in canh)
+    muc = (_INK + f"{{const r=INK([...S.querySelectorAll('.big,.l1,.nl1')].filter(e=>!e.closest('{bo}')));if(r[2]>r[0]){{[a,b,c,d]=r;const v=S.querySelector('.nbar');if(v)add(v.getBoundingClientRect())}}}}") if day or hang else ""
+    if canh:
+        dat = _INK + (f"const M=()=>INK([...S.querySelectorAll('.big')].filter(e=>!e.closest('{bo}')));let U=[1e9,-1e9];"
+                      "const DAT=(e,z,X,Y,r)=>gsap.set(e,{transformOrigin:'0 0',scale:z,x:(X-r[0])/k,y:(Y-r[1])/k});"
+                      # (dùng mép mực: co quanh gốc hộp nên bù phần hộp ↔ mực theo z)
+                      "const LE=(e,z,X,Y)=>{const h=e.getBoundingClientRect(),i=INK([e]);DAT(e,z,X-(i[0]-h.left)*z,Y-(i[1]-h.top)*z,[h.left,h.top])};")
+        for c in canh:
+            q, kieu, so = c[0], c[1], [round(v * ty, 1) for v in c[2:]]
+            dat += f"{{const e=S.querySelector('{q}');if(e){{const i=INK([e]),w=i[2]-i[0],h=i[3]-i[1],m=M(),v=S.querySelector('.nbar'),f=parseFloat(getComputedStyle(e.querySelector('.w')||e).fontSize)*k*{HO};"
+            if kieu == "A":
+                dat += f"const r=e.getBoundingClientRect(),z=Math.min({to},{so[2] - so[0]:.1f}/r.width,{so[3] - so[1]:.1f}/r.height);DAT(e,z,{so[0]},{(so[1] + so[3]) / 2:.1f}-r.height*z/2,[r.left,r.top]);"
+            elif kieu in "TP":                                # ngang hàng chữ chính, cao ≤ 62% chữ chính, sát mép
+                dat += (f"const z=Math.min({to},{so[0]}/w,(m[3]-m[1])*.62/h),X=" + ("m[0]-f*z*2.2-w*z" if kieu == "T" else "m[2]+f*z*2.2")
+                        + ";LE(e,z,X,(m[1]+m[3])/2-h*z/2);U=[Math.min(U[0],X,m[0]),Math.max(U[1],X+w*z,m[2])];")
+            else:                                             # ngay dưới góc chữ chính (có vạch số thì dưới vạch)
+                le = "left" if kieu == "DT" else "right"
+                dat += "if(v)m[3]=Math.max(m[3],v.getBoundingClientRect().bottom+9*k);"
+                rong = f"{so[0]}-Math.min(m[0],{so[0]}-220*{ty:.3f})" if kieu == "DT" else f"Math.min({x1 - 8 * ty:.1f},Math.max(m[2],{so[0]}+220*{ty:.3f}))-{so[0]}"
+                dat += (f"const R={rong},z=Math.min({to},{64 * ty:.1f}/(f/{HO}),R/w,({so[1]}-m[3])/(h+f));e.style.setProperty('text-align','{le}','important');LE(e,z," + (f"{so[0]}-R" if kieu == "DT" else f"{so[0]}+R-w*z") + ",m[3]+f*z);")
+            dat += "}}"
+        if hang:                                              # cả hàng dẫn | chữ chính | phụ vào giữa khung
+            dat += f"if(U[1]>U[0])gsap.set(K0,{{x:'+='+(({x0}+{x1})/2-(U[0]+U[1])/2)}});"
+    truoc = "".join(f"gsap.set(S.querySelectorAll('{c[0]}'),{{width:'max-content',margin:0}});" for c in canh)      # trước khi đo: khỏi xô lệch khối chính
+    hang_ds = ("S.querySelectorAll('.srs').forEach(e=>gsap.set(e,{width:'max-content'}));const SR=[...S.querySelectorAll('.sr')].filter(e=>{const v=getComputedStyle(e);"      # hàng danh sách có khung / nền: ôm vừa chữ, tính cả khung khi canh
+               "return parseFloat(v.borderLeftWidth)>0||!/^(transparent|rgba\\(0, 0, 0, 0\\))$/.test(v.backgroundColor)});SR.forEach(e=>gsap.set(e,{paddingRight:getComputedStyle(e).paddingLeft}));") if trong else ""
+    return ("{" + ("" if trong else "const S=q('.stg'),K0=q('.kv');") + truoc + hang_ds + "let a=1e9,b=1e9,c=-1e9,d=-1e9;"
             "const add=r=>{if(r.width<1&&r.height<1)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)};"
-            "const tw=document.createTreeWalker(S,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.data.trim()||n.parentElement.closest('style'))continue;"
+            "const tw=document.createTreeWalker(S,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.data.trim()||n.parentElement.closest('" + bo + "'))continue;"
             "const g=document.createRange();g.selectNodeContents(n);add(g.getBoundingClientRect())}"
-            "S.querySelectorAll('.ttl').forEach(e=>{if(parseFloat(getComputedStyle(e).paddingBottom)>0)add(e.getBoundingClientRect())});"   # khung / thẻ sau tiêu đề cũng phải nằm trong vùng
+            "S.querySelectorAll('.ttl').forEach(e=>{const v=getComputedStyle(e);if(parseFloat(v.paddingBottom)>0||parseFloat(v.borderLeftWidth)>0)add(e.getBoundingClientRect())});"   # khung / thẻ sau tiêu đề cũng phải nằm trong vùng
             "S.querySelectorAll('img,.card,.pill,.nbar,.tp,.disc,svg line,svg rect,svg circle,svg path').forEach(e=>{"
-            "if(e.getAttribute('opacity')==='0'||e.getAttribute('opacity')==='.0')return;add(e.getBoundingClientRect())});"
-            f"if(c>a){{const w={x1 - x0:.1f},h={y1 - y0:.1f},k=Math.min(1.35,w/(c-a),h/(d-b));"
-            f"gsap.set(K0,{{transformOrigin:'0 0',x:{x0:.1f}+w/2-(a+c)/2*k,y:{y0:.1f}+h/2-(b+d)/2*k,scale:k}})}}}}")
+            "if(e.getAttribute('opacity')==='0'||e.getAttribute('opacity')==='.0')return;const r=e.getBoundingClientRect();add(r);"
+            "const z=/ (\\d+(?:\\.\\d+)?)px \\1px 0px/.exec(' '+getComputedStyle(e).boxShadow);if(z)add({left:r.left,top:r.top,right:r.right+ +z[1],bottom:r.bottom+ +z[1],width:9,height:9})});"      # bóng cứng lệch góc cũng là một phần của thẻ
+            + ("SR.forEach(e=>add(e.getBoundingClientRect()));" if trong else "") + ("{" + muc + "}" if muc else "") +
+            f"if(c>a){{const w={x1 - x0:.1f},h={y1 - y0:.1f},k=Math.min({to},w/(c-a),h/(d-b));"
+            f"gsap.set(K0,{{transformOrigin:'0 0',x:{x0:.1f}+w/2-(a+c)/2*k,y:" + (f"{y1:.1f}-d*k" if day else f"{y0:.1f}+h/2-(b+d)/2*k") + ",scale:k});" + dat + "}}")
 
 
 # ------------------------------------------------------------------ m_title — tiêu đề hai tầng
@@ -394,15 +541,17 @@ def t_title(sc, V, D=None):
     size = _fit(word, sc.get("size") or ((170 if V else 150) if over else (300 if V else 260)), W * (SAFE if V else 0.7), serif=style == "serif",
                 weight=600 if style == "serif" else 400, ls=-0.03 if style == "serif" else .012, pad=0.2 if style == "box" else 0)
     lsize = max(44, round(size * 0.25))
+    if (sc.get("khung") or {}).get("can") and "\n" in word:
+        lsize = max(lsize, round(size * 0.42))                 # chữ chính hai dòng bị co lại cho vừa → chữ dẫn phải to hơn mới đọc được
     lsize = min(lsize, _fit(lead, lsize, W * (SAFE if V else 0.84), weight=500, ls=-0.025), _fit(sub, lsize, W * (SAFE if V else 0.84) / 1.05, weight=700, ls=-0.025))
     if lead:                                                  # chữ dẫn đi LIỀN thành một cụm đọc được (không tách hai đầu dòng)
-        row1 = f'<div class=l1 style="font-size:{px(lsize)};text-align:left;position:relative;z-index:2"><span class=lead>{_words(lead)}</span></div>'
+        row1 = f'<div class=l1 style="font-size:{px(lsize)};text-align:left;position:relative;z-index:2"><span class=lead>{_dong(_hai_dong(lead)) if _tach(sc) == "tren" else _words(lead)}</span></div>'
     else:
         row1 = ""
     # chữ chính có padding-top .26em chừa dấu chồng (Ẩ, Ổ) → bù margin âm để chữ dẫn đứng SÁT chữ chính (khoảng hở ≈ 0,1 cỡ chữ dẫn)
     row2 = f'<div class="l2 big" style="font-size:{px(size)};margin-top:{px(lsize * 0.1 - size * 0.2)};white-space:nowrap">{_big_word(word, style, size)}</div>'
     row3 = (f'<div class=l3 style="font-size:{px(lsize * 1.05)};text-align:right;margin-top:{px(lsize * 0.45)}">'
-            f'<span class="lead" style="color:var(--ink);font-weight:700">{_words(sub, hl=sc.get("sub_hl"), hlcls="sf")}</span></div>') if sub else ""
+            f'<span class="lead" style="color:var(--ink);font-weight:700">{_dong(_hai_dong(sub, 10 if _tach(sc) == "tren" else 7) if _tach(sc) else sub, hl=sc.get("sub_hl"), hlcls="sf")}</span></div>') if sub else ""
     top = (11 if V else 9) if img else ((11.5 if V else 8) if over else (36 if V else 30))
     ttl = (f'<div class=tbx style="position:absolute;left:0;right:0;top:{top}%;display:flex;justify-content:center">'
            f'<div class=ttl style="display:inline-flex;flex-direction:column;align-items:stretch">{row1}{row2}{row3}</div></div>')
@@ -839,16 +988,19 @@ def t_number(sc, V, D=None):
     h = max(float(sc.get("hit_at", 1.6) or 1.6), 0.9)
     title, sub = str(sc.get("title") or ""), str(sc.get("sub") or "")
     lw = W * (0.8 if V else 0.56)
+    tach = _tach(sc)
+    if tach or (sc.get("khung") or {}).get("can"):           # chữ chính lấp đầy chỗ: vạch dài bằng con số
+        lw = size * (_tw(pre + s, 400, .012) + (.36 * _tw(unit, 600, -.01, True) + .12 if unit else 0))
     html = (f'<div style="position:absolute;left:0;right:0;top:{34 if V else 28}%;display:flex;justify-content:center">'
             f'<div style="display:inline-flex;flex-direction:column;align-items:stretch">'
-            + (f'<div class="nl1 lead" style="position:relative;z-index:2;font-size:{px(max(40, size * .2))};text-align:left">{_words(title)}</div>' if title else "")
-            + f'<div class=big style="font-size:{px(size)};white-space:nowrap;margin-top:{px(size * .06)}"><span class=npre>{E(pre)}</span><span class=nv>{_num_fmt(0, d, en)}</span>'
+            + (f'<div class="nl1 lead" style="position:relative;z-index:2;font-size:{px(max(40, size * .2))};text-align:left">{_dong(_hai_dong(title)) if tach == "tren" else _words(title)}</div>' if title else "")
+            + f'<div class=big style="font-size:{px(size)};white-space:nowrap;margin-top:{px(size * .06)}"><span class=npre>{E(pre)}</span><span class=nv data-v="{E(s)}">{_num_fmt(0, d, en)}</span>'
             + (f'<span class="sf nu" style="font-size:.36em;margin-left:.12em;letter-spacing:-.01em;color:var(--acc)">{E(unit)}</span>' if unit else "")
             + '</div>'
             f'<div class=nbar style="position:relative;height:{px(3)};width:{px(lw)};background:var(--line);margin-top:{px(34)}">'
             f'<div class=nfill style="position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--acc);transform-origin:0 50%"></div>'
             f'<div class=ndot style="position:absolute;right:{px(-10)};top:{px(-8.5)};width:{px(20)};height:{px(20)};border-radius:50%;background:var(--acc)"></div></div>'
-            + (f'<div class=nsub style="font-size:{px(44 if V else 36)};font-weight:600;margin-top:{px(30)};text-align:right">{_words(sub, hl=sc.get("hl"))}</div>' if sub else "")
+            + (f'<div class=nsub style="font-size:{px(44 if V else 36)};font-weight:600;margin-top:{px(30)};text-align:{"left" if tach == "tren" else "right"}">{_dong(_hai_dong(sub, 10 if tach == "tren" else 7) if tach else sub, hl=sc.get("hl"))}</div>' if sub else "")
             + '</div></div>')
     js = (("WI(Q('.nl1 .w'),.1,.1);" if title else "")
           + f"tl.from(q('.nfill'),{{scaleX:0,duration:{h - .2:.2f},ease:'power3.inOut'}},.25);"
@@ -874,7 +1026,7 @@ def t_steps(sc, V, D=None):
         f'<span class="mono si" style="font-size:{px(24)};min-width:{px(84)}">{i + 1:02d} //</span>'
         f'<span class=st style="font-size:{px(fs)};font-weight:700;letter-spacing:-.03em">{E(t)}</span></div>' for i, t in enumerate(items))
     head = (f'<div class=sh style="margin-bottom:{px(30)}"><div class=mono style="font-size:{px(18)};margin-bottom:{px(14)}">01 — {n:02d}</div>'
-            f'<div class=big style="font-size:{px(_fit(title, 110 if V else 90, W * (SAFE if V else 0.84), weight=400, ls=.012))}">{_words(title, hl=sc.get("hl"))}</div></div>') if title else ""
+            f'<div class=big style="font-size:{px(_fit(title, 110 if V else 90, W * (SAFE if V else 0.84), weight=400, ls=.012))}">{_dong(_ngat(title, 9) if _tach(sc) else title, hl=sc.get("hl"))}</div></div>') if title else ""
     html = (f'<div class=sbx style="position:absolute;left:{11 if V else 26}%;right:{11 if V else 26}%;top:{24 if V else 16}%">{head}'
             f'<div class=srs style="position:relative">{rows}</div></div>')
     js = "WI(Q('.sh .big .w'),.1,.08);tl.from(Q('.sh .mono'),{opacity:0,duration:.4},.05);" if title else ""

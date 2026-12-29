@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.1.4"
+APP_VERSION = "3.1.5"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}

@@ -90,6 +90,8 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
     pip = "portrait" if pip == "circle" else pip if pip in GEOM else "portrait"
     G = GEOM[pip]
     side = sc.get("side") or {}
+    if sc.get("can") and V and pip == "portrait" and not side and sc.get("heading"):      # cột bên phải ô đang trống → tiêu đề thẻ lên đó, không chèn vào khe hẹp dưới ô
+        side, sc = {"name": sc["heading"]}, dict(sc, heading="")
     cards = (sc.get("cards") or [])[:3]
     ngang = not V
     if ngang:                                                      # khung 16:9: khối tên + thẻ nằm trọn trong vùng cạnh ô người nói
@@ -105,8 +107,10 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
     acc2 = sc.get("accent2") or f"color-mix(in srgb,{acc} 50%,#FFFFFF)"      # tông nhạt cùng màu nhấn của phim
     html = ""
     sx0, sy0, sw = G["side"]
+    if not ngang and not side and pip == "landscape":               # không có khối tên: thẻ dâng lên sát ô, không hở một khoảng trống
+        G = dict(G, top=800 if sc.get("heading") else 760)
     if not ngang and pip == "portrait" and sc.get("corner") == "tl":            # ô dọc góc trái → khối tên sang phải
-        sx0 = 560
+        sx0, sy0, sw = (600, 290, 360) if sc.get("can") else (560, sy0, sw)        # ô to (bố cục 2026-12-29): khối tên trong cột còn lại
     if side:
         kick, lead, name = str(side.get("kick", "")), str(side.get("lead", side.get("role", ""))), str(side.get("name", ""))
         if pip == "landscape" and not ngang:                       # một hàng dưới khung ngang: chữ dẫn nghiêng + tên
@@ -125,11 +129,15 @@ def layer(sc: dict, V: bool, tone: str = "") -> tuple[str, str]:
                      + (f'<div class="nm" style="font-size:{_px(ns)};white-space:nowrap">{_words(name, True)}</div>' if name else "")
                      + '</div></div>')
         else:
-            ns = MZ._fit(name.upper(), 104, sw, weight=900, ls=-0.06)
+            dg = MZ._ngat(name, 9).split("\n") if sc.get("can") else [name]
+            if sc.get("can"):                                      # khối tên canh giữa theo chiều cao ô
+                cao_ = len(dg) * min(MZ._fit(x.upper(), 150, sw, weight=400, ls=.012) for x in dg) * (1.36 if len(dg) > 1 else 1.1) + (90 if lead else 0) + (40 if kick else 0)
+                sy0 = max(130, 420 - cao_ / 2)
+            ns = min(MZ._fit(x.upper(), 150, sw, weight=400, ls=.012) for x in dg) if sc.get("can") else MZ._fit(name.upper(), 104, sw, weight=900, ls=-0.06)      # can: phông thật Anton hẹp → chữ lấp đủ cột
             html += (f'<div class="pc side" style="left:{_px(sx0)};top:{_px(sy0)};width:{_px(sw)}">'
                      + (f'<div class="kick sl" style="font-size:{_px(MZ._fit(kick, 26, sw - 50, weight=700, ls=0.22))}"><i></i>{MZ.E(kick)}</div>' if kick else "")
                      + (f'<div class="ld sl" style="font-size:{_px(MZ._fit(lead, 44, sw, weight=600, ls=-0.02))};margin-top:{_px(22)}">{MZ.E(lead)}</div>' if lead else "")
-                     + (f'<div class="nm" style="font-size:{_px(ns)};margin-top:{_px(2)}">{_words(name, True)}</div>' if name else "")
+                     + (f'<div class="nm" style="font-size:{_px(ns)};margin-top:{_px(2)};{"line-height:1.36" if len(dg) > 1 else ""}">{"<br>".join(_words(x, i == len(dg) - 1) for i, x in enumerate(dg))}</div>' if name else "")
                      + '<div class="ul"></div></div>')
     top = G["top"]
     if sc.get("heading"):

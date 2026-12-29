@@ -69,7 +69,7 @@ def js_chu(ten: str) -> str:
     each = {"chu": .028, "tu": .09, "dong": 0}[tach]
     if k == "go_may":
         each = .045 if tach == "chu" else .16
-    return ("const TACH=els=>{const o=[];els.forEach(e=>{if(" + ("false" if tach != "chu" else "e.children.length||!e.textContent.trim()||e.namespaceURI.endsWith('svg')") + "||" +
+    return ("const TACH=els=>{const o=[];els.forEach(e=>{if(" + ("false" if tach != "chu" else "e.matches('.cv,.nv')||e.children.length||!e.textContent.trim()||e.namespaceURI.endsWith('svg')") + "||" +
             ("true" if tach != "chu" else "false") + "){o.push(e);return}"
             "if(!e.dataset.tc){e.dataset.tc=1;const T=[...e.textContent.normalize('NFC')];e.textContent='';T.forEach(c=>{const s=document.createElement('span');"
             "s.className='kch';s.textContent=c===' '?'\\u00a0':c;e.appendChild(s)});e.classList.add('ktc');"
@@ -493,7 +493,7 @@ def ap(L: dict, sc: dict, W: int, H: int, D: float) -> dict:
     mz, pc = 'class="mz ' in html, 'class="pw"' in html
     if not (mz or pc):
         return L
-    add = ".ktc{white-space:nowrap}.kch{display:inline-block;white-space:pre}.mz .big .ktc,.mz .big.ktc{background-image:none!important}"
+    add = ".ktc{white-space:nowrap}.kch{display:inline-block;white-space:pre}.mz .big .ktc,.mz .big.ktc,.mz .big:has(span),.mz .big span:has(span){background-image:none!important}"
     d = N.dam(kk["mau"])
     # NỔI: màu nhấn đậm cho chữ trên thẻ giấy; chân chữ không tô tối; nền sáng thì chữ chính đi từ đậm tới màu nhấn; chữ phụ và dòng đã qua vẫn phải đọc được
     add += (f".mz,.pw{{--accs:{d}}}.mz.dark{{--gr:linear-gradient(180deg,#fff .185em,color-mix(in srgb,var(--acc) 48%,#fff) .67em,var(--acc) 1.15em);--mute:rgba(244,244,241,.72)}}"
@@ -519,7 +519,13 @@ def ap(L: dict, sc: dict, W: int, H: int, D: float) -> dict:
         html = re.sub(r'(class="card cc0"[^>]*?)rotate\(-?[\d.]+deg\)', rf"\g<1>rotate({a}deg)", html)
         html = re.sub(r'(class="card cc1"[^>]*?)rotate\(-?[\d.]+deg\)', rf"\g<1>rotate({b}deg)", html)
     if mz:
-        add += css_xep(kk["xep"]) + _NUT[SO_DO[kk["so_do"]][0]] + _DAY[SO_DO[kk["so_do"]][1]] + _HANG[DANH_SACH[kk["ds"]][0]] + _CSO[DANH_SACH[kk["ds"]][1]]
+        xep = kk["xep"]
+        if (sc.get("khung") or {}).get("can"):                # cạnh ô người nói (bố cục chốt 2026-12-29): video dọc canh giữa cùng trục; chữ tách riêng quanh đầu người thì không đóng khung
+            from .minimal import _tach
+            t = "tron" if _tach(sc) else xep.split(".")[-1]
+            if H > W or _tach(sc):
+                xep = f"{'trai' if t == 'canh_day' else 'giua'}.tren.{t}"
+        add += css_xep(xep) + _NUT[SO_DO[kk["so_do"]][0]] + _DAY[SO_DO[kk["so_do"]][1]] + _HANG[DANH_SACH[kk["ds"]][0]] + _CSO[DANH_SACH[kk["ds"]][1]]
         if "mbg b-" in html:
             add += f".mz .mbg{{background:url({_uri(kk['nen'], kk['mau'], W, H)}) 50% 50%/cover no-repeat!important;inset:-3%!important}}.mz .mfr{{display:none}}"
             js += f"tl.fromTo(q('.mbg'),{{x:-14,y:8}},{{x:14,y:-8,duration:{D:.2f},ease:'none'}},0);"
@@ -528,6 +534,11 @@ def ap(L: dict, sc: dict, W: int, H: int, D: float) -> dict:
             add += ".mz .ttl{background:#fff!important;box-shadow:0 0 0 calc(24px*var(--s)) #fff,0 calc(30px*var(--s)) calc(64px*var(--s)) calc(20px*var(--s)) rgba(24,28,50,.15)}"
         if W > H and not sc.get("khung") and "class=l3" in html.replace('"', "") and "class=tbx" in html.replace('"', ""):
             add += ".mz .tbx{margin-top:-11%}"                  # khung ngang toàn màn: tiêu đề 3 dòng từng lấn xuống dải phụ đề
+        from .minimal import do_js, sat_js
+        for q_ in () if sc.get("khung") or not sat_js(sc) else ("const q=s=>{const n=document.querySelectorAll(sel+' '+s);return n.length>1?n:n[0]};", "const q=s=>document.querySelector(sel+' '+s);"):
+            if js.startswith(q_):                          # toàn khung: hai dòng nhỏ đứng sát chữ chính (đo mực thật); cảnh cạnh ô người nói: packs.layer lo
+                js = q_ + do_js(sat_js(sc)) + js[len(q_):]
+                break
         add += ".mz .lgrid{display:none}"                  # mảng lưới nhỏ của mẫu cũ chồng lên nền mới
         v = CANH[kk["canh"]]
         js = _STG.sub(lambda m: f"tl.fromTo(q('.stg'),{{{v}}},{{{_den(v)},duration:.6,ease:'expo.out'}},0);tl.set(q('.stg'),{{clipPath:'none'}},.62);", js)

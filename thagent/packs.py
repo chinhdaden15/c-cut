@@ -721,7 +721,7 @@ def layer(pack: str, sc: dict, W: int, H: int, D: float, P: dict) -> dict:
     vung = sc.get("_vung")
     if vung:                                 # Talking Head: người nói ở trong ô → vẽ kiểu dọc trên khung ảo thấp rồi co cả cụm vào vùng cạnh ô
         V = True
-        sc = dict(sc, _vh=_MZ.CAO_AO.get(sc["kind"], 1200), _Dk=max(1.2, D - 0.3))
+        sc = dict(sc, _doc=H > W, _vh=_MZ.CAO_AO.get(sc["kind"], 1200), _Dk=max(1.2, D - 0.3))
     html, js, css = fn(sc, V, P) if full else fn(sc, V, P, panel)
     root = f'<div class="root" style="--s:{min(W, H) / 1080}"><div class=content style="position:absolute;inset:0">{html}</div></div>'
     fit = ""
@@ -734,7 +734,9 @@ def layer(pack: str, sc: dict, W: int, H: int, D: float, P: dict) -> dict:
         html = f'<div class=kv style="position:absolute;left:0;top:0;width:calc(1080px*var(--s));height:calc({sc["_vh"]}px*var(--s))">{html}</div>'
         root = f'<div class="root" style="--s:{min(W, H) / 1080}"><div class=content style="position:absolute;inset:0">{html}</div></div>'
         css += ".kv .mz{overflow:visible}"
-        fit = _MZ.fit_js(vung)
+        o = _MZ.xep_o(sc, [v / (min(W, H) / 1080) for v in vung]) if (sc.get("khung") or {}).get("can") else None
+        ty = min(W, H) / 1080
+        fit = _MZ.do_js(_MZ.sat_js(sc) + _MZ.fit_js([v * ty for v in o["vung"]], o["canh"], o["day"], o["to"], ty, True)) if o else _MZ.fit_js(vung)
     fade = f"tl.to(q('.content'),{{opacity:0,duration:.25}},{max(0.5, D - 0.25)});" if not full else ""
     return {"id": "mg", "type": "html", "start": 0, "duration": D, "x": 0, "y": 0, "anchor": "top-left", "w": W, "h": H,
             "html": root, "css": css + ".root{position:absolute;inset:0}",

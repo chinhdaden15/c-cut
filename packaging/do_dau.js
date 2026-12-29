@@ -4,6 +4,8 @@
 const vis=e=>{for(let p=e;p&&p.nodeType==1;p=p.parentElement){const s=getComputedStyle(p);if(s.display=='none'||s.visibility=='hidden'||+s.opacity<.05)return false}return true};
 const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;const nodes=[];while(n=tw.nextNode())if(n.data.trim()&&!['SCRIPT','STYLE'].includes(n.parentElement.tagName))nodes.push(n);
 for(const n of nodes){const el=n.parentElement;if(!vis(el))continue;const cs=getComputedStyle(el);const fs=parseFloat(cs.fontSize);
+ // chữ trong suốt mà không phần tử nào tô màu cho nó = vô hình (29/12: số trên biểu đồ mất hẳn)
+ if((cs.webkitTextFillColor||cs.color).replace(/ /g,'').endsWith(',0)')){let to=0;for(let p=el;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if((s.webkitBackgroundClip||s.backgroundClip)=='text'&&s.backgroundImage!='none')to=1}if(!to)out.push([n.data.slice(0,24).trim(),n.data.trim()[0],1,1,'chữ vô hình',cs.fontFamily.split(',')[0]])}
  let txt=n.data;if(cs.textTransform=='uppercase')txt=txt.toUpperCase();
  cv.font=`${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
  const r=document.createRange();r.selectNodeContents(n);const rects=[...r.getClientRects()];if(!rects.length)continue;

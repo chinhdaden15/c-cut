@@ -165,6 +165,70 @@ def _co_mat(plan, pdir, a: int, b: int) -> bool:
     return n == 0 or m / n >= 0.3
 
 
+def _dau_nguoi(plan, pdir, a: int, b: int) -> list | None:
+    """(đỉnh tóc, cằm, tâm mặt x) trong [a, b) của bản dựng, tỉ lệ khung. None: chưa tách nền / tóc bị mép khung cắt → không nhô đầu ra ngoài ô được."""
+    from . import timeline as T
+    f = Path(pdir) / "work" / "anchors.json" if pdir else None
+    if not f or not f.exists() or not (f.parent / "alpha.mp4").exists():
+        return None
+    try:
+        ks = json.loads(f.read_text(encoding="utf-8"))
+        x = [k for k in ks[::5] if k.get("face") and k.get("head_top") is not None and .04 < float(k.get("coverage", .3)) < .85
+             and (t := T.src_to_tl(plan, float(k["f"]) / plan.fps)) is not None and a <= t < b]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if len(x) < 3:
+        return None
+    g = lambda v: sorted(v)[len(v) // 2]
+    tren, cam = g([float(k["head_top"]) for k in x]), g([k["face"][1] + k["face"][3] * 1.1 for k in x])
+    if sorted(float(k["head_top"]) for k in x)[len(x) // 10] < .008 or not .05 < cam - tren < .75:
+        return None
+    return [round(tren, 4), round(cam, 4), round(g([k["face"][0] + k["face"][2] / 2 for k in x]), 4)]
+
+
+def _o_claude(plan, scs) -> list[str]:
+    """ô Claude tự đặt: ô có thẻ (pip_cards) → ô dọc bên TRÁI, khối tên bên phải; cảnh khác nằm trong ô đó → cắt ô ra, app tự xếp. Idempotent."""
+    from . import mg2 as M2
+    log = []
+    the = [s for s in scs if s.get("kind") == "pip_cards"]
+    for s in scs:
+        if not M2.full(s) or s.get("kind") in M2.NEN_HINH:
+            continue
+        a, b, moi = int(s["start"]), int(s["end"]), []
+        for L in plan.layouts:
+            la, lb = int(L["start"]), int(L["end"])
+            if L.get("kind") != "pip" or L.get("tu_dong") or lb <= a or la >= b:
+                moi.append(L); continue
+            for x, y in ((la, a), (b, lb)):
+                if y > x and any(int(t["start"]) < y and int(t["end"]) > x for t in the):
+                    moi.append(dict(L, start=x, end=y))
+            log.append(f"mg2 {s.get('id')}: ô người nói do app xếp (người và đồ hoạ cân nhau)")
+        plan.layouts = moi
+    for L in plan.layouts:
+        if L.get("kind") != "pip" or L.get("tu_dong"):
+            continue
+        trong = [t for t in the if int(t["start"]) < int(L["end"]) and int(t["end"]) > int(L["start"])]
+        hinh = "portrait" if plan.width > plan.height or not trong or any(t.get("side") or t.get("heading") for t in trong) else "landscape"
+        if (L.get("shape"), L.get("corner")) != (hinh, "tl"):
+            L["shape"], L["corner"] = hinh, "tl"
+            log.append(f"ô người nói {L['start']}: ô dọc bên trái, thẻ bên phải / bên dưới")
+        L["can"] = True
+        for t in trong:
+            t["pip"], t["corner"], t["can"] = hinh, "tl", True
+    return log
+
+
+def _chon_o(chuoi: list[dict], ngang: bool, dau, i: int) -> tuple[str, str]:
+    """ô cho một chuỗi cảnh liền nhau (người dùng chốt 2026-12-29, xem layouts.PIP_BOX)."""
+    gon = all(s.get("kind") in ("m_title", "m_number") and not s.get("image") for s in chuoi)
+    if ngang:
+        gon = gon and all(len(str(s.get("word") or s.get("text") or "")) <= 12 and "\n" not in str(s.get("word") or "") for s in chuoi)      # chữ dài hai dòng cần chỗ cao
+        return ("noi_tren", "tr") if gon and dau and i % 3 == 1 else ("portrait", "tl")
+    if i % 2 and all(s.get("kind") == "m_steps" and s.get("title") and len(s.get("items") or []) <= 4 for s in chuoi):
+        return "portrait", "tl"                            # tiêu đề to bên phải ô, danh sách trải hết bề ngang bên dưới
+    return ("noi_nua", "tr") if dau else ("ngang_duoi", "tr")
+
+
 def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
     from . import layouts as LY, mg2 as M2, timeline as T
     log: list[str] = []
@@ -178,10 +242,15 @@ def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
     doc = tren_timeline(plan, pdir, broll=True) if pdir else []
     fps, ngang = plan.fps, plan.width > plan.height
     kieu = LY.TU_DONG["h" if ngang else "v"]
-    if dau and dau in kieu:                                # bộ kiểu của video: ô đầu tiên khác nhau giữa các video
+    can, j = bool(dau), 0                                  # dự án có bộ kiểu → bố cục người dùng chốt 2026-12-29
+    if can:
+        log += _o_claude(plan, scs)
+        from .kho_kieu import THU_TU_O
+        j = list(THU_TU_O.values()).index(dau) if dau in THU_TU_O.values() else 0
+    if dau and not can and dau in kieu:                                # bộ kiểu của video: ô đầu tiên khác nhau giữa các video
         j = kieu.index(dau); kieu = kieu[j:] + kieu[:j]
-    i, truoc = 0, None                                     # truoc = ô tự động vừa tạo
-    for s in scs:
+    i, truoc, truoc_k = 0, None, {}                                     # truoc = ô tự động vừa tạo
+    for n, s in enumerate(scs):
         if not M2.full(s):
             continue
         a, b = int(s["start"]), int(s["end"])
@@ -196,17 +265,34 @@ def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
                 co["noi"] = True
         elif truoc and a - int(truoc["end"]) <= fps and bool(truoc.get("noi")) == noi:   # cảnh liền nhau: giữ nguyên ô, không bung ra thu vào
             truoc["end"] = b
-            s["khung"] = {k: truoc.get(k) for k in ("shape", "corner", "noi")}
+            s["khung"] = dict(truoc_k) if can else {k: truoc.get(k) for k in ("shape", "corner", "noi")}
         else:
             if truoc and a - int(truoc["end"]) <= fps:
                 truoc["end"] = a
             sh, co_ = ("nho", "tr") if noi else kieu[i % len(kieu)]
+            dn = None
+            if can and not noi:
+                het, chuoi = b, [s]
+                for t in scs[n + 1:]:                      # cảnh liền nhau dùng chung một ô → chọn ô hợp mọi cảnh
+                    if int(t["start"]) - het > fps:
+                        break
+                    if M2.full(t):
+                        het = max(het, int(t["end"])); chuoi.append(t)
+                dn = _dau_nguoi(plan, pdir, a, het)
+                sh, co_ = _chon_o(chuoi, ngang, dn, i + j)
             i += not noi
             truoc = {"kind": "pip", "shape": sh, "corner": co_, "start": a, "end": b, "bg": s.get("nen_khung", "beam"), "tu_dong": True}
             if noi:
                 truoc["noi"] = True
             plan.layouts.append(truoc)
             s["khung"] = {"shape": sh, "corner": co_, "noi": noi}
+            if can and not noi:
+                s["khung"]["can"] = truoc["can"] = True
+                if sh in LY.DAU_NOI:
+                    truoc["dau"] = dn
+                    k_ = min(plan.width, plan.height) / 1080
+                    s["khung"]["lo"] = [round(v / k_, 1) for v in LY.noi_dau(sh, dn, plan.width, plan.height)[2]]
+            truoc_k = s["khung"]
         log.append(f"mg2 {s.get('id')}: người nói vẫn đang nói → thu mặt vào ô {s['khung']['shape']}, đồ hoạ nằm cạnh (không che kín mặt)")
     plan.layouts.sort(key=lambda L: int(L["start"]))
     return log

@@ -296,6 +296,7 @@ def _dau_tieng_viet():
             dict(kind="m_portrait", people=[dict(name="Đỗ Mỹ Ẩn", role="kỹ sư gỗ", year="1990", at=.3)], word="Kỹ nghệ", lead="gỗ"),
             dict(kind="pip_cards", pip="portrait", corner="tr", side=dict(kick="Kỹ nghệ Ẩm", lead="ngẫm kỹ", name="Mỹ vị Cổ tự"),
                  cards=[dict(title="Kỹ nghệ Ẩm", icon="chart", at=.8), dict(title="Gỗ Mỹ tự ngẫm", icon="star", at=1.5, hot=True)]),
+            dict(kind="m_chart", title="Kỹ nghệ Ẩm", label="mỗi quý", sub="gỗ Mỹ", value_from=10, value_to=70, hit_at=1.6),
             dict(kind="checklist", title="Kỹ nghệ Ẩm", items=["Gỗ Mỹ", "Ẩm thực"], style="classic", at=[.4, 1]),
             dict(kind="custom", css=".tw{font:900 160px/1 Anton;background:linear-gradient(#fff,#f80);-webkit-background-clip:text;color:transparent;position:absolute;left:200px;top:300px}",
                  html="<div class=tw>BẪY CỔ TỰ</div>", js="")]
@@ -303,7 +304,7 @@ def _dau_tieng_viet():
     rnd = random.Random(5); cu = []; k = 0; fr = ""
     for bo in [None] + [K._tao(rnd, cu) for _ in range(5)]:
         for W, H in ((1920, 1080), (1080, 1920)):
-            for ci, sc in enumerate(canh if bo is None else canh[:8]):
+            for ci, sc in enumerate(canh if bo is None else canh[:9]):
                 sc = dict(json.loads(json.dumps(sc)), id=f"d{k}")
                 sc = K.gan(sc, bo, ci) if bo else sc
                 p = C.build({"job_id": f"x{k}", "width": W, "height": H, "fps": 30, "duration": 6.0, "background": "#223",
@@ -473,6 +474,47 @@ def _giu_mat():
             assert bool(pl.mg2[1].get("khung")) != kin and pl.mg2[0].get("khung"), f"{kind}: phủ kín sai"
             assert M2.full(pl.mg2[1]) == kin and not [m for _, m in GM.check(pl, words, d)], f"{kind}: {GM.check(pl, words, d)}"
         kq[f"{W}x{H}"] = [L["shape"] for L in pl.layouts]
+    # bố cục người dùng chốt 2026-12-29 (dự án có bộ kiểu). Dọc: ô ngang thấp + đồ hoạ ở trên, hoặc ô dọc trên-trái. Ngang: ô dọc bên trái, hoặc ô ngang ở trên.
+    # Ô ngang: nửa trên đầu nhô ra. Không ô nào nằm bên phải.
+    from thagent.kho_kieu import THU_TU_O
+    (d / "work" / "gaze_override.json").unlink(missing_ok=True)
+    (d / "work" / "alpha.mp4").write_bytes(b"x")
+    for co_nen in (True, False):
+        (d / "work" / "anchors.json").write_text(json.dumps([{"f": f, "face": [.38, .2, .24, .16], "head_top": .13, "coverage": .3} for f in range(1200)] if co_nen else []), encoding="utf-8")
+        dang = {False: set(), True: set()}
+        for W, H in ((1080, 1920), (1920, 1080)):
+            for dau in THU_TU_O.values():
+                pc = Plan(); pc.width, pc.height = W, H; ng = W > H
+                pc.segments = [EditSegment(id="s0", source_in=0.0, source_out=40.0, reason="", order=0)]
+                pc.layouts = [{"kind": "pip", "shape": "portrait", "corner": "tr", "start": 60, "end": 300}]      # Claude đặt ô lệch phải, thẻ + cảnh số nằm chung
+                pc.mg2 = [{"id": "t", "kind": "pip_cards", "start": 60, "end": 170, "cards": [{"title": "x"}], "side": {"name": "x"}},
+                          {"id": "n", "kind": "m_number", "start": 180, "end": 290, "value_to": 5, "title": "từ"},
+                          {"id": "w", "kind": "m_title", "start": 480, "end": 570, "lead": "khách trả tiền", "word": "Niềm tin", "sub": "không phải số lượng"},
+                          {"id": "s", "kind": "m_nodes", "start": 700, "end": 800, "items": ["a", "b", "c"]}, {"id": "u", "kind": "m_steps", "start": 805, "end": 900, "items": ["x", "y"]},
+                          {"id": "l", "kind": "m_steps", "start": 1000, "end": 1100, "title": "Nội dung", "items": ["x", "y"]}]
+                for _ in range(2):                          # chạy lại vẫn vậy
+                    GM.doi_khung(pc, d, dau)
+                tay = [L for L in pc.layouts if not L.get("tu_dong")]
+                assert len(tay) == 1 and (tay[0]["shape"], tay[0]["corner"], tay[0]["start"], tay[0]["end"]) == ("portrait", "tl", 60, 180), tay
+                assert (pc.mg2[0]["corner"], pc.mg2[0]["can"]) == ("tl", True), pc.mg2[0]
+                for L in pc.layouts:
+                    tu, (x, y, w, h), _ = LY._o_dich(L, W, H)
+                    assert x + w / 2 <= W / 2 + 2 and w > 0, f"ô người nói lệch phải {L} {x, w}"
+                    assert tu[0] >= -1 and tu[1] >= -1 and tu[0] + tu[2] <= W + 1 and tu[1] + tu[3] <= H + 1, f"ô lấy quá mép khung nguồn {L} {tu}"
+                    dang[ng].add(L["shape"])
+                    if not ng and L["shape"] == "portrait":
+                        assert w >= 420 and h >= 620, f"ô dọc nhỏ quá {w}x{h}"
+                    if L.get("dau"):                        # nửa trên đầu nằm ngoài ô: không cắt cao tới cổ, không kín cả đầu
+                        dinh, xl, xr, tren = LY.noi_dau(L["shape"], L["dau"], W, H)[2]
+                        cao = (L["dau"][1] - L["dau"][0]) * H * w / tu[2]
+                        assert .5 <= (tren - dinh) / cao <= .6 and dinh > 0 and x <= xl < xr <= x + w, f"đầu nhô sai mức {L}"
+                for s in pc.mg2[1:]:
+                    k = s["khung"]; a, b, c, e = LY.vung(k["shape"], k["corner"], ng); L = next(L for L in pc.layouts if L["start"] <= s["start"] < L["end"])
+                    _, (x, y, w, h), _ = LY._o_dich(L, W, H)
+                    assert e <= y + 2 or b >= y + h - 2 or a >= x + w - 2 or k["shape"] == "portrait" and not ng, f"đồ hoạ chồng lên ô {k} {x, y, w, h}"
+                assert pc.mg2[3]["khung"] == pc.mg2[4]["khung"], "cảnh liền nhau mà ô nhảy chỗ"
+        assert dang == ({False: {"portrait", "noi_nua"}, True: {"portrait", "noi_tren"}} if co_nen else {False: {"portrait", "ngang_duoi"}, True: {"portrait"}}), dang
+    (d / "work" / "anchors.json").unlink(); (d / "work" / "alpha.mp4").unlink()
     # hai ô sát nhau: trượt thẳng, không bung ra toàn khung giữa chừng
     import numpy as np
     pl.layouts = [{"kind": "pip", "shape": "portrait", "corner": "tl", "start": 30, "end": 90, "bg": "beam"},

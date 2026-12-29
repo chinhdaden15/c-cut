@@ -29,12 +29,18 @@ KINDS = {"card", "split", "pullback", "pip"}
 PIP_BOX = {"square": (600, 300, 340, 340, 42), "portrait": (590, 250, 370, 494, 34), "landscape": (120, 236, 840, 472, 34),
            "circle": (120, 320, 272, 272, 136)}
 PIP_BOX.update({"giua": (260, 150, 560, 560, 40), "rong": (110, 158, 860, 520, 36), "nho": (660, 232, 300, 400, 30)})   # ô vuông giữa trên (tự động); ô nhỏ nổi trên bản đồ
+# Bố cục người dùng chốt 2026-12-29 (dự án có bộ kiểu): video NGANG = ô dọc luôn bên TRÁI, đồ hoạ bên phải; hoặc ô ngang ở TRÊN, đồ hoạ ở dưới.
+# Video DỌC = ô ngang đặt THẤP, đồ hoạ ở trên; hoặc ô dọc trên-trái, đồ hoạ bên phải + bên dưới. Không đặt gì lệch phải (hàng icon TikTok / Reels): x 120–960.
+# Ô ngang: NỬA TRÊN đầu nhô ra khỏi ô (đúng mức này, không cắt cao tới cổ — người dùng chốt 2026-12-29), đè lên chữ. "doc" = ô dọc trên-trái to và dài hơn "portrait" cũ. Lớp: người > ô > chữ (noi_len).
+PIP_BOX.update({"doc": (120, 110, 440, 620, 38), "noi_nua": (120, 900, 840, 670, 38), "ngang_duoi": (120, 740, 840, 580, 38)})
+DAU_NOI = {"noi_nua": (450, 540, .55), "noi_tren": (270, 320, .55)}      # đầu (đỉnh tóc → cằm) cao min, max px; phần đầu nằm ngoài ô
 # khung NGANG 1920×1080: x, y, rộng, cao, bo góc (góc "tr"; "tl" = lật ngang)
 PIP_BOX_H = {"portrait": (1256, 104, 564, 752, 40), "square": (1140, 130, 680, 680, 40), "landscape": (960, 238, 860, 484, 36),
              "giua": (1140, 130, 680, 680, 40), "rong": (960, 238, 860, 484, 36), "nho": (1450, 92, 370, 494, 32)}
+PIP_BOX_H["noi_tren"] = (460, 232, 1000, 290, 36)
 # vùng đồ hoạ cạnh ô người nói (x0, y0, x1, y1) — trên dải phụ đề, trong vùng an toàn
-VUNG = {"v": {"landscape": (110, 756, 970, 1306), "giua": (110, 776, 970, 1300), "rong": (110, 776, 970, 1300), "portrait": (110, 800, 970, 1306), "square": (110, 700, 970, 1306)},
-        "h": {"portrait": (100, 112, 1186, 848), "square": (100, 120, 1076, 836), "giua": (100, 120, 1076, 836), "landscape": (100, 130, 896, 836)}}
+VUNG = {"v": {"doc": (110, 800, 970, 1284), "noi_nua": (120, 110, 960, 660), "ngang_duoi": (120, 110, 960, 692), "landscape": (110, 756, 970, 1306), "giua": (110, 776, 970, 1300), "rong": (110, 776, 970, 1300), "portrait": (110, 800, 970, 1306), "square": (110, 700, 970, 1306)},
+        "h": {"noi_tren": (120, 580, 1800, 848), "portrait": (100, 112, 1186, 848), "square": (100, 120, 1076, 836), "giua": (100, 120, 1076, 836), "landscape": (100, 130, 896, 836)}}
 TU_DONG = {"v": [("rong", "tr"), ("giua", "tr")], "h": [("portrait", "tr"), ("square", "tl"), ("portrait", "tl"), ("square", "tr")]}   # xoay vòng cho đỡ lặp
 PIP_SHAPES = ("portrait", "landscape", "square")
 
@@ -44,7 +50,7 @@ def hop(shape: str, corner: str | None, ngang: bool) -> tuple[float, float, floa
     box = PIP_BOX_H if ngang else PIP_BOX
     shape = "portrait" if shape == "circle" or shape not in box else shape
     x, y, w, h, r = box[shape]
-    if corner == "tl" and not (not ngang and shape in ("landscape", "giua", "rong")):
+    if corner == "tl" and not (not ngang and shape in ("landscape", "giua", "rong", "ngang_duoi", "noi_nua", "doc")):
         x = (1920 if ngang else 1080) - x - w
     return x, y, w, h, r
 
@@ -261,21 +267,45 @@ def _trang_tri(bg: np.ndarray, kieu: str, acc, x: int, y: int, w: int, h: int, r
     return bg * (1 - a) + np.float32(acc) * a
 
 
+def noi_dau(shape: str, dau, W: int, H: int):
+    """ô ngang nhô đầu. dau = (đỉnh tóc, cằm, tâm mặt x) tỉ lệ khung nguồn → (vùng nguồn, ô đích, (y đỉnh đầu, mép trái, mép phải của đầu)) px."""
+    sx = min(W, H) / 1080
+    x, y, bw, bh, _ = (v * sx for v in (PIP_BOX_H if W > H else PIP_BOX)[shape])
+    nho_nhat, to_nhat, nho = DAU_NOI[shape]
+    tren, cam, cx = (float(v) for v in dau)
+    cao = max(1.0, (cam - tren) * H)
+    s = min(max(nho_nhat * sx / cao, bw / W), to_nhat * sx / cao)
+    s = max(s, (nho * cao * s + bh) / (H * (1 - tren)))             # nguồn phải đủ tới đáy ô
+    bw = min(bw, s * W)
+    x = (W - bw) / 2
+    tx = min(max(W / 2 - cx * W * s, x + bw - s * W), x)            # mặt vào giữa ô, không hở mép nguồn
+    dinh = y - nho * cao * s
+    ty = dinh - tren * H * s
+    g, nua = tx + cx * W * s, .43 * cao * s
+    return ((x - tx) / s, (y - ty) / s, bw / s, bh / s), (x, y, bw, bh), (dinh, g - nua, g + nua, y)
+
+
 def _o_dich(L, W: int, H: int):
     """→ (vùng nguồn quanh mặt, ô đích, bo góc) của một ô người nói, px."""
     ngang = W > H
     sx = min(W, H) / 1080
     shape = L.get("shape", "portrait")
+    if H > W and L.get("can") and shape == "portrait":
+        shape = "doc"
+    if L.get("dau"):
+        c, d, _ = noi_dau(shape, L["dau"], W, H)
+        v = _khung(L)[0]
+        return np.array(c, np.float32), np.array(d, np.float32), 2 * sx if v in ("vuong", "ngoac") else 96 * sx if v == "bo_to" else 38 * sx
     x, y, bw0, bh0, rad = (v * sx for v in hop(shape, L.get("corner"), ngang))
     kv, kc = _khung(L)
     if kv:                                                          # bộ kiểu: cỡ ô (cùng tâm, vùng đồ hoạ không đổi) + độ bo góc
         from . import kho_kieu as KK
-        a, b = KK.CO[kc]
+        a, b = KK.CO[kc] if shape not in ("ngang_duoi", "doc") else (1.0, 1.0)
         x, y, bw0, bh0 = x + bw0 * (1 - a) / 2, y + bh0 * (1 - b) / 2, bw0 * a, bh0 * b
         rad = 2 * sx if kv in ("vuong", "ngoac") else 96 * sx if kv == "bo_to" else rad
     cx, cy, cs = L.get("src") or _FACE.get((int(L["start"]), int(L["end"]))) or [0.5, 0.3, 0.62]
     asp = bh0 / bw0                                                 # cao / rộng của ô đích
-    cw = cs * W * (1.55 if shape in ("landscape", "rong") else 1.18 if shape in ("giua", "square") else 1.0)   # ngang: lấy rộng hơn (thấy cả không gian quanh người)
+    cw = cs * W * (1.55 if shape in ("landscape", "rong", "ngang_duoi") else 1.18 if shape in ("giua", "square") else 1.0)   # ngang: lấy rộng hơn (thấy cả không gian quanh người)
     if ngang:
         cw = max(cw, H * 0.62 / asp)                                # khung ngang: không cắt quá sát mặt
     cw = min(cw, W, H / asp)
@@ -353,6 +383,16 @@ def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray, truoc=None):
     al = np.zeros((H, W), np.float32)
     al[vung_] = a2[vung_] * rm
     O_NOI.clear()
+    if L.get("dau"):                                                # đầu nhô khỏi ô: người (nền đã tách) vẽ phía TRÊN mép ô, đè lên cả chữ (noi_len)
+        ng = np.zeros((H, W), np.float32)
+        tren = max(0, min(H, by + 2))
+        xa, xb = max(0, bx + r // 2), min(W, bx + bw - r // 2)
+        ng[:tren, xa:xb] = np.clip((a2[:tren, xa:xb] - .3) / .55, 0, 1) * min(1.0, max(0.0, (k * m - .55) / .3))
+        out = out * (1 - ng[..., None]) + fg * ng[..., None]
+        al = np.maximum(al, ng)
+        r_ = np.zeros((H, W), np.float32)
+        r_[vung_] = np.clip(rm + ring, 0, 1)
+        O_NOI.update(rm=np.maximum(r_, ng), bong=np.zeros((H, W), np.float32))
     if L.get("noi"):                                                # ô nổi trên bản đồ / clip phủ khung: render dán lại ô này lên trên cùng
         r_, s_ = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
         r_[vung_], s_[vung_] = np.clip(rm + ring, 0, 1), sh
@@ -376,7 +416,7 @@ def hien_do_hoa(plan, f: int, L, k: float) -> float:
 
 def noi_len(L, out: np.ndarray, base: np.ndarray) -> np.ndarray:
     """cảnh phủ khung (bản đồ, clip) đã vẽ xong → dán ô người nói lên trên (base = khung đã thu người vào ô)."""
-    if not L or not L.get("noi") or not O_NOI:
+    if not L or not (L.get("noi") or L.get("dau")) or not O_NOI:
         return out
     rm = O_NOI["rm"][..., None]
     return out * (1 - O_NOI["bong"][..., None]) * (1 - rm) + base * rm
