@@ -7,7 +7,7 @@ for(const n of nodes){const el=n.parentElement;if(!vis(el))continue;const cs=get
  // chữ trong suốt mà không phần tử nào tô màu cho nó = vô hình (29/12: số trên biểu đồ mất hẳn)
  if((cs.webkitTextFillColor||cs.color).replace(/ /g,'').endsWith(',0)')){let to=0;for(let p=el;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if((s.webkitBackgroundClip||s.backgroundClip)=='text'&&s.backgroundImage!='none')to=1}if(!to)out.push([n.data.slice(0,24).trim(),n.data.trim()[0],1,1,'chữ vô hình',cs.fontFamily.split(',')[0]])}
  let txt=n.data;if(cs.textTransform=='uppercase')txt=txt.toUpperCase();
- cv.font=`${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+ cv.font=[cs.fontStyle,cs.fontWeight,fs+'px',cs.fontFamily].join(' ');
  const r=document.createRange();r.selectNodeContents(n);const rects=[...r.getClientRects()];if(!rects.length)continue;
  // content area của chữ: rect cao = ascent+descent của phông → baseline = top + fontBoundingBoxAscent
  const m0=cv.measureText('x');const k=(rects[0].height/(m0.fontBoundingBoxAscent+m0.fontBoundingBoxDescent))||1;

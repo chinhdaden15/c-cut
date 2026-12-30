@@ -54,6 +54,11 @@ def load(pdir) -> dict:
         from ..kho_kieu import mau_cua
         if mau_cua(pdir):
             e["accent"] = mau_cua(pdir)
+    if isinstance(e, dict):
+        from ..kho_kieu import ban_cu, bo_cua
+        e["_chu"] = not ban_cu(pdir)
+        e["_bo"] = bo_cua(pdir) if e["_chu"] else None     # mặt thẻ + cách vào theo bộ kiểu (review/graphics.py)
+        # video mới: chữ theo bộ chữ chung của app (thagent/cum_chu.py); video làm bằng bản cũ giữ chữ cũ
     return apply(auto_zoom(fit_vo(e, pdir)))
 
 

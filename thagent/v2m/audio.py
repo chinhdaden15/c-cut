@@ -93,9 +93,23 @@ def mix(tl, voice: str, out: Path, music: dict | None = None) -> dict:
     peak = peak_db(tmp)
     lim = peak > -1.0
     af = ["-af", "alimiter=limit=0.89:level=false"] if lim else []   # chỉ chặn đỉnh khi vượt −1 dBFS
+    from .. import kho_kieu as KK
+    if KK.du_an_moi(tl.base):                                        # phim mới: đưa về độ to chung của mọi skill (−14 LUFS) — giọng thu nhỏ không còn bé tiếng
+        i = do_to(tmp)
+        if i is not None and abs(-14 - i) > .5:
+            k = max(-8.0, min(14.0, -14 - i))
+            peak, lim = peak + k, peak + k > -1.4
+            af = ["-af", f"volume={k:.2f}dB" + (",alimiter=limit=0.85:attack=5:release=60:level=false" if lim else "")]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), *af, "-c:a", "aac", "-b:a", "192k", str(out)], check=True)
     tmp.unlink(missing_ok=True)
     return {"sfx": len(events), "music": bool(music and music.get("path")), "peak_db": round(peak, 2), "limited": lim}
+
+
+def do_to(path) -> float | None:
+    """độ to tích hợp (LUFS) của tệp tiếng; None khi im lặng / không đo được."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    m = re.findall(r"I:\s*(-?[\d.]+) LUFS", r.stderr)
+    return float(m[-1]) if m and float(m[-1]) > -60 else None
 
 
 def peak_db(path) -> float:

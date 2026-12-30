@@ -45,7 +45,7 @@ def static(tl: R.Timeline, transcript: dict | None = None) -> list[tuple[str, st
                 out.append(("error" if "giữ liền" in m else "warn", f"{oid}: {m}"))
     # 3) câu kết: hoàn tất sớm, đủ thời gian đọc
     last = tl.scenes[-1]
-    keys = [o for o in last.get("objects", []) if o["type"] == "text" and float(o.get("size", 0)) >= 56]
+    keys = [o for o in last.get("objects", []) if o["type"] in ("text", "cum") and float(o.get("size", 0)) >= 56]
     for o in keys:
         ev = [e for e in tl.events.get(o["id"], []) if e["action"] == "reveal"]
         t_done = max([e.get("end_s", e["start_s"]) for e in ev] + [max(o.get("word_times") or [0]) + 0.3])
@@ -180,6 +180,8 @@ def _area(a):
 
 def frames(tl, samples: list[tuple[float, list[dict]]]) -> list[tuple[str, str]]:
     """samples: [(t, boxes)] — boxes do Renderer ghi khi vẽ."""
+    from ..soat_khoi import du_an_cu
+    khoi = not du_an_cu(getattr(tl, "base", None))              # Review gọi với khung rút gọn, có khi không kèm thư mục dự án
     W, H = tl.W, tl.H
     found: dict[tuple, list[float]] = {}
 
@@ -213,13 +215,24 @@ def frames(tl, samples: list[tuple[float, list[dict]]]) -> list[tuple[str, str]]
                 ov = _inter(a["box"], s["box"])
                 if 0 < ov < 0.97 * _area(a["box"]) and ov > 0.04 * _area(a["box"]):   # chữ nằm vắt qua viền shape
                     add(("error", "chạm viền", f"{a['id']} × {s['id']}", a["text"]), t)
+        k = min(W, H) / 1080                                        # khối × khối: thẻ đặc không đè, không dính nhau (chốt 29/12/2026)
+        the = [s for s in shp if s.get("dac") and s["box"][2] - s["box"][0] > 90 * k and s["box"][3] - s["box"][1] > 44 * k and _area(s["box"]) < .55 * W * H]
+        for i, a in enumerate(the) if khoi else ():
+            for b in the[i + 1:]:
+                if b["id"] == a["id"]:
+                    continue
+                x = min(a["box"][2], b["box"][2]) - max(a["box"][0], b["box"][0]); y = min(a["box"][3], b["box"][3]) - max(a["box"][1], b["box"][1])
+                if x <= 0 or y <= 0 or x * y >= .94 * min(_area(a["box"]), _area(b["box"])):      # rời nhau, hoặc nằm trọn trong thẻ
+                    continue
+                if min(x, y) > 3 * k:
+                    add(("error", "đè", f"{a['id']} × {b['id']}", f"{min(x, y):.0f} px"), t)
     out = []
     step = (samples[1][0] - samples[0][0]) if len(samples) > 1 else 0.2
     for (lvl, kind, oid, text), ts in sorted(found.items(), key=lambda kv: kv[1][0]):
-        if lvl == "error" and kind in ("chồng", "chạm viền", "cắt") and len(ts) < 2:
+        if lvl == "error" and kind in ("chồng", "chạm viền", "cắt", "đè") and len(ts) < 2:
             lvl = "warn"   # chỉ 1 mẫu: chạm thoáng qua lúc đang chuyển động — xem lại bằng mắt
         msg = {"cắt": "chữ bị cắt khỏi khung", "an toàn": "chữ ra ngoài vùng an toàn", "nhỏ": "chữ < 22px trên điện thoại",
-               "tương phản": "tương phản chữ/nền thấp", "chồng": "chữ chồng nhau", "chạm viền": "chữ vắt qua viền shape"}[kind]
+               "tương phản": "tương phản chữ/nền thấp", "chồng": "chữ chồng nhau", "chạm viền": "chữ vắt qua viền shape", "đè": "hai khối đè lên nhau (dời cho hở ít nhất 14 px)"}[kind]
         out.append((lvl, f"{msg}: {oid} “{text[:40]}” {ts[0]:.2f}–{ts[-1]:.2f}s"))
     return out
 
@@ -328,6 +341,8 @@ def _hero(o) -> float:
     ty = o["type"]
     if ty == "counter":
         return float(o.get("size", 0)) * 1.8          # số khổng lồ
+    if ty == "cum":
+        return float(o.get("size", 0)) * 2.6
     if ty == "text":
         return float(o.get("size", 0)) * 2.6          # chữ 100px ≈ khối 260px
     if ty == "icon":
@@ -375,7 +390,7 @@ def engagement(tl) -> list[tuple[str, str]]:
             out.append(("error", f"{sc['id']}: không có điểm nhấn lớn (khối lớn nhất ≈ {big:.0f}px < {need:.0f}px) — thêm chữ khoá cỡ xl, "
                                  "icon 3D ≥ 260px, số khổng lồ (s.stat), s.mg(...) hoặc video/ảnh phủ khung"))
         kinds = sorted({("hf:" + o.get("kind", "") if o["type"] == "hf" else
-                         "photo_bg" if o.get("role") == "backdrop" else o["type"])
+                         "photo_bg" if o.get("role") == "backdrop" else ("counter" if "dich" in o else "text") if o["type"] == "cum" else o["type"])
                         for o in mine if o.get("role") not in ("caption", "source") and not o.get("parent")})
         if any(k in ("photo_bg", "basemap") or (k.startswith("hf:") and any(o.get("full") for o in mine if o["type"] == "hf")) for k in kinds) \
                 or any(o.get("news_page") for o in mine):               # ảnh chụp trang báo thật (khuôn tin tức) = tư liệu thật

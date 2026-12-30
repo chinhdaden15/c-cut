@@ -207,6 +207,27 @@ def check(pid: str, stills: bool = False) -> list[tuple[str, str]]:
     out.extend(MG2.check(pl, fps, open_close(pl, c.project.words, fps), demo_runs(pl, c.path("work", "gaze.json"), fps)))
     from . import layouts as LY
     out.extend(LY.check(pl, fps))
+    from . import soat_khoi as SK                # khối đè / dính nhau, chữ vắt qua mép khối (đo trên trình duyệt)
+    if not SK.du_an_cu(c.dir):
+        ds = []
+        for s in pl.mg2 or []:
+            if not s.get("enabled", True) or s.get("kind") not in MG2.KINDS:
+                continue
+            D = max(.5, (int(s["end"]) - int(s["start"])) / fps)
+            try:
+                lay = MG2.layer(s, pl.width, pl.height, D, fps=fps)
+            except Exception:
+                continue                         # cảnh hỏng đã được MG2.check báo
+            ds.append((f"mg2 {s.get('id')} ({s['kind']})", {"width": pl.width, "height": pl.height, "fps": fps, "duration": D, "background": "transparent",
+                                                           "scenes": [{"start": 0, "duration": D, "layers": [lay]}]}, SK.moc(D)))
+        from .th_hf import spec_for
+        for it in pl.hf or []:
+            D = max(.5, (int(it["end"]) - int(it["start"])) / fps)
+            try:
+                ds.append((f"hf {it.get('id')}", spec_for(pl, it, c.path("work", "x.mov")), SK.moc(D)))
+            except Exception:
+                continue
+        out.extend(SK.kiem(ds, c.path("work", "soat_khoi_tam")))
     # 4b) không cắt khi người còn đang nói ở cuối video
     try:
         from .cleancut import silences

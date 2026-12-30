@@ -32,6 +32,32 @@ SUB_RATIO = 0.58     # chữ phụ (nhãn trên số / dòng nhỏ trên chữ n
 UNIT = re.compile(r"^(m2|m²|mét|tỷ|triệu|tr|k|đồng|%|gb|tb|ml|g|kg|inch|tháng|năm|phút|giây)$", re.I)
 
 
+def _pha(a: str, b: str, k: float) -> str:
+    """trộn màu a vào b (k = phần của a)."""
+    f = lambda h: [int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#" + "".join(f"{round(x * k + y * (1 - k)):02x}" for x, y in zip(f(a), f(b)))
+
+
+def da(edit: dict, acc: str) -> dict:
+    """mặt thẻ (so sánh, thông tin, nhãn) theo bộ kiểu của video (kho_kieu nhóm "the"); không có bộ → thẻ tối như cũ.
+    → {rect: thuộc tính hộp, muc: màu chữ, mo: chữ phụ, nhan: màu nhấn trên thẻ, vao: cách vào, nen: nền sơ đồ}"""
+    bo = edit.get("_bo")
+    if not bo:
+        return {}
+    from .. import kho_kieu as KK
+    m, toi = KK.THE[bo["the"]][0], KK.MAU[bo["mau"]]["toi"]
+    sam = _pha(toi, "#0b0d12", 0.45)
+    R_ = {"dac": dict(fill=sam, opacity=0.92, r=22, stroke="#4a5060", stroke_w=2), "vien": dict(fill="#0b0d12", opacity=0.8, r=22, stroke="#C9D1DD", stroke_w=2),
+          "vien_nhan": dict(fill="#0b0d12", opacity=0.86, r=22, stroke=acc, stroke_w=3), "ke_duoi": dict(fill=sam, opacity=0.74, r=0), "ke_tren_duoi": dict(fill="#0b0d12", opacity=0.74, r=0),
+          "nhan_nhat": dict(fill=_pha(acc, "#0d0e11", 0.22), opacity=0.94, r=22), "giay": dict(fill="#F7F5EF", opacity=0.97, r=20), "vat_goc": dict(fill="#1c1e24", opacity=0.94, r=4),
+          "vien_thuoc": dict(fill=sam, opacity=0.92, r=40), "vuong": dict(fill="#16181d", opacity=0.94, r=0), "hai_lop": dict(fill="#191B21", opacity=0.97, r=14, stroke=_pha(acc, "#0b0c0f", 0.6), stroke_w=4),
+          "goc_ngoac": dict(fill="#0b0d12", opacity=0.76, r=0, stroke=acc, stroke_w=2), "net_dut": dict(fill="#12151c", opacity=0.84, r=16, stroke="#8b93a5", stroke_w=2), "la_cay": dict(fill=sam, opacity=0.92, r=46),
+          "mo_kinh": dict(fill="#2c323e", opacity=0.88, r=26, stroke="#aeb6c6", stroke_w=2), "dai_mo": dict(fill=_pha(acc, "#0d0e11", 0.34), opacity=0.92, r=0)}[m]
+    vao = {"trai": "left", "phai": "right", "roi": "down", "mo": "fade", "mo_ngang": "left", "cua": "left"}.get(bo["vao"], "up")
+    sang = m == "giay"
+    return {"rect": R_, "muc": "#15161A" if sang else "#FFFFFF", "mo": "#5c606b" if sang else "#C9D1DD", "nhan": KK.N.dam(bo["mau"]) if sang else acc, "vao": vao, "nen": sam}
+
+
 def _n(s):
     return unicodedata.normalize("NFC", s.lower()).strip(".,!?;:…“”\"")
 
@@ -217,7 +243,8 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
         evs.append({"object_id": o["id"], "action": "reveal", "start_s": round(t, 3), "end_s": round(t + sd, 3), "style": style})
         evs.append({"object_id": o["id"], "action": "hide", "start_s": round(t + d - 0.18, 3), "end_s": round(t + d, 3), "style": "fade"})
 
-    acc_sub = edit.get("subtitle_active") or "#FFD34D"
+    chu = bool(edit.get("_chu"))                              # bộ chữ chung mọi skill: chữ chính Anton gradient màu nhấn, dòng nhỏ nghiêng đứng sát
+    acc_sub = edit.get("subtitle_active") or (edit.get("accent") if chu else None) or "#FFD34D"
     cap_h = (54 if V else 46) * 1.15 * 2 + 20
     seg_y = {sg["id"]: _caption_y(edit, pdir, fmt, sg, cap_h) for sg in layout(edit)} if edit.get("subtitles", True) else {}
     if edit.get("subtitles", True):
@@ -236,6 +263,10 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
     style, sd = REVEAL.get(edit.get("intensity", "can_bang"), REVEAL["can_bang"])
     acc = edit.get("accent") or ACCENT.get(edit.get("category", "san_pham"), "#FFFFFF")
     segs = layout(edit)
+    DA = da(edit, acc)
+    muc, mo, nhan = DA.get("muc", "#FFFFFF"), DA.get("mo", "#C9D1DD"), DA.get("nhan", acc)
+    if DA and style != "fade":
+        style = DA["vao"]                                     # thẻ vào theo bộ kiểu; không phóng to thu nhỏ
     for s in segs:
         grp = s.get("group", s["id"])
         g_end = max(x["t1"] for x in segs if x.get("group", x["id"]) == grp)       # chữ được kéo qua các đoạn con cùng nhóm
@@ -248,12 +279,38 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
             if role == "label" and t.get("track"):
                 cy_ = seg_y.get(s["id"]) if seg_y else None
                 band = (0, cy_ - cap_h / 2, W, cy_ + cap_h / 2) if cy_ else None      # dải phụ đề của đoạn = vật cản cho nhãn
-                _label(objs, evs, oid, t, s, edit, pdir, fmt, at, d, acc, style, sd, band)
+                _label(objs, evs, oid, t, s, edit, pdir, fmt, at, d, acc, style, sd, band, DA)
             elif role == "focus" and t.get("track"):
                 _focus(objs, evs, oid, t, s, edit, pdir, fmt, at, d, acc)
             elif role == "spotlight":
                 if t.get("frame", True) and t.get("track"):   # viền mảnh theo đúng vùng sáng (không thêm glow/rung)
                     _focus(objs, evs, oid, {**t, "color": t.get("frame_color", "#FFFFFF")}, s, edit, pdir, fmt, at, d, acc, width=3, pad=t.get("pad", 22))
+            elif chu and role in ("stat", "emph"):
+                from .. import cum_chu
+                from ..v2m.render import _fmt_num
+                o = {"id": oid(role), "type": "cum", "mau": t.get("color") or acc, "space": "screen", "layer": 25}
+                size = 132 if V else 118
+                if role == "stat":
+                    val = float(t["value"])
+                    dec = int(t.get("decimals", 0 if val == int(val) else 1))
+                    o.update(value=0, dich=val, decimals=dec, prefix=t.get("prefix", ""), suffix=cum_chu.don_vi(t.get("unit"))[0], don_vi=cum_chu.don_vi(t.get("unit"))[1], dan=str(t.get("label") or ""))
+                    chot, size = t.get("prefix", "") + _fmt_num(val, dec) + o["suffix"], size + 16
+                else:
+                    chot = " ".join(str(t["text"]).split())
+                    o.update(main=chot, dan=str(t.get("sub") or ""))
+                do = lambda c, mw: cum_chu.cum(chot, o["dan"], "", c, o["mau"], mw, o.get("don_vi", ""))
+                b = do(size, W * 0.88 if V else W * 0.8)[1]
+                cy_ = seg_y.get(s["id"]) if seg_y else None
+                band = (0, cy_ - cap_h / 2, W, cy_ + cap_h / 2) if cy_ else None
+                ex, cy, mw, sc = _emph_pos(edit, pdir, fmt, s, at, d, b[2] - b[0], b[3] - b[1], band)
+                o.update(size=int(size * sc), max_w=float(mw))
+                b = do(o["size"], o["max_w"])[1]
+                hh = (b[3] - b[1]) / 2
+                o.update(x=ex, y=min(max(cy, y0 + hh), y1 - hh))
+                show(o, at, d, "fade" if style == "fade" else "up", sd)      # chữ không phóng to thu nhỏ lúc vào
+                if role == "stat":
+                    evs.append({"object_id": o["id"], "action": "count", "start_s": round(at + 0.05, 3), "end_s": round(at + min(0.9, d * 0.4), 3),
+                                "to": {"value": val}, "ease": "out"})
             elif role == "stat":     # SỐ LIỆU then chốt: số chạy + đơn vị (màu nhấn), nhãn nhỏ; tự né mặt/vật/phụ đề
                 from ..v2m import draw as D
                 size = 104 if V else 94       # chữ nhỏ ≈ 0,58 chữ lớn — hai tầng cân nhau, không chênh quá
@@ -281,7 +338,7 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
                           "color": "#FFFFFF", "space": "screen", "x": ex, "y": top + lab * 0.6, "max_w": mw, "stroke": 5, "stroke_color": "#000000",
                           "shadow": 0.5, "layer": 26}, at, d, "fade", 0.25)
             elif role == "diagram":
-                _diagram(objs, evs, oid, t, s, fmt, at, d, acc)
+                _diagram(objs, evs, oid, t, s, fmt, at, d, acc, chu, DA)
             elif role == "compare":   # công nghệ: so sánh 2 cột (thông số có trong lời/brief) — {"title","cols":[A,B],"rows":[[nhãn,a,b],…],"win":[1|2|0…]}
                 from ..v2m import draw as D
                 fs = 52 if V else 36
@@ -300,25 +357,25 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
                 k_ = min(1.0, mw / w_box, lim / w_box)
                 cy = min(max(cy, y0 + h_box * k_ / 2), y1 - h_box * k_ / 2)        # trọn trong vùng an toàn
                 card = {"id": oid("cmp"), "type": "rect", "w": w_box * k_, "h": h_box * k_, "r": 22, "fill": "#0E1116", "opacity": 0.84,
-                        "space": "screen", "layer": 24, "x": ex, "y": cy}
-                show(card, at, d, "pop" if style != "fade" else "fade", 0.3)
+                        "space": "screen", "layer": 24, "x": ex, "y": cy, **DA.get("rect", {})}
+                show(card, at, d, (style if DA else "pop") if style != "fade" else "fade", 0.3)
                 f2 = int(fs * k_)
                 y = -h_box * k_ / 2 + 20 * k_
                 xl, xa, xb = -w_box * k_ / 2 + 28 * k_, -w_box * k_ / 2 + (28 + wl + wc / 2) * k_, -w_box * k_ / 2 + (28 + wl + wc * 1.5) * k_
-                def tx(text, x, y_, color="#FFFFFF", anchor="center", font="bold", size=f2):
+                def tx(text, x, y_, color=muc, anchor="center", font="bold", size=f2):
                     objs.append({"id": oid("cmpt"), "type": "text", "text": str(text), "font": font, "size": size, "color": color, "parent": card["id"],
                                  "x": x, "y": y_, "anchor": anchor, "align": "left" if anchor == "left" else "center", "shadow": 0})
                 if t.get("title"):
-                    tx(t["title"], 0, y + fs * 0.7 * k_, "#A9B4C8"); y += fs * 1.4 * k_
+                    tx(t["title"], 0, y + fs * 0.7 * k_, mo if DA else "#A9B4C8"); y += fs * 1.4 * k_
                 y += rh * k_ / 2
-                tx(cols[0], xa, y, acc, font="black"); tx(cols[1] if len(cols) > 1 else "", xb, y, "#FFFFFF", font="black")
+                tx(cols[0], xa, y, nhan, font="black"); tx(cols[1] if len(cols) > 1 else "", xb, y, muc, font="black")
                 win = t.get("win", [])
                 for i, r in enumerate(rows):
                     y += rh * k_
                     w_ = win[i] if i < len(win) else 0
-                    tx(r[0], xl, y, "#C9D1DD", "left")
-                    tx(r[1], xa, y, acc if w_ == 1 else "#FFFFFF", font="black" if w_ == 1 else "bold")
-                    tx(r[2], xb, y, acc if w_ == 2 else "#FFFFFF", font="black" if w_ == 2 else "bold")
+                    tx(r[0], xl, y, mo, "left")
+                    tx(r[1], xa, y, nhan if w_ == 1 else muc, font="black" if w_ == 1 else "bold")
+                    tx(r[2], xb, y, nhan if w_ == 2 else muc, font="black" if w_ == 2 else "bold")
             elif role == "info":
                 from ..v2m import draw as D
                 lines = t["text"]
@@ -327,12 +384,12 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
                 w_box = min(tw_ + 56, (x1 - x0) * (0.9 if V else 0.5))
                 card = {"id": oid("info"), "type": "rect", "w": w_box, "h": 70 + 52 * (lines.count("\n") + (1 if t.get("sub") else 0)),
                         "r": 18, "fill": "#101010", "opacity": 0.78, "space": "screen", "layer": 20,
-                        "x": x0 + w_box / 2, "y": y0 + 120 if V else y1 - 150}
-                show(card, at, d, "left" if style != "fade" else "fade", sd)
+                        "x": x0 + w_box / 2, "y": y0 + 120 if V else y1 - 150, **DA.get("rect", {})}
+                show(card, at, d, (style if DA else "left") if style != "fade" else "fade", sd)
                 txt = (t["sub"] + "\n" if t.get("sub") else "") + lines
-                objs.append({"id": oid("infot"), "type": "text", "text": txt, "font": "bold", "size": fs, "color": "#FFFFFF",
+                objs.append({"id": oid("infot"), "type": "text", "text": txt, "font": "bold", "size": fs, "color": muc,
                              "parent": card["id"], "x": -w_box / 2 + 28, "y": 0, "anchor": "left", "align": "left", "max_w": w_box - 56,
-                             "line_h": 1.25, "shadow": 0, **({"highlight": {"match": t["hl"], "color": acc}} if t.get("hl") else {})})
+                             "line_h": 1.25, "shadow": 0, **({"highlight": {"match": t["hl"], "color": nhan}} if t.get("hl") else {})})
             else:   # chữ nhấn hai tầng — vị trí tránh mặt/tóc
                 from ..v2m import draw as D
                 size = 88 if V else 80
@@ -358,18 +415,19 @@ def objects(edit: dict, pdir, fmt: str) -> tuple[list[dict], list[dict]]:
     return objs, evs
 
 
-def _diagram(objs, evs, oid, t, s, fmt, at, d, acc):
+def _diagram(objs, evs, oid, t, s, fmt, at, d, acc, chu=False, DA=None):
     """sơ đồ minh họa ý: nền phủ + các nút (icon + chữ) hiện theo lời, mũi tên vẽ dần; lời vẫn chạy bên dưới."""
     W, H = FORMATS[fmt]
     V = fmt == "9x16"
     items = t.get("items", [])
-    bg = {"id": oid("dgbg"), "type": "rect", "w": W + 40, "h": H + 40, "r": 0, "fill": "#0E1420", "opacity": 0.93, "space": "screen",
+    bg = {"id": oid("dgbg"), "type": "rect", "w": W + 40, "h": H + 40, "r": 0, "fill": (DA or {}).get("nen", "#0E1420"), "opacity": 0.93, "space": "screen",
           "x": W / 2, "y": H / 2, "layer": 10}
     objs.append(bg)
     evs.append({"object_id": bg["id"], "action": "reveal", "start_s": round(at, 3), "end_s": round(at + 0.3, 3), "style": "fade"})
     evs.append({"object_id": bg["id"], "action": "hide", "start_s": round(at + d - 0.3, 3), "end_s": round(at + d, 3), "style": "fade"})
     if t.get("title"):
-        tt = {"id": oid("dgt"), "type": "text", "text": t["title"], "font": "bold", "size": 46 if V else 44, "color": "#A9B4C8",
+        tt = {"id": oid("dgt"), "type": "cum", "main": t["title"], "mau": acc, "size": 96 if V else 84, "max_w": W * 0.84, "space": "screen",
+              "x": W / 2, "y": H * (0.2 if V else 0.16), "layer": 12} if chu else {"id": oid("dgt"), "type": "text", "text": t["title"], "font": "bold", "size": 46 if V else 44, "color": "#A9B4C8",
               "space": "screen", "x": W / 2, "y": H * (0.2 if V else 0.16), "layer": 12, "shadow": 0, "max_w": W * 0.84}
         objs.append(tt)
         evs.append({"object_id": tt["id"], "action": "reveal", "start_s": round(at + 0.1, 3), "end_s": round(at + 0.45, 3), "style": "up"})
@@ -389,7 +447,7 @@ def _diagram(objs, evs, oid, t, s, fmt, at, d, acc):
         tx = {"id": oid("dgl"), "type": "text", "text": it["text"], "font": "bold", "size": 48 if V else 42, "color": "#FFFFFF", "space": "screen",
               "layer": 13, "shadow": 0, "line_h": 1.1, **lab}
         objs += [ic, tx]
-        for o, st in ((ic, "pop"), (tx, "up")):
+        for o, st in ((ic, "fade" if DA else "pop"), (tx, "up")):
             evs.append({"object_id": o["id"], "action": "reveal", "start_s": round(ta, 3), "end_s": round(ta + 0.35, 3), "style": st})
             evs.append({"object_id": o["id"], "action": "hide", "start_s": round(at + d - 0.3, 3), "end_s": round(at + d, 3), "style": "fade"})
         if prev:
@@ -427,7 +485,7 @@ def _follow(evs, oid_, pts, f):
         evs.append({"object_id": oid_, "action": "animate", "start_s": ta, "end_s": tb, "to": f(bb), "ease": "linear"})
 
 
-def _label(objs, evs, oid, t, s, edit, pdir, fmt, at, d, acc, style, sd, cap_band=None):
+def _label(objs, evs, oid, t, s, edit, pdir, fmt, at, d, acc, style, sd, cap_band=None, DA=None):
     """nhãn sản phẩm SÁT vật: phía trên vật nếu còn chỗ, không thì dưới; chấm neo trên mép vật + đường dẫn ngắn; khung ôm chữ."""
     from ..v2m import draw as D
     x0s, y0s, x1s, y1s = SAFE[fmt]
@@ -468,14 +526,14 @@ def _label(objs, evs, oid, t, s, edit, pdir, fmt, at, d, acc, style, sd, cap_ban
         return place_side(b, side)
     l0, a0 = place(pts[0][1:])
     card = {"id": oid("lab"), "type": "rect", "w": tw_, "h": th_, "r": th_ / 2, "fill": "#111111", "opacity": 0.85, "space": "screen",
-            "layer": 22, **l0}
+            "layer": 22, **({k: (min(v, th_ / 2) if k == "r" else v) for k, v in DA["rect"].items()} if DA else {}), **l0}
     anc = {"id": oid("anc"), "type": "circle", "r": 9, "fill": acc, "stroke": "#FFFFFF", "stroke_w": 3, "space": "screen", "layer": 23, **a0}
     line = {"id": oid("leader"), "type": "line", "from": card["id"], "to": anc["id"], "width": 3, "color": "#FFFFFF", "space": "screen",
             "trim_start": th_ / 2 + 2, "trim_end": 10, "layer": 21, "progress": 0}
-    txt = {"id": oid("labt"), "type": "text", "text": t["text"], "font": "bold", "size": fs, "color": "#FFFFFF", "parent": card["id"],
+    txt = {"id": oid("labt"), "type": "text", "text": t["text"], "font": "bold", "size": fs, "color": (DA or {}).get("muc", "#FFFFFF"), "parent": card["id"],
            "x": 0, "y": 0, "shadow": 0}
     objs += [card, anc, line, txt]
-    for o, st in ((anc, "pop"), (card, style)):
+    for o, st in ((anc, "fade" if DA else "pop"), (card, style)):
         evs.append({"object_id": o["id"], "action": "reveal", "start_s": round(at, 3), "end_s": round(at + sd, 3), "style": st})
         evs.append({"object_id": o["id"], "action": "hide", "start_s": round(at + d - 0.24, 3), "end_s": round(at + d, 3), "style": "fade"})
     evs.append({"object_id": line["id"], "action": "draw", "start_s": round(at + 0.05, 3), "end_s": round(at + 0.35, 3), "ease": "out"})
@@ -573,6 +631,23 @@ class Layer:
     def active(self, t) -> bool:
         return any(a - 0.02 <= t <= b + 0.02 for a, b in self.spans)
 
+    def _quang(self, ta):
+        """quầng dịu ôm theo nét của cụm chữ mới (type cum): chữ đứng trên tranh, đèn, lá cây vẫn đọc rõ. Dự án cũ không có cụm chữ nên không đổi."""
+        ds = [b for b in self.boxes if b["op"] > .02 and self.tb.objs.get(b["id"], {}).get("type") == "cum"]
+        if not ds:
+            return None
+        k = max(self.W, self.H) // 240
+        w, h = self.W // k, self.H // k
+        m = np.zeros((h, w), np.float32)
+        nho = cv2.resize(ta.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
+        for b in ds:
+            x0, y0, x1, y1 = [int(v // k) for v in b["box"]]
+            o = (slice(max(0, y0 - 1), max(0, y1 + 2)), slice(max(0, x0 - 1), max(0, x1 + 2)))
+            m[o] = np.maximum(m[o], nho[o])
+        r = max(3, round(min(w, h) * .03)) | 1
+        m = cv2.GaussianBlur(cv2.dilate(np.clip(m * 2, 0, 1) * max(b["op"] for b in ds), np.ones((r, r), np.uint8)), (0, 0), min(w, h) * .045)
+        return cv2.resize(np.clip(m * 1.2, 0, 1) * .5, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+
     def rgba(self, t, prev=None) -> np.ndarray | None:
         if not self.active(t):
             self.boxes = []
@@ -588,6 +663,9 @@ class Layer:
             self.boxes = list(self.Rb.boxes)
             ta = np.clip(1.0 - (w - b).mean(axis=2, keepdims=True), 0, 1)
             col = np.where(ta > 1e-3, b / np.maximum(ta, 1e-3), 0)
+            q = self._quang(ta[..., 0])
+            if q is not None:
+                dim = q if dim is None else 1 - (1 - dim) * (1 - q)
         else:
             self.boxes = []
             ta = np.zeros((self.H, self.W, 1), np.float32)

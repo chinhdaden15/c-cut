@@ -22,7 +22,7 @@ from . import license as L
 from . import models as M
 from . import schemadocs as SD
 
-APP_VERSION = "3.1.5"
+APP_VERSION = "3.1.6"
 ROOT = P.ROOT
 SETTINGS = ROOT / "ccut_settings.json"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts"}
@@ -1097,8 +1097,8 @@ def _progress(job: dict) -> None:
     if "_m0" not in job:                         # đồng hồ đơn điệu: máy chỉnh giờ / đồng bộ giờ không làm ETA âm
         job["_m0"] = time.monotonic() - max(0.0, time.time() - job.get("t0", time.time()))
     el = time.monotonic() - job["_m0"]
-    eta = round(el / pct * (100 - pct)) if pct > 3 else None
-    job["eta_s"] = eta if eta is not None and eta > 0 else None
+    eta = round(el / pct * (100 - pct)) if pct > 8 else None      # mới chạy vài phần trăm thì đoán sai xa (từng hiện "còn ~548 phút") → chưa báo
+    job["eta_s"] = eta if eta is not None and 0 < eta < 3 * 3600 else None
 
 
 def _run_multi(item: dict, pid: str, job: dict, settings: dict, log) -> Path:

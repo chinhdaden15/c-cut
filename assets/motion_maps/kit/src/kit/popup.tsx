@@ -1,7 +1,8 @@
 import React from "react";
 import { Img } from "remotion";
-import { BACK, FONT, MEM, OUT, SAFE, fitSize, neo, prog, textW, win } from "../lib";
+import { BACK, FONT, MAU_VIDEO, MEM, OUT, SAFE, fitSize, neo, prog, textW, win } from "../lib";
 import { H, Pt, W } from "./geo";
+import { BANG, GHIM, KhungAnh } from "./ghim";
 import { Icon } from "./ui";
 
 // Pop-up thế hệ 2 (tham khảo thẻ kính mờ / lower-third có nhãn nhỏ của thư viện HyperFrames):
@@ -13,7 +14,35 @@ const hex2 = (n: number) => Math.round(clamp(n) * 255).toString(16).padStart(2, 
 
 export type Pop = { a: number; icon: string; text: string; kicker?: string };
 
-export const GlassPop: React.FC<{ t: number; it: Pop; b: number; accent: string; top?: number }> = ({ t, it, b, accent, top = SAFE.t + 200 }) => {
+/** THẺ THÔNG TIN trên bản đồ, 8 mặt thẻ (app chọn theo video: GHIM.the). Không vệt sáng, không gạch chân, không phóng to thu nhỏ */
+const The: React.FC<{ t: number; it: Pop; b: number; accent: string; top: number; mat?: number; bang?: number }> = ({ t, it, b, accent, top, mat: m0 = GHIM.the, bang = GHIM.bang }) => {
+  const o = win(t, it.a, b, 0.22, 0.3); if (o <= 0) return null;
+  const [c0, c1, c2] = BANG[bang % BANG.length], n = m0 % 8, h = it.kicker ? 146 : 116, ic = 84;
+  const max = SAFE.r - SAFE.l - 40, pad = n === 6 ? h + 34 : 26 + ic + 28, fs = Math.min(fitSize(it.text, max - pad - 40, 48, "800"), 48), kf = it.kicker ? fitSize(it.kicker, max - pad - 40, 26, "700", 0.04) : 0;
+  const w = Math.min(max, Math.ceil(Math.max(textW(it.text, fs, "800"), it.kicker ? textW(it.kicker, kf, "700", 0.04) : 0) + pad + 44)), k = prog(t, it.a, 0.55, OUT), r = 1 - k, den = `color-mix(in srgb, ${accent} 30%, #0a1020)`;
+  const mat: React.CSSProperties[] = [
+    { background: "linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05)), rgba(8,14,30,.72)", border: "1.5px solid rgba(255,255,255,.3)", borderRadius: 30, backdropFilter: "blur(18px)" },
+    { background: `linear-gradient(90deg, ${c0} 0%, ${c1} 40%, ${c2} 100%)`, borderRadius: 6 }, { background: "rgba(9,13,24,.92)", borderRadius: 20, border: "1.5px solid rgba(255,255,255,.16)" }, { background: "#fbfcff", borderRadius: 22 },
+    { background: "rgba(8,12,24,.62)", border: `3px solid ${accent}`, borderRadius: 18 }, { background: den, borderRadius: 999 },
+    { background: "rgba(9,13,24,.92)", borderRadius: 0, border: "1.5px solid rgba(255,255,255,.16)" }, { background: "rgba(9,13,24,.9)", clipPath: "polygon(26px 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%, 0 26px)" },
+  ];
+  const vao: React.CSSProperties[] = [{ transform: `translateY(${r * 30}px)` }, { clipPath: `inset(-40px ${r * 50}% -40px ${r * 50}%)` }, { clipPath: `inset(-40px ${r * 100}% -40px -20px)` }, { clipPath: `inset(${r * 100}% -40px -40px -40px)` }, { filter: r > 0.01 ? `blur(${r * 12}px)` : undefined }];
+  const sang = n === 3, o_: React.CSSProperties = n === 6 ? { left: 0, top: 0, width: h, height: h, background: accent } : { left: 26, top: (h - ic) / 2, width: ic, height: ic, borderRadius: [42, 14, 20, 18, 42, 42, 0, 0][n], background: n === 1 ? "rgba(255,255,255,.2)" : n === 4 ? "transparent" : accent };
+  return (
+    <div data-khoi={`thẻ ${it.text}`} style={{ position: "absolute", left: (SAFE.l + SAFE.r - w) / 2, top, width: w, height: h, opacity: o, fontFamily: FONT }}>
+      <div style={{ position: "absolute", inset: 0, ...vao[GHIM.vao % 5] }}>
+        <div style={{ position: "absolute", inset: 0, boxSizing: "border-box", ...(n === 7 ? {} : { boxShadow: "0 18px 40px rgba(0,6,24,.5)" }), ...mat[n] }} />
+        <div style={{ position: "absolute", display: "flex", alignItems: "center", justifyContent: "center", ...o_ }}><div style={{ transform: "scale(2.05)", filter: n === 4 || n === 1 ? undefined : "drop-shadow(0 1px 1px rgba(0,0,0,.35))" }}><Icon kind={it.icon} /></div></div>
+        <div style={{ position: "absolute", left: pad, right: 20, top: 0, bottom: 0, display: "flex", flexDirection: "column", justifyContent: "center", whiteSpace: "nowrap" }}>
+          {it.kicker ? <div style={{ fontSize: kf, fontWeight: 700, letterSpacing: "0.04em", lineHeight: 1.25, color: sang ? "rgba(12,20,40,.72)" : n === 1 ? "rgba(255,255,255,.9)" : `color-mix(in srgb, ${accent} 62%, #fff)` }}>{it.kicker}</div> : null}
+          <div style={{ fontSize: fs, fontWeight: 800, lineHeight: 1.16, color: sang ? "#0c1428" : "#fff" }}>{it.text}</div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const GlassPopCu: React.FC<{ t: number; it: Pop; b: number; accent: string; top?: number }> = ({ t, it, b, accent, top = SAFE.t + 200 }) => {
   const o = win(t, it.a, b, 0.22, 0.3);
   if (o <= 0) return null;
   const s = prog(t, it.a, 0.6, BACK);
@@ -56,6 +85,8 @@ export const GlassPop: React.FC<{ t: number; it: Pop; b: number; accent: string;
   );
 };
 
+export const GlassPop: React.FC<{ t: number; it: Pop; b: number; accent: string; top?: number; mat?: number; bang?: number }> = (q) => (MAU_VIDEO.cu ? <GlassPopCu {...q} /> : <The {...q} top={q.top ?? SAFE.t + 200} />);
+
 export const GlassPops: React.FC<{ t: number; items: Pop[]; b: number; accent: string; top?: number }> = ({ t, items, b, accent, top }) => (
   <>{items.map((it, i) => <GlassPop key={it.text} t={t} it={it} b={i + 1 < items.length ? items[i + 1].a + 0.05 : b} accent={accent} top={top} />)}</>
 );
@@ -81,7 +112,7 @@ const Pin: React.FC<{ p: Pt; accent: string; t: number; a: number; o: number }> 
 
 /** p = vị trí ghim trên màn ở khung hiện tại; p0 = vị trí ghim lúc thẻ XUẤT HIỆN (mốc a). Bố cục (trên ghim / sang bên, kẹp vùng an toàn)
  *  chốt MỘT lần theo p0 rồi cả thẻ dính cứng theo ghim — không đổi bên / kẹp lại mỗi khung (lỗi "chữ chạy lung tung"). */
-export const PinPhoto: React.FC<{ p: Pt; p0?: Pt | null; src: string; kicker: string; title: string; accent: string; t: number; a: number; b: number; w?: number; minTop?: number }> = ({ p, p0, src, kicker, title, accent, t, a, b, w = 430, minTop = SAFE.t + 370 }) => {
+const PinPhotoCu: React.FC<{ p: Pt; p0?: Pt | null; src: string; kicker: string; title: string; accent: string; t: number; a: number; b: number; w?: number; minTop?: number }> = ({ p, p0, src, kicker, title, accent, t, a, b, w = 430, minTop = SAFE.t + 370 }) => {
   const o = win(t, a, b, 0.2, 0.35);
   if (o <= 0) return null;
   const ih = Math.round(w * 0.66);
@@ -153,3 +184,6 @@ export const PinPhoto: React.FC<{ p: Pt; p0?: Pt | null; src: string; kicker: st
     </>
   );
 };
+
+/** Callout ẢNH THẬT cho một điểm (khung có đuôi chỉ đúng điểm, tên trong ảnh). Nhiều điểm hiện cùng lúc → dùng CumGhim (kit/ghim.tsx) để tự dàn chỗ */
+export const PinPhoto: typeof PinPhotoCu = (q) => (MAU_VIDEO.cu ? <PinPhotoCu {...q} /> : <KhungAnh p={q.p} p0={q.p0} src={q.src} kicker={q.kicker} title={q.title} accent={q.accent} t={q.t} a={q.a} b={q.b} w={q.w ?? 400} minTop={q.minTop} />);

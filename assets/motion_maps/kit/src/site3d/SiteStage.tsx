@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
+import { CH, CW } from "../kit/khung";
 import { Plan, Site, SiteEngine, SiteState, Theme } from "./engine";
 
 export type GroundText = { text: string; at: [number, number]; size: number; bearing: number; color?: string };
@@ -15,5 +16,5 @@ export const SiteStage: React.FC<{ site: Site; plan: Plan; state: SiteState; the
     return () => { eng.current?.r.dispose(); };
   }, []);
   useLayoutEffect(() => { if (ok && eng.current) { if (eng.current.look !== theme.look && theme.look) eng.current.setLook(theme.look, theme.main, theme.hi); eng.current.render(state); eng.current.r.getContext().finish(); continueRender(h); } });
-  return <canvas ref={ref} width={1080} height={1920} style={{ position: "absolute", inset: 0, width: 1080, height: 1920 }} />;
+  return <canvas ref={ref} width={CW} height={CH} style={{ position: "absolute", inset: 0, width: CW, height: CH }} />;
 };

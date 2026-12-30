@@ -412,10 +412,13 @@ def affine(cx: float, cy: float, scale: float, rot_deg: float, ax: float, ay: fl
 
 # ---------------- clip video trong khung ----------------
 @lru_cache(maxsize=3)      # clip giải mã sẵn rất nặng (b-roll phủ khung 4s ≈ 750 MB) — chỉ giữ vài clip đang/sắp dùng
-def video_frames(path: str, t_in: float, dur: float, w: int, h: int, fps: int, gray: bool = False) -> np.ndarray:
+def video_frames(path: str, t_in: float, dur: float, w: int, h: int, fps: int, gray: bool = False, tam=None) -> np.ndarray:
     """giải mã một đoạn clip, cắt vừa khung w×h (cover) → mảng uint8 (n, h, w, 3) RGB."""
     import subprocess
     vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps}"
+    if tam:                                      # cắt quanh điểm này (khuôn mặt) thay vì giữa ảnh
+        x, y = (f"'min(max({v}*{a}-{o}/2,0),{a}-{o})'" for v, a, o in ((float(tam[0]), "iw", "ow"), (float(tam[1]), "ih", "oh")))
+        vf = vf.replace(f"crop={w}:{h}", f"crop={w}:{h}:{x}:{y}")
     if gray:
         vf += ",hue=s=0"
     r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t_in:.3f}", "-t", f"{dur + 0.5:.3f}", "-i", path, "-vf", vf,

@@ -121,7 +121,7 @@ _MAT = {
     "vat_goc": "background:rgba(28,30,36,.96);border:0;border-radius:0;clip-path:polygon(0 0,calc(100% - 38px*var(--s)) 0,100% calc(38px*var(--s)),100% 100%,calc(38px*var(--s)) 100%,0 calc(100% - 38px*var(--s)))",
     "vien_thuoc": "border-radius:999px;padding-right:calc(48px*var(--s))",
     "vuong": "border-radius:0;background:rgba(22,24,29,.96)",
-    "hai_lop": "background:#191B21;border-radius:calc(14px*var(--s));overflow:visible;box-shadow:calc(12px*var(--s)) calc(12px*var(--s)) 0 color-mix(in srgb,var(--acc) 50%,#0b0c0f)",
+    "hai_lop": "background:#191B21;border-radius:calc(14px*var(--s));overflow:visible;box-shadow:calc(7px*var(--s)) calc(7px*var(--s)) 0 color-mix(in srgb,var(--acc) 50%,#0b0c0f)",
     "goc_ngoac": "border:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--acc),var(--acc)) 0 0/calc(34px*var(--s)) calc(3px*var(--s)),linear-gradient(var(--acc),var(--acc)) 0 0/calc(3px*var(--s)) calc(34px*var(--s)),"
                  "linear-gradient(var(--acc),var(--acc)) 100% 100%/calc(34px*var(--s)) calc(3px*var(--s)),linear-gradient(var(--acc),var(--acc)) 100% 100%/calc(3px*var(--s)) calc(34px*var(--s)),rgba(255,255,255,.035);background-repeat:no-repeat",
     "net_dut": "background:rgba(255,255,255,.02);border:calc(2.5px*var(--s)) dashed rgba(255,255,255,.36);box-shadow:none",
@@ -171,7 +171,7 @@ VAO = {"troi": "y:60,opacity:0,filter:'blur(10px)'", "trai": "x:-110,opacity:0,f
 # ---------------------------------------------------------------- cách dàn các thẻ: (thụt vào px, bề rộng so với vùng) từng thẻ — thpanel.layer tự co chữ theo bề rộng
 DAN = {"doc": [(0, 1)] * 3, "bac_thang": [(0, .84), (64, .84), (128, .84)], "bac_nguoc": [(128, .84), (64, .84), (0, .84)], "so_le": [(0, .82), (150, .82), (0, .82)],
        "rong_dan": [(0, .78), (0, .88), (0, 1)], "gon_dan": [(0, 1), (0, .88), (0, .78)], "sat": [(0, 1)] * 3, "moc": [(66, 1)] * 3}
-_DAN_CSS = {"sat": ".pc .c1{margin-top:calc(-16px*var(--s))}.pc .c2{margin-top:calc(-32px*var(--s))}",
+_DAN_CSS = {"sat": ".pc .c1{margin-top:calc(-4px*var(--s))}.pc .c2{margin-top:calc(-8px*var(--s))}",
             "moc": ".pc .card{overflow:visible!important;clip-path:none}.pc .card::after{content:'';position:absolute;left:calc(-58px*var(--s));top:50%;width:calc(22px*var(--s));height:calc(22px*var(--s));"
                    "margin-top:calc(-11px*var(--s));border-radius:50%;background:var(--acc)}.pc .card .edge{display:none}.pc .c1::before,.pc .c2::before{content:'';position:absolute;left:calc(-49px*var(--s));bottom:calc(50% + 18px*var(--s));"
                    "width:calc(4px*var(--s));height:calc(100% - 18px*var(--s));background:color-mix(in srgb,var(--acc) 45%,transparent)}"}
@@ -216,8 +216,12 @@ NHOM = {"mau": MAU, "nen": NEN, "chu": CHU, "xep": XEP, "the": THE, "dan": DAN, 
 TEN_NHOM = {"mau": "màu", "nen": "nền", "chu": "chữ động", "xep": "cách xếp chữ", "the": "kiểu thẻ", "dan": "cách dàn thẻ", "vao": "cách thẻ vào", "so_do": "sơ đồ", "ds": "danh sách", "canh": "cảnh vào", "khung": "khung người nói"}
 
 
+# callout trên bản đồ (Motion Maps, clip bản đồ trong Talking Head): khung ảnh, viền, nhãn, ghim, cách vào, dải màu nhãn, mặt thẻ thông tin — số món khớp kit/src/kit/ghim.tsx
+GHIM = {"khung": 8, "vien": 4, "nhan": 6, "huy": 5, "vao": 5, "bang": 8, "the": 8}
+
+
 def dem() -> dict:
-    d = {k: len(v) for k, v in NHOM.items()}
+    d = dict({k: len(v) for k, v in NHOM.items()}, ghim=sum(GHIM.values()))
     return dict(d, tong=sum(d.values()))
 
 
@@ -256,7 +260,45 @@ def _sac(h: str) -> float:
     return colorsys.rgb_to_hsv(*[float(v) for v in N.rgb(h)])[0]
 
 
-def _tao(rnd: random.Random, cu: list[dict]) -> dict:
+def sac_clip(pdir) -> list[float]:
+    """các sắc chủ đạo (0–1) ở vùng đặt chữ của clip quay: phòng tông be / nâu, cây xanh… Chữ nhấn đè lên hình phải khác các sắc này. [] = clip trung tính."""
+    f = next((x for x in sorted((Path(pdir) / "proxy").glob("proxy.*")) if x.suffix in (".mov", ".mp4")), None)
+    if not f:
+        return []
+    try:
+        import cv2
+        import numpy as np
+        c = cv2.VideoCapture(str(f))
+        n, xs = int(c.get(cv2.CAP_PROP_FRAME_COUNT)), []
+        for i in range(8):
+            c.set(cv2.CAP_PROP_POS_FRAMES, int(n * (i + .5) / 8))
+            ok, im = c.read()
+            if ok:
+                xs.append(cv2.cvtColor(cv2.resize(im[int(im.shape[0] * .35):int(im.shape[0] * .9)], (64, 64), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.float32))
+        c.release()
+        a = np.concatenate(xs)
+        w = a[:, 1] / 255 * (a[:, 2] / 255)
+        if w.mean() < .04:
+            return []
+        h = np.histogram(a[:, 0] / 180, bins=36, range=(0, 1), weights=w)[0] / w.sum()
+        g = sum(np.roll(h, k) for k in (-2, -1, 0, 1, 2))          # phần màu nằm trong ±25° quanh mỗi sắc
+        out: list[float] = []
+        for i in np.argsort(-g):
+            s = (i + .5) / 36
+            if g[i] >= (.38 if out else .28) and all(min(abs(s - x), 1 - abs(s - x)) > .14 for x in out):
+                out.append(round(float(s), 3))
+        return out[:2]
+    except Exception:
+        return []
+
+
+def _chim(mau: str, sac) -> bool:
+    """màu nhấn trùng tông với clip → chữ chìm vào hình."""
+    m = _sac(MAU[mau]["acc"])
+    return any(min(abs(m - s), 1 - abs(m - s)) < .1 for s in sac or [])
+
+
+def _tao(rnd: random.Random, cu: list[dict], sac: list | None = None) -> dict:
     """một bộ mới: mỗi nhóm lấy món LÂU chưa dùng nhất, rồi trong nhiều bộ thử chọn bộ khác các bộ gần đây nhất."""
     dung = {k: [x for b in cu[-60:] for x in (b[k] if k == "nen" else [b[k]])] for k in NHOM}
 
@@ -268,7 +310,7 @@ def _tao(rnd: random.Random, cu: list[dict]) -> dict:
     for _ in range(40):
         toi = rut("nen", lambda x: NEN[x]["tong"] == "toi")
         toi2 = rut("nen", lambda x: NEN[x]["tong"] == "toi" and NEN[x]["net"] != NEN[toi]["net"])
-        b = {k: rut(k) for k in NHOM if k != "nen"}
+        b = {k: rut(k, (lambda x: not _chim(x, sac)) if k == "mau" else None) for k in NHOM if k != "nen"}
         b["nen"] = [toi, toi2, rut("nen", lambda x: NEN[x]["tong"] == "sang")]
         d = max([giong(b, x) * (1 if i == 0 else .8) for i, x in enumerate(reversed(cu[-4:]))] or [0])
         for x in cu[-3:]:                     # màu nhấn phải khác hẳn sắc với 3 bộ gần nhất
@@ -276,7 +318,23 @@ def _tao(rnd: random.Random, cu: list[dict]) -> dict:
             d += .25 if min(s, 1 - s) < .08 else 0
         if best is None or d < best[0]:
             best = (d, b)
+    g = [ghim_cua(x) for x in cu[-8:]]         # callout bản đồ: từng phần lấy món lâu chưa dùng nhất; chưa có lịch sử → mẫu gốc (số 0)
+    best[1]["ghim"] = {k: rnd.choice([i for i in range(n) if i not in [x[k] for x in g][-(n - 1):]]) if g else 0 for k, n in GHIM.items()}
     return best[1]
+
+
+def ghim_cua(b: dict) -> dict:
+    """bộ callout bản đồ của một bộ kiểu; bộ chọn từ trước khi có nhóm này → suy ra cố định từ chính bộ đó (dựng lại không đổi)."""
+    g = b.get("ghim") if isinstance(b.get("ghim"), dict) else {}
+    r = random.Random(json.dumps({k: b.get(k) for k in NHOM}, sort_keys=True, ensure_ascii=False))
+    d = {k: r.randrange(n) for k, n in GHIM.items()}
+    return {k: g[k] if isinstance(g.get(k), int) and 0 <= g[k] < GHIM[k] else d[k] for k in GHIM}
+
+
+def ban_cu(pdir) -> bool:
+    """dự án đã xuất phim trước khi có bộ callout + cụm chữ mới (3.1.6) → giữ nguyên diện mạo đã chốt."""
+    b = _doc(pdir).get("bo")
+    return not hop_le(b) or ("ghim" not in b and _da_xuat(Path(pdir)))
 
 
 def hop_le(b) -> bool:
@@ -288,7 +346,12 @@ def hop_le(b) -> bool:
 
 def _da_xuat(pdir: Path) -> bool:
     """dự án đã xuất phim mà chưa có bộ kiểu = làm bằng bản app cũ → giữ nguyên diện mạo đã chốt."""
-    return any((pdir / d).exists() and any((pdir / d).rglob("*.mp4")) for d in ("renders", "exports", "output", "out"))
+    return any((pdir / d).exists() and any((pdir / d).rglob("*.mp4")) for d in ("renders", "exports", "output", "out", "versions", "review/versions"))      # versions = Text to Video / Voice to Motion, review/versions = Review
+
+
+def du_an_moi(pdir) -> bool:
+    """dự án làm bằng bản app có kho kiểu (đã có bộ kiểu, hoặc chưa xuất phim nào)."""
+    return bool(_doc(Path(pdir))) or not _da_xuat(Path(pdir))
 
 
 def _ghi(p: Path, d) -> None:
@@ -309,10 +372,28 @@ def _doc(pdir) -> dict:
         return {}
 
 
+def bo_cua(pdir) -> dict | None:
+    """bộ kiểu đã chọn của dự án (None = chưa có)."""
+    b = _doc(pdir).get("bo")
+    return b if hop_le(b) else None
+
+
 def mau_cua(pdir) -> str:
     """màu nhấn của bộ kiểu ĐÃ chọn cho dự án ("" = dự án cũ, chưa có bộ kiểu)."""
     b = _doc(pdir).get("bo")
     return MAU[b["mau"]]["acc"] if hop_le(b) else ""
+
+
+def ghi_mau_map(pdir, ra) -> None:
+    """màu chữ tiêu đề cho bản đồ (Motion Maps, clip bản đồ của Talking Head): mau.json cho kit/src/lib.tsx. Dự án bản cũ → giữ vàng + cách xếp cũ."""
+    b = _doc(pdir).get("bo")
+    d = {"cu": True}
+    if not ban_cu(pdir):
+        a = MAU[b["mau"]]["acc"]
+        r, g, u = (int(a[i:i + 2], 16) for i in (1, 3, 5))
+        d = {"acc": a, "grad": "linear-gradient(180deg, " + ", ".join(f"{c} {max(6, round(p * 100))}%" for p, c in N.grad(b["mau"])) + ")", "glow": f"rgba({r},{g},{u},0.5)", "ghim": ghim_cua(b)}
+    Path(ra).parent.mkdir(parents=True, exist_ok=True)
+    Path(ra).write_text(json.dumps(d), encoding="utf-8")
 
 
 def chon(pdir, loi: str = "", skill: str = "") -> dict | None:
@@ -330,14 +411,17 @@ def chon(pdir, loi: str = "", skill: str = "") -> dict | None:
     giu, moi = v.get("cho") == "cu" or xin_cu(loi), v.get("cho") == "moi"
     luot = h[-1].get("luot", 1) if h else 0
     lien = next((i for i, x in enumerate(reversed(h)) if x["bo"] != h[-1]["bo"]), len(h)) if h else 0
+    sac = sac_clip(pdir) if skill == "talking-head-style" else None
     if h and not moi and (giu or lien < min(luot, LIEN)):
         bo, sl = h[-1]["bo"], luot
+        if not giu and _chim(bo["mau"], sac):      # giữ kiểu, chỉ đổi màu nhấn cho nổi khỏi clip này
+            bo = dict(bo, mau=_tao(rnd, [h[-1]["bo"]], sac)["mau"])
     else:
         ds = []
         for x in h:
             if not ds or ds[-1] != x["bo"]:
                 ds.append(x["bo"])
-        bo, sl = _tao(rnd, ds), rnd.choice((1, 1, 2, 2, 3))
+        bo, sl = _tao(rnd, ds, sac), rnd.choice((1, 1, 2, 2, 3))
     h.append({"pid": me, "t": round(time.time()), "skill": skill, "luot": sl, "giu": giu, "bo": bo})
     _ghi(pdir / "kieu.json", {"bo": bo, "giu": giu})
     _ghi(SO(), h[-200:])
@@ -430,10 +514,11 @@ def prompt_block(style: str, pdir) -> str:
                 if not f.exists():
                     ok, b = cv2.imencode(".jpg", (N.ve(n, bo["mau"], 1080, 1920)[..., ::-1] * 255).astype("uint8"), [cv2.IMWRITE_JPEG_QUALITY, 93])
                     f.write_bytes(b.tobytes())
+            ghi_mau_map(pdir, Path(pdir) / "kho" / "mau.json")          # new_project.py chép vào src/ của bộ dựng
         except Exception:
             pass
-        s += (f"Motion Maps: bộ này CHỈ áp cho chữ tiêu đề / số nhấn (thêm vào GRADS của lib.tsx: linear-gradient(180deg, {', '.join(c for _, c in N.grad(bo['mau']))})) và nền các cảnh motion graphic "
-              "toàn màn (ảnh vẽ sẵn kho/nen_1.jpg, kho/nen_2.jpg trong thư mục dự án → chép vào rmap/public, đổi nhau giữa các cảnh). GIỮ NGUYÊN luật đã duyệt: thẻ / callout / viền khoanh theo màu chủ đầu tư, "
+        s += (f"Motion Maps: bộ này CHỈ áp cho chữ tiêu đề / số nhấn (app ĐÃ ghi sẵn vào src/mau.json: để grad gold / mặc định là ra đúng màu của video; muốn vàng thật thì grad vang; KHÔNG tự sửa GRADS) và nền các cảnh motion graphic "
+              "toàn màn (ảnh vẽ sẵn kho/nen_1.jpg, kho/nen_2.jpg trong thư mục dự án → chép vào rmap/public, đổi nhau giữa các cảnh). Callout + thẻ thông tin cũng đã có kiểu và màu sẵn cho video này (src/mau.json, bộ ghim kit/ghim.tsx tự đọc; không tự vẽ callout khác). GIỮ NGUYÊN luật đã duyệt: viền khoanh dự án theo màu chủ đầu tư, "
               "tuyến đường màu vàng, ảnh vệ tinh, nước, cây và ban ngày của kiểu 3D giữ màu thật.\n")
     if style == "review-editor":
         s += f"Review: ghi \"accent\": \"{m['acc']}\" vào edit.json.\n"
@@ -484,6 +569,16 @@ def _den(v: str) -> str:
     return ",".join(f"{k}:{d[k]}" for k in re.findall(r"(\w+):", v) if k in d)
 
 
+# chữ tô chuyển sắc có hộp nền rộng hơn mực (chừa chỗ cho dấu) → bộ kiểm HyperFrames tưởng hộp đó che dòng bên cạnh rồi chặn xuất.
+# Đánh dấu đúng những chữ chỉ chạm HỘP của chữ chuyển sắc khác; mực đè mực thật đã có do_khoi.js ("chữ đè chữ") bắt.
+_CHONG_HOP = ("{const CH=()=>{const S=document.querySelector(sel);if(!S)return;const E=[...S.querySelectorAll('*')].filter(e=>!e.closest('svg')),"
+              "G=E.filter(e=>{const c=getComputedStyle(e);return (c.webkitBackgroundClip||c.backgroundClip)=='text'&&c.backgroundImage!='none'}).map(e=>[e,e.getBoundingClientRect()]);if(!G.length)return;"
+              "for(const e of E){if(![...e.childNodes].some(n=>n.nodeType==3&&n.data.trim())&&!e.matches('.w,.ktc,.kch'))continue;const r=e.getBoundingClientRect();"
+              "if(G.some(([g,b])=>g!==e&&!g.contains(e)&&!e.contains(g)&&r.left<b.right+24&&r.right>b.left-24&&r.top<b.bottom+40&&r.bottom>b.top-40))"
+              "for(let p=e;p&&p!==S;p=p.parentElement){p.setAttribute('data-layout-allow-occlusion','');if(p.parentElement&&p.parentElement.textContent!==p.textContent)break}}};"
+              "CH();document.fonts.ready.then(CH);setTimeout(CH,80)}")
+
+
 def ap(L: dict, sc: dict, W: int, H: int, D: float) -> dict:
     """lớp html của một cảnh (mg2.layer) → cùng cảnh đó theo bộ kiểu sc["kk"]. Cảnh không thuộc bộ tối giản / thẻ pip thì chỉ đổi màu nhấn."""
     kk = sc.get("kk")
@@ -532,7 +627,7 @@ def ap(L: dict, sc: dict, W: int, H: int, D: float) -> dict:
         js, n = _WISLAM.subn(lambda m: js_chu(kk["chu"]), js)
         if 'class="mz paper' in html and kk["xep"].endswith(".khoi"):      # nền sáng: khối sau chữ là thẻ trắng nổi, không phủ màu nhạt (chữ đỏ trên hồng = bệt)
             add += ".mz .ttl{background:#fff!important;box-shadow:0 0 0 calc(24px*var(--s)) #fff,0 calc(30px*var(--s)) calc(64px*var(--s)) calc(20px*var(--s)) rgba(24,28,50,.15)}"
-        if W > H and not sc.get("khung") and "class=l3" in html.replace('"', "") and "class=tbx" in html.replace('"', ""):
+        if W > H and not sc.get("khung") and not sc.get("_onmedia") and "class=l3" in html.replace('"', "") and "class=tbx" in html.replace('"', ""):
             add += ".mz .tbx{margin-top:-11%}"                  # khung ngang toàn màn: tiêu đề 3 dòng từng lấn xuống dải phụ đề
         from .minimal import do_js, sat_js
         for q_ in () if sc.get("khung") or not sat_js(sc) else ("const q=s=>{const n=document.querySelectorAll(sel+' '+s);return n.length>1?n:n[0]};", "const q=s=>document.querySelector(sel+' '+s);"):
@@ -553,4 +648,4 @@ def ap(L: dict, sc: dict, W: int, H: int, D: float) -> dict:
             js = js.replace("{clipPath:'none',filter:'none'}", "{filter:'none'}")
             if "clipPath" in VAO[kk["vao"]]:
                 js = js.replace(VAO[kk["vao"]], VAO["troi"]).replace(_den(VAO[kk["vao"]]), _den(VAO["troi"]))
-    return dict(L, html=html, css=css + add, js=js)
+    return dict(L, html=html, css=css + add, js=js + _CHONG_HOP)

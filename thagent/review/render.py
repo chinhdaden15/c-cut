@@ -390,7 +390,7 @@ def check_output(out: Path, edit: dict, fmt: str, samples, pdir=None, spots=None
 
     class _TL:   # QA chữ dùng chung của Voice to Motion (bỏ tương phản: nền là footage, chữ đã có viền)
         pass
-    tl = _TL(); tl.W, tl.H = W, H; tl.safe = (60, 150, 1020, 1600) if fmt == "9x16" else (90, 70, 1830, 1000)
+    tl = _TL(); tl.W, tl.H, tl.base = W, H, pdir; tl.safe = (60, 150, 1020, 1600) if fmt == "9x16" else (90, 70, 1830, 1000)
     for lv, msg in Q.frames(tl, [(t, b) for t, b, _ in samples]) if samples else []:
         if "tương phản" in msg:
             continue

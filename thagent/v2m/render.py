@@ -592,6 +592,29 @@ def transition_overlay(tl: Timeline, frame: np.ndarray, t: float):
                 frame[:, x0:] = col
 
 
+def _quang(dst: np.ndarray, al: np.ndarray, op: float, nhoe: bool):
+    """làm dịu nền ĐÚNG CHỖ sau chữ / hình: quầng mềm ôm theo hình chữ, chỉ hạ sáng nơi nền còn sáng quá (nền tối sẵn thì không đụng).
+    nhoe: làm nhoè nền dưới phụ đề (nhãn địa danh in sẵn trên bản đồ không chen vào phụ đề)."""
+    H, W = al.shape
+    k = max(W, H) // 240
+    w, h = W // k, H // k
+    a = (cv2.resize(al, (w, h), interpolation=cv2.INTER_AREA) > 40).astype(np.float32)
+    r = max(3, round(min(w, h) * .035)) | 1
+    s = cv2.GaussianBlur(cv2.dilate(a, np.ones((r, r), np.uint8)), (0, 0), min(w, h) * .05)
+    s = np.clip(s * 1.3, 0, 1) * op
+    if s.max() < .02:
+        return
+    nho = cv2.resize(dst, (w, h), interpolation=cv2.INTER_AREA)
+    mem = cv2.GaussianBlur(nho, (0, 0), min(w, h) * .03)
+    sang = cv2.GaussianBlur(nho.max(2), (0, 0), min(w, h) * .06)
+    f = cv2.resize(1 - s * (1 - np.clip(.25 / np.maximum(sang, .05), .28, 1)), (W, H), interpolation=cv2.INTER_LINEAR)[..., None]
+    if nhoe:
+        b = cv2.resize(np.clip(s * 1.3, 0, 1), (W, H), interpolation=cv2.INTER_LINEAR)[..., None]
+        dst *= 1 - b
+        dst += cv2.resize(mem, (W, H), interpolation=cv2.INTER_LINEAR) * b
+    dst *= f
+
+
 def _fx_transition(tl, frame, t, cut, typ, tr):
     """chuyển cảnh kiểu video ngắn hiện đại (áp lên khung đã dựng, đỉnh đúng điểm cắt):
     zoom   — phóng nhanh vào điểm cắt rồi bung ra ở cảnh mới, nhoè chuyển động + loé sáng nhẹ;
@@ -652,6 +675,14 @@ def _basemap_level(src: str, lv: float, dim: float) -> np.ndarray:
     if dim:
         spr = spr * np.array([1 - dim] * 3 + [1.0], np.float32)
     return spr
+
+
+@lru_cache(maxsize=8)
+def _nhan_map(src: str) -> tuple:
+    try:
+        return tuple(tuple(q) for q in json.loads(Path(src).with_suffix(".json").read_text(encoding="utf-8")).get("nhan") or [])
+    except (OSError, ValueError):
+        return ()
 
 
 def _fmt_num(v: float, dec: int, group: bool = True) -> str:
@@ -851,11 +882,43 @@ class Renderer:
         r0, r1 = rows[0], rows[-1] + 1
         cols = np.flatnonzero(al[r0:r1].max(0))
         c0, c1 = cols[0], cols[-1] + 1
+        nen = self._nen_quang(t_abs)
+        if nen:
+            _quang(dst, al, float(o.get("opacity", 1)), nen == "map" and str(o["id"]).startswith("_bk_top"))
         g = fr[r0:r1, c0:c1].astype(np.float32) * (1 / 255.0)
         a = g[..., 3:4] * float(o.get("opacity", 1))
         sub = dst[r0:r1, c0:c1]
         sub *= (1 - a)
         sub += g[..., :3] * a
+
+    def _xoa_nhan(self, dst, o, cam, cho):
+        """nhãn địa danh in sẵn trên bản đồ mà chạm chữ của video → nhoè TRỌN nhãn đó (không để thò nửa chữ ra ngoài).
+        cho(x0, y0, x1, y1) → mức xoá 0–1 của nhãn đang nằm ở khung đó."""
+        H, W = dst.shape[:2]
+        k = min(W, H) / 1080
+        for q in _nhan_map(self.tl.path(str(o["src"]))):
+            ds = [world_to_screen(self.tl, cam, o["x"] + (u - .5) * o["w"], o["y"] + (v - .5) * o["h"]) for u in (q[0], q[2]) for v in (q[1], q[3])]
+            x0, y0, x1, y1 = min(p[0] for p in ds), min(p[1] for p in ds), max(p[0] for p in ds), max(p[1] for p in ds)
+            if x1 <= 0 or y1 <= 0 or x0 >= W or y0 >= H or (muc := cho(x0, y0, x1, y1)) < .02:
+                continue
+            g, m = 12 * k, int(60 * k)
+            a0, c0, a1, c1 = max(0, int(x0) - m), max(0, int(y0) - m), min(W, int(x1) + m), min(H, int(y1) + m)
+            v = dst[c0:c1, a0:a1]
+            if min(v.shape[:2]) < 8:
+                continue
+            al = np.zeros(v.shape[:2], np.float32)
+            al[max(0, int(y0 - g) - c0):max(0, int(y1 + g) - c0), max(0, int(x0 - g) - a0):max(0, int(x1 + g) - a0)] = 1
+            al = cv2.GaussianBlur(al, (0, 0), 6 * k)[..., None] * muc
+            v[:] = v * (1 - al) + cv2.GaussianBlur(cv2.erode(v, np.ones((max(3, int(9 * k)) | 1,) * 2, np.uint8)), (0, 0), 14 * k) * al      # erode: nét chữ sáng tan vào nền
+
+    def _nen_quang(self, t: float) -> str:
+        """đang có ảnh / video nền sáng ("anh") hoặc bản đồ ("map") của video mới → quanh chữ cần quầng dịu."""
+        ds = getattr(self, "_ds_quang", None)
+        if ds is None:
+            os_ = list(self.tl.objs.values())
+            moi = any(o.get("quang") for o in os_)
+            ds = self._ds_quang = [("anh" if o.get("quang") else "map", *o["_vis"]) for o in os_ if o.get("quang") or (moi and o["type"] == "basemap")]
+        return next((k for k, a, b in ds if a <= t < b), "")
 
     def draw_obj(self, dst, p, p0, t, cam, cam0):
         tl = self.tl
@@ -883,7 +946,7 @@ class Renderer:
         if blur > 1:   # nhòe khi đang vào/ra: dồn theo hướng trượt (dọc nếu không rõ hướng)
             bv = (bv[0], bv[1] + blur) if abs(bv[0]) < 1 else (bv[0] + math.copysign(blur, bv[0]), bv[1])
         scale = p["scale"] * dsc * (1.0 if p.get("fixed") else z)
-        upright = p.get("fixed") or p["type"] in ("text", "counter", "callout", "routelabel", "icon", "list", "halo")
+        upright = p.get("fixed") or p["type"] in ("text", "counter", "cum", "callout", "routelabel", "icon", "list", "halo")
         rot = p["rot"] - (0.0 if upright else crot)      # camera xoay: nền + hình học xoay, chữ/nhãn vẫn thẳng
         if p.get("inside") and p["type"] == "text" and not screen:   # tên lãnh thổ phải nằm trong lãnh thổ đó
             fit = self._fit_inside(p, sx, sy, scale, cam)
@@ -1178,7 +1241,7 @@ class Renderer:
         D.place(dst, _clip(spr, clip), M, op, bv)
         if p.get("id") and op > 0.3 and (p.get("stroke") or p.get("fill")) and abs(rot) < 3:
             self.boxes.append({"id": p["id"], "kind": "shape", "box": (sx - w * scale / 2, sy - h * scale / 2, sx + w * scale / 2, sy + h * scale / 2),
-                               "op": op})
+                               "op": op, "dac": bool(p.get("fill")) and op > 0.6})
 
     def d_circle(self, dst, p, sx, sy, scale, rot, op, bv, clip, t, cam):
         qs = _q(scale, 0.05)
@@ -1198,6 +1261,16 @@ class Renderer:
         spr = _basemap_level(src, round(lv, 4), float(p.get("dim", 0)))
         M = D.affine(sx, sy, k / lv, rot, iw * lv / 2, ih * lv / 2)
         D.place(dst, spr, M, op, bv)
+        if op > .5 and _nhan_map(src):                        # nhãn nằm trong dải phụ đề hoặc bị mép khung cắt ngang chữ: bỏ hẳn
+            from .layout import Frame, fmt_of
+            W, H = self.tl.W, self.tl.H
+            z = Frame(fmt_of(W, H)).zone("caption") if any(str(i).startswith("_bk_") for i in self.tl.objs) else None
+            def cho(x0, y0, x1, y1):
+                if z and x1 > z[0] - 10 and x0 < z[2] + 10 and y1 > z[1] - 10 and y0 < z[3] + 10:
+                    return 1.0
+                th = max(0, min(x1, W) - max(x0, 0)) * max(0, min(y1, H) - max(y0, 0)) / max((x1 - x0) * (y1 - y0), 1)
+                return min(1.0, max(0.0, (1 - th) / .12))
+            self._xoa_nhan(dst, {**p, "src": p["src"]}, cam, cho)
 
     def d_image(self, dst, p, sx, sy, scale, rot, op, bv, clip, t, cam):
         if p.get("_logodim"):                          # lớp làm tối toàn khung (logo reveal): nhân thẳng lên khung, không ghép sprite
@@ -1240,7 +1313,7 @@ class Renderer:
         span = self.tl.objs[p["id"]]["_vis"][1] - v0 if p.get("id") in self.tl.objs else 5
         rate = float(p.get("rate", 1.0))
         span = min(span, self.tl.duration - v0 + 0.5) * rate
-        fr = D.video_frames(self.tl.path(p["src"]), float(p.get("in", 0)), round(span, 2), w, h, self.tl.fps, bool(p.get("gray", False)))
+        fr = D.video_frames(self.tl.path(p["src"]), float(p.get("in", 0)), round(span, 2), w, h, self.tl.fps, bool(p.get("gray", False)), tuple(p["tam"]) if p.get("tam") else None)
         i = min(max(int((t - v0) * rate * self.tl.fps), 0), len(fr) - 1)
         m, sh, pad = D.frame_mask(w, h, float(p.get("r", 24)), float(p.get("shadow", 0.35)))
         spr = sh.copy()
@@ -1405,6 +1478,41 @@ class Renderer:
         txt = p.get("prefix", "") + _fmt_num(v, int(p.get("decimals", 0)), p.get("group", True)) + p.get("suffix", "")
         q = {**p, "text": txt, "type": "text"}
         self.d_text(dst, q, sx, sy, scale, rot, op, bv, clip, t, cam)
+
+    def _cum(self, p):
+        from ..cum_chu import cum
+        main, cuoi = p.get("main", ""), ""
+        if p.get("dich") is not None:
+            f = lambda v: p.get("prefix", "") + _fmt_num(v, int(p.get("decimals", 0)), p.get("group", True)) + p.get("suffix", "")
+            main, cuoi = f(float(p.get("value", 0))), f(float(p["dich"]))
+        return (*cum(main, p.get("dan", ""), p.get("phu", ""), int(p.get("size", 96)), p.get("mau", "gold"), float(p.get("max_w", 0)), p.get("don_vi", ""), cuoi)[:2], cuoi or main)
+
+    def hop_cum(self, p, sx=None, sy=None, scale=1.0):
+        """khung mực của cụm chữ trên khung hình."""
+        _, (x0, y0, x1, y1), _ = self._cum(p)
+        w, h = (x1 - x0) * scale, (y1 - y0) * scale
+        sx, sy = p.get("x", 0) if sx is None else sx, p.get("y", 0) if sy is None else sy
+        l = sx if p.get("anchor") == "left" else sx - w / 2
+        return l, sy - h / 2, l + w, sy + h / 2
+
+    def d_cum(self, dst, p, sx, sy, scale, rot, op, bv, clip, t, cam):
+        """cụm chữ chung của app (thagent/cum_chu.py): dòng dẫn sát chữ chính gradient; value → số chạy, bố cục giữ theo số cuối."""
+        spr, (x0, y0, x1, y1), chu = self._cum(p)
+        b = self.hop_cum(p, sx, sy, scale)
+        nen = self._nen_quang(t) if p.get("space") == "screen" and op > .02 else ""
+        if nen:                                                # tiêu đề đè trên bản đồ / ảnh: dịu nền, nhoè nhãn địa danh nằm dưới chữ
+            al = np.zeros(dst.shape[:2], np.uint8)
+            al[max(0, int(b[1])):max(0, int(b[3])), max(0, int(b[0])):max(0, int(b[2]))] = 255
+            if nen == "map":
+                h = 20 * min(dst.shape[:2]) / 1080
+                for o in self.tl.objs.values():
+                    if o["type"] == "basemap" and o["_vis"][0] <= t < o["_vis"][1]:
+                        self._xoa_nhan(dst, o, cam, lambda x0, y0, x1, y1: op if x1 > b[0] - h and x0 < b[2] + h and y1 > b[1] - h and y0 < b[3] + h else 0)
+            _quang(dst, al, op, nen == "map")
+        D.place(dst, _clip(spr, clip), D.affine((b[0] + b[2]) / 2, sy, scale, rot, (x0 + x1) / 2, (y0 + y1) / 2), op, bv)
+        if op > .05:
+            self.boxes.append({"id": self.cur_id, "kind": "text", "box": b, "op": op, "contrast": 4.5, "px": int(p.get("size", 96)) * scale, "text": chu[:30],
+                               "fixed_screen": p.get("space") == "screen"})
 
     def d_progress(self, dst, p, sx, sy, scale, rot, op, bv, clip, t, cam):
         th = self.tl.theme

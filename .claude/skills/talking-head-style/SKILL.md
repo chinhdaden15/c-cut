@@ -1,6 +1,6 @@
 ---
 name: talking-head-style
-version: 1.7.9
+version: 1.7.10
 description: Phong cách dựng video Talking Head “Talking Head Style” (mọi lĩnh vực, tiếng Việt, dọc 9:16) đã được người dùng duyệt — theo mẫu talking head Remotion đã duyệt: nền tối, chữ gradient kiểu Motion Maps, người nói thu vào ô góc nhường chỗ thẻ to hiện lần lượt, phụ đề từ khoá gradient vàng, bản đồ vệ tinh Motion Maps khi nói về dự án BĐS, tiêu đề chữ dẫn nghiêng + chữ chính gradient, xếp lớp sau đầu/trước ngực, icon nét trắng phẳng, Motion Graphics bố cục + chuyển động ~10s/cảnh, SFX tiết chế, preflight trước render. Dùng khi người dùng chọn “Talking Head Style”, nói “dựng theo Talking Head Style”, “dựng video talking head như bản B.TA”, hoặc đưa video người nói vào app và muốn dựng full. Bản chuẩn hiện hành: mẫu đã duyệt (ô người nói chữ nhật + thẻ pip, cảnh m_*, chữ 2 tầng, khung hình yên không zoom) — không callout kính / icon 3D / chữ khổng lồ / loé trắng.
 ---
 
@@ -52,11 +52,20 @@ nền tối (đen / xanh đen); CHỮ (chốt 2026-12-10): chữ chính ANTON IN
   - Cảnh thẻ KẾT THÚC trước khung pip 16 frame.
   - Mỗi khung pip ≥ 3 s. Xen với toàn khung, đổi ô dọc ↔ ngang / góc phải ↔ trái giữa các đoạn như mẫu.
 - **Nói về DỰ ÁN BĐS / vị trí / hướng / khoảng cách → bản đồ vệ tinh Motion Maps** (không dùng hàng icon thay bản đồ):
-  - Lệnh: `python -m thagent.motion_maps clip <pdir> spec.json <pdir>/assets_web/map_x.mp4 [--still=f1,f2]` (composition `MapClip`).
+  - Lệnh: `python -m thagent.motion_maps clip <pdir> spec.json <pdir>/assets_web/map_x.mp4 [--still=f1,f2]` (composition `MapClip`, spec: skill motion-maps §5b).
+  - App TỰ chừa chỗ cho người nói: video dọc = ô người nói nằm thấp, bản đồ + callout ở trên; video ngang = ô dọc bên trái, bản đồ bên phải (nền bản đồ vẫn kín khung). Không tự đặt `plan.layouts` cho các cảnh này. Ảnh tĩnh `--still` không có ô người nói: vùng trống ở giữa-dưới (dọc) hoặc bên trái (ngang) là chỗ của ô.
+  - **Sale bất động sản nói gì → dựng nấy** (mỗi ý một clip 4–8 s, vào đúng lúc nói):
+    - vị trí, "cách X bao nhiêu phút" → `tuyen` (đường đi thật + phút, km tự tính) + `pins` điểm đến kèm `anh` ẢNH THẬT;
+    - tiện ích quanh dự án (trường, chợ, bệnh viện, ga, công viên) → `pins` có `anh` + `dan`, hiện lần lượt theo lời, tối đa 2 khung ảnh cùng lúc;
+    - toà nhà, số tầng, mặt bằng tầng, căn hộ, hồ bơi / tiện ích nội khu → CLIP 3D (dưới).
+  - **Clip 3D** (toà mọc lên, mở tầng, vào căn, tiện ích nội khu, ngày → đêm): CHỈ khi có MẶT BẰNG TẦNG THẬT, luôn có dòng "Mô hình 3D minh hoạ".
+    Tự đi tìm mặt bằng + dựng dữ liệu theo `../motion-maps/references/3d/du-lieu.md` §2–3 và viết `video.json` theo `khuon.md` (không `loi`, `dai` = độ dài clip 6–25 s, chỉ các cảnh khớp lời đang nói) →
+    `.venv/bin/python {pdir}/rmap/tools/m3d.py kiem video.json` → `… m3d.py chot video.json --clip` → `.venv/bin/python -m thagent.motion_maps clip3d <pdir> <pdir>/assets_web/khu3d.mp4 --still=…` (Read ảnh) → chạy lại không `--still` để dựng.
+    Một clip 3D dùng cho nhiều lúc nói: nhiều cảnh `clip` cùng `src`, khác `in` (giây bắt đầu trong clip). Không có mặt bằng → bản đồ 2D + ảnh thật, ghi đã tìm ở đâu.
   - Nội dung: ranh lô dò sát mép đất; SÔNG / RẠCH TÔ XANH cả mặt nước thật (`waters`, polygon OSM natural=water, loang ra đúng lúc nói); tuyến đường vẽ dần; mũi tên hướng vàng; nhãn viên kính; tiêu đề `{script, big, sub}` gradient.
   - Toạ độ, sông, đường lấy từ OSM. Công trình chưa có trên OSM (còn quy hoạch) → KHÔNG cắm ghim đoán; chỉ mũi tên hướng theo lời nói.
   - Ảnh vệ tinh: `rmap/tools/plate.py` (skill motion-maps §4).
-  - Chèn: `plan.mg2` `{"kind": "clip", "src": "<tuyệt đối>.mp4", "start", "end"}` (4–7 s). Xem ảnh tĩnh từng pha trước khi dựng.
+  - Chèn: `plan.mg2` `{"kind": "clip", "src": "<tuyệt đối>.mp4", "start", "end"}` (4–8 s; `"in"` = giây bắt đầu trong clip). Xem ảnh tĩnh từng pha trước khi dựng.
 - **Chủ đề khác:** animation / motion diễn tả đúng lời (cảnh m_* tối giản, chữ động) — không chèn bản đồ.
 - **Phụ đề**: chữ trắng đậm viền tối mảnh, chữ vừa nói bật vào; TỪ KHOÁ tô gradient vàng.
   - Đánh dấu trong `phude.json`: `"đều *hướng sông*"`; từ khoá liền nhau chung một miếng.

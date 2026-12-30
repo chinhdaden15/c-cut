@@ -41,3 +41,7 @@ Nguồn: video El Niño (2026-12-11) — các lỗi dưới đây đều đã l�
   (id có tiền tố theo clip). Thấy chữ nhấn rỗng → báo lỗi kit, không lách.
 - `m_object` CÓ ẢNH ở khổ 16:9: Chrome vẽ bóng ma chữ chính cắt ở góc trên trái. Khổ ngang dùng `m_title` không ảnh
   (`if K.V: m_object … else: m_title …`) cho tới khi sửa gốc.
+
+## Đầu cảnh và nét trang trí (30/12/2026, app chặn xuất)
+- 0,7 giây đầu cảnh phải có chữ hoặc hình thật: cho chữ khoá / vật chính hiện ngay từ giây 0 của lớp (`tl.fromTo(..., 0)`), chi tiết mới chờ từ khoá. Không để cảnh chỉ còn nền chờ lời.
+- Đường lượn, sợi chỉ, sóng trang trí KHÔNG chạy cắt qua chữ hay thẻ, kể cả lúc chữ đang trôi đi: đặt ở dải riêng, hoặc nằm hẳn phía sau với `opacity` ≤ 0.3.

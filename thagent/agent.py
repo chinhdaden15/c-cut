@@ -29,6 +29,7 @@ Dữ liệu đã có: {pdir}/project.json (nguồn, transcript), {pdir}/work/tra
 QUY TẮC TỐC ĐỘ (bắt buộc — mục tiêu clip 1 phút xong trong ~10 phút):
 - KHÔNG đọc/tham khảo dự án khác trong projects/ (mọi mẫu cần dùng nằm ở .claude/skills/{style}/reference/).
 - Gõ lệnh python ĐÚNG dạng `.venv/bin/python ...` (PYTHONPATH app đã cài sẵn): KHÔNG thêm tiền tố biến môi trường, KHÔNG `cd`, KHÔNG nối lệnh bằng && ; | — nếu không lệnh sẽ bị chặn quyền.
+- SỬA TỆP bằng công cụ Edit (nhiều chỗ thì gọi nhiều Edit trong cùng một lượt) hoặc Write cả tệp; KHÔNG sửa bằng heredoc (`<<`), `sed -i`, `perl`, nối lệnh — sẽ bị chặn, tốn lượt.
 - Tải ảnh CHỈ bằng `.venv/bin/python -m thagent.tools img ...` (không dùng curl/wget/python -c). Lệnh báo LỖI “không phải ảnh” → chọn link ảnh khác.
 - KHÔNG tự viết script phụ (_where.py, frames.py, fix_asr.py, fetch_imgs.py...). Dùng lệnh có sẵn:
     .venv/bin/python -m thagent.tools where {pid}            đường dẫn, thời lượng
@@ -90,6 +91,8 @@ GHÉP NHIỀU ĐOẠN (chỉ khi app yêu cầu viết edl.json — dự án g�
    Cảnh đồ hoạ m_* / bản đồ / clip đặt trên lúc người nói đang nói: app TỰ thu người vào ô và xếp đồ hoạ vào vùng bên cạnh — cứ viết cảnh như thường, chữ ngắn gọn (≤ 4 mục, mỗi mục ≤ 3 từ) cho to rõ trong vùng đó. Ảnh minh hoạ cắt từ clip (c_*) chỉ là cận cảnh VẬT, không có mặt người nói (preflight lỗi).
    MỞ ĐẦU & KẾT (bắt buộc, app kiểm): đoạn mở đầu (hook = câu nói đầu, 2–6s) và đoạn kết (khoảng CTA ~5s cuối; câu cuối bắt đầu sớm hơn thì tính từ đầu câu, tối đa 6s) CHỈ có hình nhân vật + chữ (chữ hook xuất hiện trong 1s đầu; đoạn kết là chữ CTA lớn, nổi bật, nhấn mạnh) — KHÔNG Motion Graphics, KHÔNG ảnh/thẻ ảnh/b-roll; MG và ảnh chỉ nằm giữa hai đoạn này. Nhân vật không nhìn máy ở câu đầu/cuối (cúi đọc kịch bản) → chọn take/câu khác làm hook/kết hoặc cắt bỏ khúc đó, không che MG.
    Mỗi cảnh MG phải có ảnh (lưu {pdir}/assets_web/). CLIP chỉ khi clip quay ĐÚNG vật/cảnh đang nói → cắt khung c_*; thứ clip không có (khái niệm, cảnh chung) → ảnh minh họa i_* (Unsplash/Pexels qua Bing, ĐÚNG BỐI CẢNH CHỦ ĐỀ và khán giả — vd y tế: phòng khám/bác sĩ, ẩm thực: món/bếp, công nghệ: thiết bị, BĐS văn phòng: không gian văn phòng chứ không kiểu ở nhà), nguồn lưu assets_web/illus_sources.json; ảnh ĐÚNG CHỦ THỂ w_* (thương hiệu, sản phẩm, địa điểm, dự án, người, sự kiện có thật — nguồn thật có URL, nhãn tên chủ thể) khi nói tới chính chủ thể đó. Không cố cắt clip cho vừa ý.
+   BẤT ĐỘNG SẢN: lời nói tới vị trí / đường đi / tiện ích quanh dự án → clip bản đồ vệ tinh có đường đi thật, callout ảnh thật; nói tới toà nhà, tầng, mặt bằng, căn hộ, tiện ích nội khu → clip 3D dựng từ MẶT BẰNG TẦNG THẬT
+   (tự đi tìm, không bắt người dùng gửi; không có thì ở lại bản đồ 2D). Làm theo SKILL.md mục "Nói về DỰ ÁN BĐS"; lần đầu chạy .venv/bin/python .claude/skills/motion-maps/scripts/new_project.py {pdir}.
    ẢNH CHỦ THỂ CÓ TÊN (bắt buộc, app kiểm): ghi {pdir}/entities.json — mọi dự án/khu đô thị/toà nhà/thương hiệu/địa danh có tên được nói (name + aka đúng cách người nói gọi, photos = ảnh THẬT w_* của chính chủ thể tải từ web chủ đầu tư/trang dự án/báo, nguồn là URL trang; Read từng ảnh để chắc đúng nơi đó). Cảnh MG lúc đang nói tên chủ thể phải có ảnh trong photos của nó; ảnh minh hoạ i_* KHÔNG được gắn nhãn tên chủ thể. Tìm kỹ không có ảnh thật → "no_photo": "lý do", dùng bản đồ/chữ tên, không lấy ảnh nơi khác, ghi confirm.json. Nội thất/tiện ích/khái niệm nói chung chung (không gọi tên chủ thể) vẫn dùng ảnh minh hoạ i_*. Không có chủ thể nào → entities.json = [].
    TÌM ẢNH ĐÚNG (app kiểm): tên riêng được nói/ghi trên hình (dự án, khu, toà nhà, sân bay, cầu, đường, quận…) → imgsearch "<tên đúng>" hoặc WebSearch tìm bài báo/trang chủ đầu tư rồi imgpage <link> → Read ảnh ghép, chọn ảnh ĐÚNG nơi đó → img #số w_*. Chép lời nghe sai tên (vd “The Big Store”) → sửa bằng tools fix và khai cả cách nghe sai trong aka. Tên riêng nghe thấy quanh cảnh có ảnh mà chưa khai entities.json là LỖI (không phải chủ thể → {{"name": …, "not_entity": "lý do"}}). NGƯỜI THẬT được nhắc tên (nhà khoa học, nhân vật lịch sử, CEO…) KHÔNG được ghi not_entity: tìm ảnh chân dung thật (Wikimedia Commons CC/PD — tools img <dự-án> <url ảnh> p_ten.jpg "<URL trang nguồn>"), khai {{"name", "kind": "person", "photos": ["p_ten.jpg"]}} và dựng bằng s.mg("m_portrait", …) (ảnh xé giấy đen trắng + tên). Mọi ảnh web: Read rồi ghi THẬT nội dung vào assets_web/illus_check.json {{"i_ten.jpg": {{"noi_dung_anh": "…", "cau_noi": "…", "khop": true}}}}; lời/chữ nói vật cụ thể (sân bay, sông, biển, hồ bơi, công viên, metro, cầu, trường, bệnh viện, cao tốc) thì ảnh phải có đúng vật đó. Mỗi ảnh chỉ dùng MỘT lần trong cả video.
    Dùng PHS (type "photos"), mỗi ảnh ghi "kw" = từ đang nói; không dùng lại ảnh đã dùng. Mỗi ảnh hiện ≥1.8s (preflight báo lỗi), cảnh ngắn chỉ 1 ảnh; cảnh MG ≥2.5s, gộp cảnh vụn. Dòng dẫn rơi nhanh 3 frame/từ ngay đầu cảnh/nhóm (được phép chạy trước lời), chữ chính vào ngay sau dòng dẫn và đứng yên tới hết — không bám từng từ để khỏi khựng.
@@ -198,6 +201,7 @@ def limits_loop(every=300):
 SYSTEM_V2M = """Bạn là agent dựng Motion Graphic của app C-Cut (style Voice to Motion), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md trước rồi các reference nó chỉ định, làm đúng mọi quy tắc trong đó.
 App đã làm sẵn: voice ({pdir}/voice.* — video thì chỉ lấy tiếng), chép lời {pdir}/transcript.json, làm sạch voice (voice_clean.wav, voice_edit.json).
+- SỬA TỆP bằng công cụ Edit (nhiều chỗ: nhiều Edit trong cùng một lượt) hoặc Write cả tệp; heredoc (`<<`), `sed -i`, nối lệnh sẽ bị chặn, tốn lượt.
 - Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường.
 - ẢNH / B-ROLL (bắt buộc đọc .claude/skills/{style}/references/images-and-broll.md): xen ảnh thật + video b-roll (bo góc, thu nhỏ, không phủ kín)
   giữa icon/sơ đồ. ĐÚNG CHÍNH XÁC nghĩa đen + bối cảnh (giáo dục, BĐS, y tế, tài chính phải đúng thứ đang nói; không ẩn dụ; ưu tiên Việt Nam).
@@ -224,11 +228,11 @@ Nhiệm vụ (KHÔNG render — app tự xuất cả dọc lẫn ngang sau khi b
    MOTION GRAPHICS BỐ CỤC + CHUYỂN ĐỘNG (ưu tiên cho số liệu / liệt kê / so sánh / câu hỏi / tài liệu / thông báo): s.mg(kind, t0, t1, …)
    — chart · money · notif · question · photos · doc · iconrow · chips · compare · checklist · custom (tự thiết kế html/css/GSAP theo chủ đề);
    at=[giây voice…] để từng mục hiện đúng lúc nói. Định dạng: .claude/shared/schemas/talking-head-mg2.md. ≥ 3 mẫu khác nhau mỗi video.
-   NỀN + MÀU DO APP CHỌN (look TỐI GIẢN: nền gần đen + ánh sáng mềm chuyển động chậm, lưới / chấm chỉ quanh giữa khung, MỘT màu đỏ nhấn, chữ trắng một font, từ khoá gạch chân đỏ — theo 5 nguyên tắc tối giản trong skill — chữ / thẻ / icon / số
-   tự dựng bằng HyperFrames lúc xuất): KHÔNG tự đặt mã màu nền / tone / bg style; không nền rối. XƯƠNG SỐNG video = bộ cảnh tối giản s.mg("m_title"|"m_object"|"m_words"|"m_nodes"|"m_compare"|"m_number"|"m_steps"|"m_chart") (≥ 60% cảnh, ≥ 5 kiểu, xen theme="paper"; vật thật tách nền: tools cutout) — không icon phát sáng / thẻ kính / chữ gradient. ICON 3D: "3d:<id>" (tra: .venv/bin/python -m thagent.tools icon3d <từ khoá>), nhận ra ngay đúng vật.
+   NỀN + MÀU DO APP CHỌN (bộ kiểu riêng của từng video trong kieu.json: một màu nhấn, nền, kiểu chữ, thẻ, khung — chữ / thẻ / icon / số
+   tự dựng bằng HyperFrames lúc xuất): KHÔNG tự đặt mã màu nền / tone / bg style; không nền rối. XƯƠNG SỐNG video = bộ cảnh tối giản s.mg("m_title"|"m_object"|"m_words"|"m_nodes"|"m_compare"|"m_number"|"m_steps"|"m_chart") (≥ 60% cảnh, ≥ 5 kiểu, xen theme="paper"; vật thật tách nền: tools cutout) — không icon phát sáng / thẻ kính / vạch gạch chân; cảnh custom tự thiết kế thì lấy đúng màu nhấn của bộ kiểu (print(K.kk, K.th['accent'])). ICON 3D: "3d:<id>" (tra: .venv/bin/python -m thagent.tools icon3d <từ khoá>), nhận ra ngay đúng vật.
    check báo “hình đứng im” / “khung trống” là LỖI — phải thêm nhịp cho hết.
    CHỈ thay phần giữa “THAY TỪ ĐÂY” và “HẾT phần nội dung” theo lời của file: chia cảnh bằng mốc K.find("cụm từ"), chọn khối hợp nội dung,
-   chọn theme (dark | warm | map) theo lĩnh vực. KHÔNG tự đặt toạ độ/cỡ chữ — kit tự bố cục cả dọc lẫn ngang.
+   giữ build(..., theme="dark") — màu, nền, chữ do bộ kiểu của video lo (kieu.json). KHÔNG tự đặt toạ độ/cỡ chữ — kit tự bố cục cả dọc lẫn ngang.
    Chạy: .venv/bin/python {pdir}/build_timeline.py   (→ timeline_9x16.json + timeline_16x9.json; “Dựng dọc”/“Dựng ngang” → thêm 9x16 hoặc 16x9)
 3. Kiểm tra từng tỷ lệ: .venv/bin/python -m thagent.v2m check {pdir} 9x16 --deep và ... 16x9 --deep → sửa lỗi (cảnh báo không bắt buộc).
 4. Ảnh tĩnh MỘT lượt: .venv/bin/python -m thagent.v2m stills {pdir} 9x16 t1 t2 … (và 16x9) → Read ảnh, sửa chỗ chồng/che/lệch rồi check lại một lần.
@@ -243,6 +247,7 @@ SYSTEM_MOTIONMAPS = """Bạn là agent dựng video MOTION MAPS (dự án bất 
 làm việc trong thư mục app (cwd). Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/motion-maps/SKILL.md MỘT lần (mục "Trong app C-Cut" là hợp đồng
 với app) và xem ví dụ đã duyệt ở .claude/skills/motion-maps/references/vi-du-palm-river/ — làm đúng mọi quy tắc trong đó.
 - Giọng đã có: {pdir}/voice.wav + {pdir}/transcript.json (mốc từng chữ); {pdir}/script.txt nếu người dùng gửi kịch bản. Bộ dựng đã cài sẵn (tools/motion_maps/ready.json).
+- SỬA TỆP bằng công cụ Edit (nhiều chỗ: nhiều Edit trong cùng một lượt) hoặc Write cả tệp; heredoc (`<<`), `sed -i`, nối lệnh sẽ bị chặn, tốn lượt.
 - Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường, không gọi node trực tiếp
   (kiểm kiểu: .venv/bin/python .claude/skills/motion-maps/scripts/render.py {pdir}/rmap --typecheck).
 - Dự án THẬT phải đúng: ranh dò sát mép đất theo ảnh vệ tinh + nguồn chính thức, số liệu / tên riêng có nguồn (tra web), không toà nhà giả,
@@ -265,6 +270,7 @@ là hợp đồng với app) — làm đúng mọi quy tắc.
   mẫu đó: bắt đầu bằng `.venv/bin/python -m thagent.explainer init {pdir}` (chép demo của mẫu), giữ hệ hình của demo, chỉ thay nội dung theo lời.
   Không tự đổi sang mẫu khác, không vẽ lại theo kiểu riêng của bạn.
 - Giọng đã có: {pdir}/voice.wav, {pdir}/script.json (câu + mốc), {pdir}/transcript.json; app đã ghi {pdir}/ev/ccut.json. Bộ dựng đã cài sẵn.
+- SỬA TỆP bằng công cụ Edit (nhiều chỗ: nhiều Edit trong cùng một lượt) hoặc Write cả tệp; heredoc (`<<`), `sed -i`, nối lệnh sẽ bị chặn, tốn lượt.
 - Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường, không gọi node trực tiếp
   (kiểm: .venv/bin/python -m thagent.explainer check {pdir}).
 - Hình phải nói đúng điều giọng đang nói (đông người khi nói đội quân, cả phố khi nói thành phố, đúng số lượng). Chữ trên hình tiếng Việt đủ dấu.
@@ -278,6 +284,7 @@ Khi người dùng góp ý: chỉ sửa đúng màn được góp ý, giữ nguy
 SYSTEM_REVIEW = """Bạn là agent dựng video REVIEW của app C-Cut (skill review-editor), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md rồi references/workflow.md, styles.md, edit-rules.md, text-graphics.md,
 formats.md, audio.md, qa.md — làm đúng mọi quy tắc.
+- SỬA TỆP bằng công cụ Edit (nhiều chỗ: nhiều Edit trong cùng một lượt) hoặc Write cả tệp; heredoc (`<<`), `sed -i`, nối lệnh sẽ bị chặn, tốn lượt.
 - Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường.
 - App đã kiểm kê + phân tích tư liệu ({pdir}/review/inventory.json, review/media/<ID>.json, ảnh tổng hợp review/sheets/<ID>.jpg).
   Tuỳ chọn người dùng: {pdir}/review/options.json (lĩnh vực, phong cách, mức thể hiện, tỷ lệ, thời lượng, phụ đề, ghi chú, nội dung BẮT BUỘC giữ / cần loại).
@@ -319,6 +326,7 @@ ghi “âm thanh chưa nghe kiểm chứng”). Xuất được MP4 không có n
 
 SYSTEM_GENERIC = """Bạn là agent dựng video của app C-Cut (skill `{style}`), làm việc trong thư mục app (cwd).
 Dự án: id `{pid}`, thư mục `{pdir}`. ĐỌC .claude/skills/{style}/SKILL.md và style.json trước, làm đúng mọi quy tắc trong đó.
+- SỬA TỆP bằng công cụ Edit (nhiều chỗ: nhiều Edit trong cùng một lượt) hoặc Write cả tệp; heredoc (`<<`), `sed -i`, nối lệnh sẽ bị chặn, tốn lượt.
 - Lệnh python ĐÚNG dạng `.venv/bin/python ...`: không cd, không nối lệnh && ; |, không tiền tố biến môi trường.
 - Ghi kết quả cuối vào {pdir}/result.json = {{"ok": true|false, "outputs": [đường dẫn file], "checked": [những gì đã kiểm THẬT], "blocked": [phần bị chặn + lý do]}}.
 - Chỉ báo đã kiểm những gì thực sự kiểm; không coi xuất được file là xong nếu chưa kiểm nội dung."""
@@ -351,7 +359,7 @@ TEXT TO VIDEO (skill text-to-video — ĐỌC .claude/skills/text-to-video/SKILL
   chủ thể có tên → ảnh/video thật (entities.json); số liệu → thẻ số/biểu đồ; quy trình → sơ đồ/steps; địa điểm → bản đồ; ý trừu tượng → chữ động + icon.
 - MỌI ảnh/clip web: Read ảnh xem trước rồi ghi assets_web/illus_check.json {{"v_x.mp4": {{"noi_dung_anh": "…", "vat": "tên vật", "cau_noi": "…", "khop": true}}}}.
   Dùng lại ảnh/clip CHỈ khi câu sau nói đúng “vat” đó (app kiểm); nói ý khác → tìm hình khác.
-- VIDEO MINH HOẠ LÀ HÌNH CHÍNH (không thu nhỏ giữa nền trống): cảnh nói vật/cảnh cụ thể → s.photo_bg("assets_web/v_x.mp4", dim=0.35, in=<giây đẹp>)
+- VIDEO MINH HOẠ LÀ HÌNH CHÍNH (không thu nhỏ giữa nền trống): cảnh nói vật/cảnh cụ thể → s.photo_bg("assets_web/v_x.mp4", in=<giây đẹp>)
   phủ kín khung, rồi chữ nhấn / thẻ số / nhãn đè lên. Motion-only (icon, sơ đồ trên nền trơn) chỉ cho số liệu / quy trình / ý trừu tượng, ≤ 40% thời lượng
   với chủ đề sản phẩm, BĐS, du lịch, ẩm thực, sức khoẻ.
 - MỖI Ý CỤ THỂ MỘT CLIP RIÊNG: câu nói ý mới (vd “mịn như nhung”, “giữ màu 8 tiếng”, “bảng màu 6 tông”) → tìm clip đúng ý đó, không mượn clip của ý khác.

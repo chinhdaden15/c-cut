@@ -165,6 +165,48 @@ def _co_mat(plan, pdir, a: int, b: int) -> bool:
     return n == 0 or m / n >= 0.3
 
 
+def _vang(plan, pdir, a: int, b: int) -> tuple[int, int] | None:
+    """đoạn dài nhất trong [a, b) mà clip KHÔNG có người (vừa cắt sang cảnh khác, người chưa bước vào): ô người nói lúc đó trống. (frame đầu, cuối)."""
+    from . import timeline as T
+    try:
+        ks = json.loads((Path(pdir) / "work" / "anchors.json").read_text(encoding="utf-8"))
+        x = sorted((f, bool(k.get("face")) or float(k.get("coverage", 1)) > .06) for k in ks
+                   if (t := T.src_to_tl(plan, float(k["f"]) / plan.fps)) is not None and a <= (f := int(t)) < b)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    tot, dau = None, None
+    for i, (f, co) in enumerate(x):
+        dau = None if co else (f if dau is None else dau)
+        if dau is not None and (tot is None or f - dau > tot[1] - tot[0]):
+            tot = (dau, f)
+    return tot
+
+
+def _mat_ngoai_o(plan, pdir) -> list[tuple[int, int]]:
+    """đoạn mà ô người nói có người nhưng khung cắt mất mặt: [(frame đầu, cuối)]."""
+    from . import layouts as LY, render as R
+    f = Path(pdir) / "work" / "anchors.json"
+    if not f.exists() or not any(L.get("kind") == "pip" for L in plan.layouts or []):
+        return []
+    tl = R.timeline_anchors(plan, json.loads(f.read_text(encoding="utf-8")))
+    LY.set_anchors(plan, tl)
+    out, W, H = [], plan.width, plan.height
+    for L in plan.layouts:
+        if L.get("kind") != "pip" or L.get("dau"):
+            continue
+        dau = None
+        for t in range(int(L["start"]), min(int(L["end"]), len(tl)), 3):
+            m = tl[t].get("mat")
+            if m:
+                c = LY._o_dich(L, W, H, t)[0]
+                x, y = (m[0] + m[2] / 2) * W, m[1] * H
+                hut = not (c[0] <= x <= c[0] + c[2] and c[1] <= y + .1 * m[3] * H and y + m[3] * H <= c[1] + c[3])
+                dau = (t if dau is None else dau) if hut else None
+                if dau is not None:
+                    out = [o for o in out if o[0] != dau] + [(dau, t + 3)]
+    return [o for o in out if o[1] - o[0] > .4 * plan.fps]
+
+
 def _dau_nguoi(plan, pdir, a: int, b: int) -> list | None:
     """(đỉnh tóc, cằm, tâm mặt x) trong [a, b) của bản dựng, tỉ lệ khung. None: chưa tách nền / tóc bị mép khung cắt → không nhô đầu ra ngoài ô được."""
     from . import timeline as T
@@ -179,6 +221,10 @@ def _dau_nguoi(plan, pdir, a: int, b: int) -> list | None:
         return None
     if len(x) < 3:
         return None
+    for v in ([float(k["head_top"]) for k in x], [k["face"][0] + k["face"][2] / 2 for k in x]):      # nhiều cảnh quay / người đi lại: một ô nhô đầu cố định sẽ cắt mất mặt → ô thường, canh theo mặt
+        v = sorted(v)
+        if v[int(len(v) * .92)] - v[int(len(v) * .08)] > .09:
+            return None
     g = lambda v: sorted(v)[len(v) // 2]
     tren, cam = g([float(k["head_top"]) for k in x]), g([k["face"][1] + k["face"][3] * 1.1 for k in x])
     if sorted(float(k["head_top"]) for k in x)[len(x) // 10] < .008 or not .05 < cam - tren < .75:
@@ -229,6 +275,15 @@ def _chon_o(chuoi: list[dict], ngang: bool, dau, i: int) -> tuple[str, str]:
     return ("noi_nua", "tr") if dau else ("ngang_duoi", "tr")
 
 
+def _o_clip(s: dict) -> tuple[str, str] | None:
+    from .motion_maps import khung_cua
+    try:
+        o = json.loads(khung_cua(s.get("src") or "").read_text(encoding="utf-8")).get("o")
+        return (o[0], o[1]) if o else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
     from . import layouts as LY, mg2 as M2, timeline as T
     log: list[str] = []
@@ -259,6 +314,8 @@ def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
         co = next((L for L in plan.layouts if L.get("kind") == "pip" and not L.get("tu_dong")
                    and int(L["start"]) <= a + fps // 2 and int(L["end"]) >= b - fps), None)
         noi = s.get("kind") in M2.NEN_HINH                 # bản đồ / clip dựng sẵn: giữ kín khung, ô người nói nổi lên trên
+        if co is not None and noi and can and _o_clip(s):    # ô tự đặt không khớp chỗ clip chừa → đưa về đúng ô của clip
+            co["shape"], co["corner"] = _o_clip(s)
         if co is not None:
             s["khung"] = {"shape": co.get("shape", "portrait"), "corner": co.get("corner") or "tr", "noi": noi}
             if noi:
@@ -270,6 +327,8 @@ def doi_khung(plan, pdir=None, dau: tuple | None = None) -> list[str]:
             if truoc and a - int(truoc["end"]) <= fps:
                 truoc["end"] = a
             sh, co_ = ("nho", "tr") if noi else kieu[i % len(kieu)]
+            if noi and can:                                # clip bản đồ / 3D đã chừa sẵn chỗ cho một ô cụ thể (motion_maps.KHUNG_TH)
+                sh, co_ = _o_clip(s) or (("portrait", "tl") if ngang else ("ngang_duoi", "tr"))
             dn = None
             if can and not noi:
                 het, chuoi = b, [s]
@@ -333,6 +392,14 @@ def check(plan, words, pdir) -> list[tuple[str, str]]:
         if n > 0.4 * plan.fps and _co_mat(plan, pdir, a, b):
             out.append(("error", f"{ten} {T.tc(a)}→{T.tc(b)}: đồ hoạ / ảnh che kín mặt {n / plan.fps:.1f}s trong khi người nói KHÔNG đọc kịch bản — "
                                  "thu người vào ô (plan.layouts pip) + mg2 pip_cards / m_*; ảnh thì dùng m_object image trong cùng khung"))
+    for L in plan.layouts or []:                          # ô người nói mà clip lúc đó không có người
+        a, b = int(L["start"]), int(L["end"])
+        v = _vang(plan, pdir, a, b) if L.get("kind") == "pip" else None
+        if v and v[1] - v[0] > 0.5 * plan.fps and _ngoai(*v, duoc) > 0.5 * plan.fps:
+            out.append(("error", f"ô người nói {T.tc(a)}→{T.tc(b)}: từ {T.tc(v[0])} đến {T.tc(v[1])} clip không có người trong hình, ô trống — "
+                                 "dời mốc cảnh đồ hoạ sang lúc thấy người, hoặc để toàn khung khúc này"))
+    for a, b in _mat_ngoai_o(plan, pdir):
+        out.append(("error", f"ô người nói {T.tc(a)}→{T.tc(b)}: khung cắt mất mặt — bỏ \"src\" tự đặt của ô (app tự canh theo mặt) hoặc dời mốc ô"))
     # khúc đọc kịch bản: phải phủ kín, không để lộ cảnh cúi đọc
     kin = [(a, b) for a, b, _ in che_mat(plan)]
     for a, b in doc:

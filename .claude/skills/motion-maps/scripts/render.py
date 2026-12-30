@@ -4,6 +4,7 @@
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap MapClip - <out.mp4>      # "-" = không tiếng (clip chèn vào video khác)
     … DuAn <wav> <out.mp4> --keep [--sua=5-10,20-22]   # giữ chuỗi khung; --sua: chỉ dựng lại các đoạn (giây) này
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn --still <frame> <out.jpg> [--scale=0.5]
+    python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap DuAn --soat        # đo khối đè / dính nhau, chữ vắt mép khối (phải ĐẠT trước khi dựng)
     python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck      # kiểm kiểu TypeScript (tsc --noEmit)
 Chạy nền khi render cả video (~10 phút / 80 giây)."""
 from __future__ import annotations
@@ -131,6 +132,44 @@ def partial(kit: Path, comp: str, seq: Path, spec: str, gl: str | None) -> bool:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def soat(kit: Path, comp: str, gl: str | None) -> None:
+    """đo khối đè / dính nhau, chữ vắt qua mép khối: nửa giây một khung, cả composition → in từng lỗi kèm giây. Mã thoát 1 = còn lỗi."""
+    tmp = kit / f"_soat_{comp}"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    n = node()
+    e = dict(os.environ, PATH=str(Path(n).parent) + os.pathsep + os.environ.get("PATH", ""), REMOTION_DISABLE_TELEMETRY="1")
+    try:
+        for g in ([gl, "swangle"] if gl else [None]):
+            (tmp / "job.json").write_text(json.dumps({"kit": str(kit), "comp": comp, "out": str(tmp), "soat": True, "every": FPS // 2,
+                                                      "concurrency": max(1, min(4, os.cpu_count() or 1)), "quality": 40, "gl": g}), encoding="utf-8")
+            if subprocess.run([n, str(HERE.parent / "partial.mjs"), str(tmp / "job.json")], cwd=kit, env=e).returncode == 0:
+                break
+        else:
+            sys.exit("không soát được khối (bộ dựng lỗi, xem trên)")
+        do = json.loads((tmp / "khoi.json").read_text(encoding="utf-8"))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    gop: dict[tuple, list[int]] = {}
+    for f, ls in do:
+        for loai, a, b, px in ls:
+            gop.setdefault((loai, a, b), []).append(f)
+    # chữ trượt lên trong khung che lúc hiện ra bị xén thoáng qua một mốc là bình thường: mất dấu chỉ tính khi hai mốc LIỀN nhau
+    gop = {k: v for k, v in gop.items() if k[0] != "mất dấu" or any(x + FPS // 2 in v for x in v)}
+    # một khung lẻ = đang chuyển cảnh (khối cũ đi, khối mới vào) → chỉ nhắc
+    loi = [(k, v) for k, v in gop.items() if len(v) >= 2]
+    for (loai, a, b), v in sorted(gop.items(), key=lambda x: x[1][0]):
+        luc = f"lúc {min(v) / FPS:.1f}–{max(v) / FPS:.1f} giây"
+        if loai == "mất":
+            print(f"{'LỖI ' if len(v) >= 2 else 'NHẮC'} callout “{a}” KHÔNG HIỆN {luc}: điểm nằm ngoài vùng nhìn thấy — lùi / dời máy quay (cam d lớn hơn, x y về phía điểm đó)")
+        elif loai == "mất dấu":
+            print(f"{'LỖI ' if len(v) >= 2 else 'NHẮC'} chữ “{a}” bị xén mất dấu ở chữ “{b}” {luc}: hộp tô màu / khung cắt thấp hơn dấu — paddingTop 0.4em, paddingBottom 0.34em (bù marginTop / marginBottom âm), hoặc dùng gradText")
+        else:
+            print(f"{'LỖI ' if len(v) >= 2 else 'NHẮC'} khối {loai}: “{a}” với “{b}” {luc}")
+    print(f"soát khối: {len(do)} khung, " + (f"{len(loi)} lỗi phải sửa" if loi else "ĐẠT"))
+    sys.exit(1 if loi else 0)
+
+
 def main():
     a = sys.argv[1:]
     kit = Path(a[0]).resolve()
@@ -139,15 +178,18 @@ def main():
         print("typecheck ok" if r.returncode == 0 else "typecheck LỖI (xem trên)")
         sys.exit(r.returncode)
     comp = a[1]
+    soat_ = "--soat" in a
     keep = "--keep" in a                                    # giữ chuỗi khung để lần sau chỉ dựng lại đoạn sửa
     fix = next((x[6:] for x in a if x.startswith("--sua=")), "")
-    opts = [x for x in a if x.startswith("--") and x not in ("--still", "--keep") and not x.startswith("--sua=")]
+    opts = [x for x in a if x.startswith("--") and x not in ("--still", "--keep", "--soat") and not x.startswith("--sua=")]
     a = [x for x in a if not x.startswith("--") or x == "--still"]
     co3d = comp.startswith("Khu3D") or comp == "DuAn" and "Khu3D" in (kit / "src" / "DuAn.tsx").read_text(encoding="utf-8")      # DuAn có ghép đoạn 3D (SKILL.md §7b)
     gl = ["--gl=angle"] if co3d and not any(x.startswith("--gl") for x in opts) else []   # 3D (three.js): không có cờ này Chrome vẽ bằng CPU, chậm ~10 lần
-    if a[2] == "--still":
+    if a[2:3] == ["--still"]:
         remotion(kit, "still", comp, str(Path(a[4]).resolve()), f"--frame={a[3]}", "--log=error", *gl, *(opts or ["--scale=0.5"]))
         return
+    if soat_:
+        soat(kit, comp, "angle" if gl else None)
     wav, out = (None if a[2] == "-" else Path(a[2]).resolve()), Path(a[3]).resolve()
     seq = kit / f"_seq_{comp}"
     reused = bool(fix) and not opts and partial(kit, comp, seq, fix, "angle" if gl else None)

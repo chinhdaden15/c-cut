@@ -45,6 +45,9 @@ def main():
             shutil.copytree(KIT / name, out / name, ignore=shutil.ignore_patterns("__pycache__", "selftest.json*"))
     if not (out / "src" / "selftest.json").exists():
         (out / "src" / "selftest.json").write_text('{"plates":[],"pin":[0,0]}')
+    mau = out.parent / "kho" / "mau.json"                    # màu chữ tiêu đề của video này (app chọn)
+    if mau.exists() or not (out / "src" / "mau.json").exists():
+        (out / "src" / "mau.json").write_text(mau.read_text(encoding="utf-8") if mau.exists() else "{}", encoding="utf-8")
     for f in ("package.json", "package-lock.json", "tsconfig.json", "remotion.config.ts"):
         shutil.copy2(KIT / f, out / f)
     (out / "public" / "plates").mkdir(parents=True, exist_ok=True)

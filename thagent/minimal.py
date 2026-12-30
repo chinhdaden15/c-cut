@@ -247,7 +247,7 @@ def _frame(sc, V, inner, theme=None, acc=None) -> str:
     acc = acc or sc.get("accent") or sc.get("_acc") or ACC
     grain = f'<div class=mgr style="background-image:url({_grain()})"></div>'
     if sc.get("over"):                                    # over=true: trong suốt + dải tối trên (chồng lên video người nói / b-roll)
-        bg = '<div class=scrim></div>'
+        bg = '' if sc.get("quang") else '<div class=scrim></div>'          # quang: bộ ghép V2M tự làm dịu nền đúng chỗ sau chữ, ảnh giữ độ sáng
     elif v == "clear":                                    # lộ video gốc phía sau (Talking Head blur): chỉ phủ tối nhẹ cho chữ nổi
         bg = '<div class=mbg style="background:rgba(0,0,0,.22)"></div>'
     else:
@@ -347,6 +347,11 @@ def _geom(sc, V):
     return W, H
 
 
+def _toan(sc) -> bool:
+    """cảnh toàn khung của video mới (có bộ kiểu, không đứng cạnh ô người nói): chữ to thành cụm, không vạch gạch chân. Dự án cũ giữ cách vẽ cũ."""
+    return bool(sc.get("kk")) and not sc.get("khung") and not sc.get("_vh")
+
+
 def _tach(sc) -> str:
     """bố cục cạnh ô người nói (giu_mat._chon_o) cần tách dòng dẫn / dòng phụ / tiêu đề ra chỗ riêng: "tren" | "duoi" | "doc" | ""."""
     k = sc.get("khung") or {}
@@ -408,7 +413,7 @@ def do_js(than: str) -> str:
             "K0.querySelectorAll('.nv[data-v]').forEach(e=>{e.textContent=e.dataset.v});"       # số đang chạy từ 0: đo theo số cuối
             f"try{{{than}"
             f"const A=[...K0.querySelectorAll('{chon}')],B=[...G0.querySelectorAll('{chon}')];[K0,...A].forEach((e,i)=>{{const o=i?B[i-1]:G0;if(o)"
-            "['transform','transformOrigin','width','paddingRight','marginTop','marginRight','marginBottom','marginLeft'].forEach(p=>{if(e.style[p])o.style[p]=e.style[p]});if(o&&e.style.textAlign)o.style.setProperty('text-align',e.style.textAlign,'important')})"
+            "['transform','transformOrigin','width','paddingRight','marginTop','marginRight','marginBottom','marginLeft'].forEach(p=>{if(e.style[p])o.style[p]=e.style[p]});if(o&&e.style.getPropertyPriority('text-align'))o.style.setProperty('text-align',e.style.textAlign,'important')})"
             "}finally{K0.remove()}};XEP();"
             "const P=[];G0.querySelectorAll('*').forEach(e=>{if([...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())){const c=getComputedStyle(e);"
             "P.push(document.fonts.load(`${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`,e.textContent).catch(()=>0))}});"
@@ -418,8 +423,18 @@ def do_js(than: str) -> str:
 def sat_js(sc: dict) -> str:
     """dòng dẫn + dòng phụ đứng SÁT chữ chính thành một cụm: đo mực thật rồi chỉnh lề. Chạy trước fit_js."""
     kd = sc.get("kind")
-    if kd not in ("m_title", "m_number"):
+    if kd == "m_words" and _toan(sc):
+        kd = "words"
+    elif kd == "m_portrait" and sc.get("kk"):               # vai trò đứng sát trên tên, không chồng lên tên
+        kd = "ten"
+    elif kd not in ("m_title", "m_number"):
         return ""
+    if kd == "ten":
+        return ("{" + _INK + "S.querySelectorAll('.tpn,.th0').forEach(e=>{const l=e.querySelector('.lead'),m=e.querySelector('.big');if(!l||!m)return;const A=INK([l]),B=INK([m]);"
+                f"m.style.marginTop=(parseFloat(getComputedStyle(m).marginTop)+parseFloat(getComputedStyle(l).fontSize)*{HO}-(B[1]-A[3]))+'px'}})}}")
+    if kd == "words":                                        # chữ chạy theo lời: mọi dòng đứng sát nhau, khoảng hở theo dòng nhỏ hơn
+        return ("{" + _INK + "const F=e=>parseFloat(getComputedStyle(e.querySelector('.w')||e).fontSize),R=[...S.querySelectorAll('.wl')];"
+                f"for(let i=1;i<R.length;i++){{const u=R[i-1],v=R[i],f=F(u)<F(v)?u:v,A=INK([u]),B=INK([v]);v.style.marginTop=(F(f)*{HO + .06:.2f}-(B[1]-A[3]))+'px'}}}}")
     dan, chinh, phu = (".l1", ".l2", ".l3") if kd == "m_title" else (".nl1", ".big", ".nsub")
     ho = (f"const D=(u,v,x,f)=>{{if(!u||!v)return;const p0=INK([f]),X=[p0[0]-14,p0[2]+14];let A=INK([u],u===f?0:X),B=INK([v],v===f?0:X);if(A[2]<A[0])A=INK([u]);if(B[2]<B[0])B=INK([v]);const c=parseFloat(getComputedStyle(f.querySelector('.w')||f).fontSize)*{HO};"
           "x.style.marginTop=(parseFloat(getComputedStyle(x).marginTop)+c-(B[1]-A[3]))+'px'};")
@@ -429,7 +444,7 @@ def sat_js(sc: dict) -> str:
     else:                                                     # số: chân số → vạch → dòng phụ, hai khoảng bằng nhau
         body += ("const v=S.querySelector('.nbar');if(v){const c=p?parseFloat(getComputedStyle(p).fontSize):36,g=c*.5;"
                  "v.style.marginTop=(parseFloat(getComputedStyle(v).marginTop)+g-(v.getBoundingClientRect().top-INK([m])[3]))+'px';"
-                 "if(p)p.style.marginTop=(parseFloat(getComputedStyle(p).marginTop)+g-(INK([p])[1]-v.getBoundingClientRect().bottom))+'px'}")
+                 "if(p)p.style.marginTop=(parseFloat(getComputedStyle(p).marginTop)+g-(INK([p])[1]-v.getBoundingClientRect().bottom))+'px'}else if(p)D(m,p,p,p);")
     return "{" + body + "}"
 
 
@@ -538,7 +553,8 @@ def t_title(sc, V, D=None):
             sc.get("over") and _fit(word, 999, W * (SAFE if V else 0.7), weight=400, ls=.012) >= (110 if V else 90)):
         word = _split2(word)                                   # chồng lên người nói: giữ MỘT dòng nếu vẫn đủ to — không lấn xuống mặt
     over = bool(sc.get("over"))                              # chồng lên người nói: chữ gọn phía trên đầu, không che mặt
-    size = _fit(word, sc.get("size") or ((170 if V else 150) if over else (300 if V else 260)), W * (SAFE if V else 0.7), serif=style == "serif",
+    tran = (270 if V else 200) if sc.get("_onmedia") and _toan(sc) else 170 if V else 150      # trên ảnh nền: chữ to thành điểm nhấn (đã né mặt), trên người nói: gọn phía trên đầu
+    size = _fit(word, sc.get("size") or (tran if over else (300 if V else 260)), W * (SAFE if V else 0.7), serif=style == "serif",
                 weight=600 if style == "serif" else 400, ls=-0.03 if style == "serif" else .012, pad=0.2 if style == "box" else 0)
     lsize = max(44, round(size * 0.25))
     if (sc.get("khung") or {}).get("can") and "\n" in word:
@@ -604,6 +620,8 @@ def t_words(sc, V, D=None):
         ln = {"text": ln} if isinstance(ln, str) else dict(ln)
         ln["at"] = float(ln.get("at", 0.15 + i * 0.8))
         lines.append(ln)
+    if _toan(sc) and lines:
+        return _words_cum(sc, V, D, lines, W, H)
     big = sc.get("size") == "big"
     serif = sc.get("style") == "serif"
     longest = max((len(str(x["text"])) for x in lines), default=10)
@@ -621,6 +639,53 @@ def t_words(sc, V, D=None):
         body += f"WI(Q('.wl{i} .w'),{ln['at']:.3f},.1);"
         if i >= 2:
             body += f"tl.to(Q('.wl{i - 2}'),{{opacity:.35,duration:.4}},{ln['at']:.3f});"
+    return _frame(sc, V, html), _js(body, D)
+
+
+def _words_cum(sc, V, D, lines, W, H):
+    """chữ chạy theo lời thành MỘT cụm: từ nhấn chữ khối to màu gradient, phần còn lại chữ nghiêng nhỏ đứng sát trên / dưới."""
+    if not any(str(x.get("hl") or "").strip() for x in lines):
+        lines[max(range(len(lines)), key=lambda i: (len(lines) > 1 and i > 0, i))]["hl"] = lines[-1]["text"]
+    hang = []                                                # (chữ, to?, giây)
+    for ln in lines:
+        txt, hl = str(ln["text"]).strip(), str(ln.get("hl") or "").strip()
+        i = txt.lower().find(hl.lower()) if hl else -1
+        phan = [(txt, False)] if i < 0 else [(txt[:i].strip(), False), (txt[i:i + len(hl)], True), (txt[i + len(hl):].strip(" ,"), False)]
+        t = ln["at"]
+        for x, to in phan:
+            if x.strip(" ,.;:"):
+                hang.append([x.strip(), to, t])
+                t += .16 * len(x.split())
+    gop = []                                                 # hai dòng nhỏ liền nhau, ngắn → một dòng
+    for h in hang:
+        if gop and not h[1] and not gop[-1][1] and len(gop[-1][0]) + len(h[0]) < (20 if V else 30):
+            gop[-1][3].append((h[0], h[2])); gop[-1][0] += " " + h[0]
+        else:
+            gop.append([h[0], h[1], h[2], [(h[0], h[2])]])
+    rows, body, co = "", "", []
+    for x, to, _, _ in gop:
+        fs = _fit(x, 250 if V else 200, W * (.84 if V else .7), weight=400, ls=.012) if to else _fit(x, 88 if V else 70, W * (.8 if V else .6), weight=600, ls=-.01, serif=True)
+        if to and fs < (140 if V else 110) and len(x.split()) > 2:      # cụm nhấn dài: hai dòng to thay vì một dòng bé
+            x = _split2(x)
+            fs = _fit(x, 220 if V else 170, W * (.84 if V else .7), weight=400, ls=.012)
+        co.append((x, fs))
+    cao = sum(f * (1.32 if g[1] else 1.25) * (x.count("\n") + 1) for (x, f), g in zip(co, gop))      # nhiều từ nhấn: co cả cụm cho lọt khung
+    k = min(1, H * (.66 if V else .7) / max(1, cao))
+    for i, ((x, fs), (_, to, t, manh)) in enumerate(zip(co, gop)):
+        fs = round(fs * k)
+        ruot = " ".join(f'<span class="wm{k}">{_words(m)}</span>' for k, (m, _) in enumerate(manh)) if len(manh) > 1 else _dong(x)
+        rows += f'<div class="wl wl{i} {"big" if to else "lead"}" style="font-size:{px(fs)};text-align:center;white-space:nowrap{"" if to else ";font-weight:700;opacity:1"}">{ruot}</div>'
+        body += "".join(f"WI(Q('.wl{i} .wm{k} .w'),{tm:.3f},.1);" for k, (_, tm) in enumerate(manh)) if len(manh) > 1 else f"WI(Q('.wl{i} .w'),{t:.3f},.1);"
+    y_to = [i for i, g in enumerate(gop) if g[1]]
+    if sc.get("kk") and sc.get("_mat") and len(y_to) > 1:
+        ds, dau = re.findall(r"<div class=\"wl .*?</div>", rows, re.S), 0
+        assert len(ds) == len(gop), "dòng chữ chạy không khớp số hàng"
+        rows = ""
+        for n, cuoi in enumerate(y_to):
+            het = len(gop) if n == len(y_to) - 1 else cuoi + 1
+            rows += (f'<div class="cum" data-t="{gop[dau][2]:.3f}" style="display:flex;flex-direction:column;align-items:center">' + "".join(ds[dau:het]) + "</div>")
+            dau = het
+    html = (f'<div class=wst style="position:absolute;left:0;right:0;top:0;bottom:{16 if V else 14}%;display:flex;flex-direction:column;justify-content:center;align-items:center">{rows}</div>')
     return _frame(sc, V, html), _js(body, D)
 
 
@@ -741,25 +806,29 @@ def t_portrait(sc, V, D=None):
     grn = _grain()
     # bố cục: (tâm x %, tâm y %, rộng px, góc xoay) — dọc: 1 người to giữa, 2 người lệch so le chéo, 3 người quạt; ngang: xếp hàng
     if V:
-        lay = {1: [(50, 38, 580, -2.5)], 2: [(33, 33, 400, -4.5), (67, 47, 400, 3.5)],       # chừa dải phụ đề (~72% trở xuống)
-               3: [(26, 34, 320, -5), (50, 45, 320, 2), (74, 34, 320, 5)]}[n]
+        lay = {1: [(50, 38, 580, -2.5)], 2: [(30.5, 33, 356, -4.5), (69.5, 47, 356, 3.5)],       # chừa dải phụ đề (~72% trở xuống)
+               3: [(26, 28.5, 280, -5), (50, 54.5, 280, 2), (74, 28.5, 280, 5)]}[n]
+        so_le = not (n == 2 and sc.get("word") and sc.get("kk"))
+        if not so_le:
+            lay = [(28.5, 36, 380, -4), (71.5, 39, 380, 3.5)]
     else:
-        lay = {1: [(50, 39, 380, -2.5)], 2: [(38, 38, 340, -4), (62, 40, 340, 3.5)],      # ngang: tên + năm xong trước dải phụ đề (~82%)
-               3: [(28, 38, 290, -4.5), (50, 41, 290, 2), (72, 38, 290, 4.5)]}[n]
+        so_le = True
+        lay = {1: [(50, 39, 380, -2.5)], 2: [(38, 41.5, 330, -4), (62, 43, 330, 3.5)],      # ngang: tên + năm xong trước dải phụ đề (~82%)
+               3: [(28, 41, 290, -4.5), (50, 43, 290, 2), (72, 41, 290, 4.5)]}[n]
     html = ""
     for i, (p, (cx, cy, w, rot)) in enumerate(zip(ppl, lay)):
         h = w * 1.28
         img = _img(p.get("image"))
         x0, y0 = cx * W / 100 - w / 2, cy * H / 100 - h / 2
-        html += (f'<div class="tp tp{i}" style="left:{px(x0)};top:{px(y0)};width:{px(w)};height:{px(h)};transform:rotate({rot}deg)">'
+        html += (f'<div class="tp tp{i}" data-khoi-cum="ảnh {E(str(p.get("name", "")))}" style="left:{px(x0)};top:{px(y0)};width:{px(w)};height:{px(h)};transform:rotate({rot}deg)">'
                  f'<div class=tpp style="clip-path:{_torn(str(p.get("name", "")) + str(i))}"><div class=tpi>'
                  + (f'<img src="{img}">' if img else "") + '</div></div><div class=tape></div></div>')
         name = str(p.get("name") or "")
         role = str(p.get("role") or "")
         yr = str(p.get("year") or "")
         ns = _fit(name, (100 if n == 1 else 78 if n == 2 else 58) if V else (80 if n == 1 else 62 if n == 2 else 50), max(w * 1.15, 300) if n > 1 else W * (SAFE if V else .6), weight=400, ls=.012)
-        ny = y0 + h + 34 if not (V and n == 2 and i == 0) else y0 - 30 - ns * 1.7 - (ns * .42 if role else 0)
-        if V and n == 2 and i == 0:                # người trên-trái: tên đặt TRÊN ảnh (dưới là ảnh người thứ hai), đáy khối cách mép ảnh
+        ny = y0 + h + 34 if not (V and n == 2 and i == 0 and so_le) else y0 - 30 - ns * 1.7 - (ns * .42 if role else 0)
+        if V and n == 2 and i == 0 and so_le:      # người trên-trái: tên đặt TRÊN ảnh (dưới là ảnh người thứ hai), đáy khối cách mép ảnh
             ny = max(120, y0 - 48 - ns * (1.94 if role else 1.22) - (34 if yr else 0))   # đủ chỗ cho băng dính nhô lên
         bw = w * 1.3 if n > 1 else W * .9         # khối tên chỉ rộng theo thẻ — hai người cạnh nhau không chồng khối
         html += (f'<div class="tpn tpn{i}" style="left:{px(cx * W / 100 - bw / 2)};width:{px(bw)};top:{px(ny)}">'
@@ -803,6 +872,10 @@ def t_nodes(sc, V, D=None):
     hl = int(hl) if hl is not None else (n // 2 if mode != "venn" else None)
     cx, cy = W / 2, H * (0.42 if V else 0.5)
     span = W * (0.6 if V else 0.5)                    # nhãn hai đầu vẫn trong vùng an toàn 120–960
+    toan = _toan(sc) and mode != "venn"               # toàn khung: nút, nhãn to; chữ trên dưới đứng sát sơ đồ
+    to = 1.55 if toan else 1
+    if toan:
+        span = W * (0.64 if V else 0.56)
     svg, js = "", ""
     ats = [float(x) for x in (sc.get("at") or [])]
     base = ats[0] if ats else 0.3
@@ -812,7 +885,18 @@ def t_nodes(sc, V, D=None):
         if n == 2:
             r = W * (0.25 if V else 0.15)
             cs = [(cx - r * .62, cy), (cx + r * .62, cy)]
+        dep = n == 2 and bool(sc.get("kk"))                  # hai vòng: tô màu, tên to nằm TRONG vòng (vòng rỗng + chữ bé bên dưới nhìn trống)
         for i, (x, y) in enumerate(cs):
+            if dep:
+                mau_ = "var(--acc)" if i else "var(--ink)"
+                svg += f'<circle class="vc vc{i}" cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{mau_}" fill-opacity="{.22 if i else .1}" stroke="{mau_}" stroke-opacity=".95" stroke-width="4"/>'
+                if i < len(items):
+                    ls_ = [items[i]] if _tw(items[i], 800, 0) * 58 <= r * 1.12 else _split2(items[i]).split("\n")
+                    fs_ = min(74 if V else 60, r * 1.12 / max(_tw(z, 800, 0) for z in ls_))
+                    tx_ = x + (x - cx) * .42
+                    svg += (f'<text class="vt{i}" x="{tx_:.0f}" y="{y - (len(ls_) - 1) * fs_ * .56 + fs_ * .34:.0f}" text-anchor="middle" font-size="{fs_:.0f}" font-weight="800" fill="{mau_}">'
+                            + "".join(f'<tspan x="{tx_:.0f}" dy="{0 if z == 0 else fs_ * 1.12:.0f}">{E(l_)}</tspan>' for z, l_ in enumerate(ls_)) + "</text>")
+                continue
             svg += f'<circle class="vc vc{i}" cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="var(--ink)" fill-opacity=".03" stroke="var(--ink)" stroke-opacity=".8" stroke-width="2.4"/>'
             if i < len(items) and n == 2:                   # 2 vòng: nhãn NGOÀI vòng, phía dưới (không đè vùng giao)
                 svg += (f'<text class="vt{i}" x="{x + (x - cx) * 0.35:.0f}" y="{y + r + (64 if V else 50):.0f}" text-anchor="middle" '
@@ -843,15 +927,34 @@ def t_nodes(sc, V, D=None):
         xs = [cx - span / 2 + span * i / (n - 1) for i in range(n)]
         by = cy + H * (0.07 if V else 0.12)
         top = (cx, cy - H * (0.12 if V else 0.2))
-        svg += f'<rect class=nt x="{top[0] - 15:.0f}" y="{top[1] - 15:.0f}" width="30" height="30" fill="var(--ink)"/>'
+        svg += f'<rect class=nt x="{top[0] - 15 * to:.0f}" y="{top[1] - 15 * to:.0f}" width="{30 * to:.0f}" height="{30 * to:.0f}" fill="var(--ink)"/>'
+        the = None                                          # toàn khung, ít nhánh: mỗi nhánh là một thẻ to có chữ bên trong (chấm bé + nhãn rời nhìn trống)
+        if toan and mode != "people" and len(items) == n and n <= (4 if V else 5):
+            g_ = 26 if V else 34
+            cw = min((W * (.87 if V else .78) - (n - 1) * g_) / n, 420 if V else 460)
+            ds = []
+            for it in items:
+                ls_ = [str(it)]
+                if _tw(ls_[0], 800, 0) * (60 if V else 52) > cw * .8 and " " in ls_[0].strip():
+                    ls_ = _split2(ls_[0]).split("\n")
+                ds.append(ls_)
+            fc = min(68 if V else 60, cw * .82 / max(_tw(l_, 800, 0) for ls_ in ds for l_ in ls_))      # các thẻ chung một cỡ chữ
+            if fc >= (34 if V else 30):
+                nd_ = max(len(ls_) for ls_ in ds)
+                the = {"w": cw, "h": nd_ * fc * 1.16 + (92 if V else 76), "fs": round(fc, 1), "ls": ds}
+                xs = [cx + (i - (n - 1) / 2) * (cw + g_) for i in range(n)]
+                top = (cx, H * (.355 if V else .4)); by = top[1] + H * (.1 if V else .13)
+                svg = f'<rect class=nt x="{top[0] - 15 * to:.0f}" y="{top[1] - 15 * to:.0f}" width="{30 * to:.0f}" height="{30 * to:.0f}" fill="var(--ink)"/>'
         labs = []                                           # nhãn từng nút: (cỡ chữ, các dòng)
         for x, it in zip(xs, items):
-            fs, ls_ = 38 if V else 30, [str(it)]
+            fs, ls_ = (38 if V else 30) * to, [str(it)]
             room = min(span / max(1, n - 1) * 0.94, 2 * min(x - W * 0.07, W * 0.93 - x))     # chỗ trống quanh nút: không tràn khung, không chạm nhãn bên
             if _tw(ls_[0], 800, 0) * fs > room:             # nhãn dài → xuống dòng, vẫn chật mới thu nhỏ
                 ls_ = _split2(ls_[0]).split("\n")
-                fs = max(22, round(min(fs, room / max(_tw(l_, 800, 0) for l_ in ls_)), 1))
+                fs = max(22 * to if toan and n < 5 else 22, round(min(fs, room / max(_tw(l_, 800, 0) for l_ in ls_)), 1))
             labs.append((fs, ls_))
+        if the:
+            labs = [(the["fs"], ls_) for ls_ in the["ls"]]
         hop = sc.get("hop", True) and n >= 3               # sáng nhảy lần lượt trái → phải rồi dừng ở mục nhấn
         hl_end = hl
         if hop:
@@ -864,18 +967,24 @@ def t_nodes(sc, V, D=None):
             if mode == "people":
                 s = min(78, span / n * 0.36) if V else min(60, span / n * 0.34)
                 svg += _person(x, by + s * 1.6, s, f"np np{i}").replace("<g ", f'<g fill="{"var(--acc)" if on else "var(--ink)"}" fill-opacity="{1 if on else .42}" ', 1)
+            elif the:
+                svg += (f'<g class="nc nc{i}"><rect class="nk nk{i}" x="{x - the["w"] / 2:.0f}" y="{by:.0f}" width="{the["w"]:.0f}" height="{the["h"]:.0f}" rx="28" '
+                        f'fill="{col}" fill-opacity="{.36 if on else .07}" stroke="{col}" stroke-opacity="{1 if on else .34}" stroke-width="3"/></g>')
             else:
-                svg += f'<rect class="nd nd{i}" x="{x - 12:.0f}" y="{by - 12:.0f}" width="24" height="24" rx="{12 if on else 3}" fill="{col}"/>'
+                svg += f'<rect class="nd nd{i}" x="{x - 12 * to:.0f}" y="{by - 12 * to:.0f}" width="{24 * to:.0f}" height="{24 * to:.0f}" rx="{12 if on else 3}" fill="{col}"/>'
             if i < len(items):
-                ly = by + (s * 2.3 if mode == "people" else 70)
+                ly = by + (s * 2.3 if mode == "people" else 70) + (labs[i][0] * .35 if toan else 0)
                 fs, ls_ = labs[i]
+                if the:                                     # chữ giữa thẻ
+                    ly = by + the["h"] / 2 - (len(ls_) - 1) * fs * .59 + fs * .34
                 body = E(ls_[0]) if len(ls_) == 1 else "".join(f'<tspan x="{x:.0f}" dy="{0 if k == 0 else fs * 1.18:.0f}">{E(l_)}</tspan>' for k, l_ in enumerate(ls_))
-                svg += f'<text class="nx nx{i}" x="{x:.0f}" y="{ly:.0f}" text-anchor="middle" font-size="{fs}" font-weight="{800 if on else 600}" fill="{col}">{body}</text>'
+                svg += f'<text class="nx nx{i}" x="{x:.0f}" y="{ly:.0f}" text-anchor="middle" font-size="{fs}" font-weight="{800 if on or the else 600}" fill="{"var(--ink)" if the else col}">{body}</text>'
         js += "tl.from(q('.nt'),{scale:0,transformOrigin:'50% 50%',duration:.4,ease:'back.out(3)'}," + f"{max(.1, base - .2):.3f});"
+        moc_ = [f".nc{i}" if the else f".nd{i},.np{i}" for i in range(n)]
         for i in range(n):
             t = ats[i + 1] if len(ats) > i + 1 else base + 0.12 * i + 0.2
             js += (f"tl.fromTo(q('.nl{i}'),{{attr:{{x2:{top[0]:.0f},y2:{top[1]:.0f}}}}},{{attr:{{x2:{xs[i]:.0f},y2:{by:.0f}}},duration:.45,ease:'power3.out'}},{t:.3f});"
-                   f"tl.from(Q('.nd{i},.np{i}'),{{opacity:0,scale:0,transformOrigin:'50% 50%',duration:.35,ease:'back.out(2.4)'}},{t + .3:.3f});"
+                   f"tl.from(Q('{moc_[i]}'),{{opacity:0,scale:{.86 if the else 0},transformOrigin:'50% 50%',duration:.35,ease:'back.out(2.4)'}},{t + .3:.3f});"
                    + (f"WI(Q('.nx{i}'),{t + .35:.3f},0);" if i < len(items) else ""))
         if hop:
             # MỘT con trỏ sáng duy nhất: vạch đỏ dưới nhãn trượt trái → phải hết dãy, quay ngược lại, chậm dần như vòng quay
@@ -888,18 +997,18 @@ def t_nodes(sc, V, D=None):
             lys = [by + ((min(78, span / n * 0.36) if V else min(60, span / n * 0.34)) * 2.3 if mode == "people" else 70) for _ in range(n)]
             mws = [max(36.0, max(_tw(l_, 700, 0) for l_ in labs[k][1]) * labs[k][0]) if k < len(labs) else 36.0 for k in range(n)]
             my = lys[0] + 18 + max([(len(l_) - 1) * f_ * 1.18 for f_, l_ in labs], default=0)
-            svg += (f'<rect class=nmk x="{xs[seq[0]] - mws[seq[0]] / 2:.0f}" y="{my:.0f}" width="{mws[seq[0]]:.0f}" height="5" fill="var(--acc)" opacity="0"/>'
-                    f'<circle class=nrp cx="{xs[tgt]:.0f}" cy="{by:.0f}" r="12" fill="none" stroke="var(--acc)" stroke-width="3" opacity="0"/>')
+            svg += (f'<rect class=nmk x="{xs[seq[0]] - mws[seq[0]] / 2:.0f}" y="{my:.0f}" width="{mws[seq[0]]:.0f}" height="5" fill="{"none" if toan else "var(--acc)"}" opacity="0"/>'
+                    f'<circle class=nrp cx="{xs[tgt]:.0f}" cy="{by:.0f}" r="12" fill="none" stroke="{"none" if the else "var(--acc)"}" stroke-width="3" opacity="0"/>')
             js += ("{const RT=tl,SEQ=" + json.dumps(seq) + ",XS=" + json.dumps([round(x) for x in xs]) + ",MW=" + json.dumps([round(w) for w in mws])
                    + ",TG=" + str(tgt) + ",TR=" + f"{tr:.3f}" + ";"
                    "const m=SEQ.length,t0=Math.min(TR,LIM)+.12,avail=Math.max(.6,DD-.55-t0);"
                    "const wt=SEQ.map((_,k)=>k?1+1.6*Math.pow(k/(m-1),2.2):0),sw=wt.reduce((a,b)=>a+b,0),sc=Math.min(.17*(m-1)*1.5,avail*.78)/sw;"
                    "const ON={l:{stroke:'var(--acc)','stroke-opacity':1,'stroke-width':3.4,'stroke-dasharray':'0'},d:{fill:'var(--acc)',rx:12},"
-                   "p:{fill:'var(--acc)','fill-opacity':1},x:{fill:'var(--acc)'}},"
+                   "p:{fill:'var(--acc)','fill-opacity':1},x:{fill:'" + ("var(--ink)" if the else "var(--acc)") + "'},k:{fill:'var(--acc)','fill-opacity':.36,stroke:'var(--acc)','stroke-opacity':1}},"
                    "OFF={l:{stroke:'var(--ink)','stroke-opacity':.5,'stroke-width':2,'stroke-dasharray':'6 7'},d:{fill:'var(--ink)',rx:3},"
-                   "p:{fill:'var(--ink)','fill-opacity':.42},x:{fill:'var(--ink)','font-weight':600}};"
-                   "const S=(i,o,t,parts)=>{(parts||['d','p','x']).forEach(k=>{const e=q({l:'.nl',d:'.nd',p:'.np',x:'.nx'}[k]+i);if(e)RT.set(e,{attr:o[k]},t)})};"
-                   "for(let i=0;i<XS.length;i++)S(i,OFF,t0-.01,['l','d','p','x']);"
+                   "p:{fill:'var(--ink)','fill-opacity':.42},x:{fill:'var(--ink)','font-weight':" + ("800" if the else "600") + "},k:{fill:'var(--ink)','fill-opacity':.07,stroke:'var(--ink)','stroke-opacity':.34}};"
+                   "const S=(i,o,t,parts)=>{(parts||['d','p','x','k']).forEach(k=>{const e=q({l:'.nl',d:'.nd',p:'.np',x:'.nx',k:'.nk'}[k]+i);if(e)RT.set(e,{attr:o[k]},t)})};"
+                   "for(let i=0;i<XS.length;i++)S(i,OFF,t0-.01,['l','d','p','x','k']);"
                    "const mk=q('.nmk');RT.fromTo(mk,{attr:{opacity:0}},{attr:{opacity:1},duration:.12},t0);"
                    "let t=t0,prev=-1;"
                    "for(let k=0;k<m;k++){const i=SEQ[k],d=wt[k]*sc;"
@@ -912,8 +1021,26 @@ def t_nodes(sc, V, D=None):
                    "const tx=q('.nx'+TG);if(tx)RT.set(tx,{attr:{'font-weight':800}},t);"
                    "const rp=q('.nrp');RT.fromTo(rp,{attr:{r:12,opacity:.9}},{attr:{r:70,opacity:0},duration:.6,ease:'power2.out',immediateRender:false},t);}")
     tt, bt = str(sc.get("top") or ""), str(sc.get("bottom") or "")
+    if sc.get("kk"):                                          # chữ nghiêng viết IN HOA thì dấu và nét móc dính nhau → viết thường, chỉ hoa chữ đầu
+        tt, bt = (x[:1] + x[1:].lower() if x.isupper() and len(x.split()) > 1 else x for x in (tt, bt))
     fs = 62 if V else 46
-    txt = ((f'<div class=ntop style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{17 if V else 12}%;text-align:center;font-size:{px(fs)};font-weight:600;'
+    if toan:                                                # dòng trên sát nút gốc, dòng dưới sát nhãn (không để khoảng trống)
+        day = by + (min(78, span / n * 0.36) * 2.3 if mode == "people" else 70) + max([f_ * (.35 + 1.18 * (len(l_) - 1) + .35) for f_, l_ in labs], default=0)
+        if the:
+            day = by + the["h"]
+        fs = _fit(tt, 96 if V else 74, W * .8, weight=600, ls=-.01, serif=True) if tt else fs
+        co_ = _fit(tt.upper(), 190 if V else 150, W * (.86 if V else .7), weight=400, ls=.012) if tt and the else 0
+        if 0 < co_ < (104 if V else 84) and len(tt.split()) > 3:      # tiêu đề dài: hai dòng to thay vì một dòng bé
+            tt2 = _split2(tt); c2 = _fit(max(tt2.upper().split("\n"), key=len), 150 if V else 110, W * (.86 if V else .7), weight=400, ls=.012)
+            if "\n" in tt2 and c2 >= (84 if V else 70):
+                tt, co_ = tt2, c2
+        if co_ >= (84 if V else 70):                        # tiêu đề to đúng bộ chữ chung
+            txt = f'<div class=ntop style="position:absolute;left:0;right:0;bottom:{(H - top[1] + 15 * to + 30) / H * 100:.2f}%;text-align:center"><div class=big style="font-size:{px(co_)}">{_dong(tt, hl=sc.get("hl_word"))}</div></div>'
+        else:
+            txt = "" if not tt else None
+        txt = (txt if txt is not None else(f'<div class="ntop lead" style="position:absolute;left:0;right:0;bottom:{(H - top[1] + 15 * to + 26) / H * 100:.2f}%;text-align:center;font-weight:700;opacity:1;font-size:{px(fs)}">{_words(tt, hl=sc.get("hl_word"))}</div>')) + \
+              ((f'<div class="nbot lead" style="position:absolute;left:0;right:0;top:{(day + 34) / H * 100:.2f}%;text-align:center;font-size:{px(_fit(bt, 62 if V else 50, W * .84, weight=600, ls=-.01, serif=True))};font-weight:700;opacity:1">{_words(bt, hl=sc.get("hl_word"))}</div>') if bt else "")
+    txt = txt if toan else ((f'<div class=ntop style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{17 if V else 12}%;text-align:center;font-size:{px(fs)};font-weight:600;'
             f'letter-spacing:-.02em">{_words(tt, hl=sc.get("hl_word"))}</div>') if tt else "") + \
           ((f'<div class=nbot style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{63 if V else 84}%;text-align:center;font-size:{px(fs * 0.85)};'
             f'font-weight:500;color:var(--mute)">{_words(bt, hl=sc.get("hl_word"))}</div>') if bt else "")
@@ -924,35 +1051,57 @@ def t_nodes(sc, V, D=None):
 
 
 # ------------------------------------------------------------------ m_compare — hai thẻ bo góc chồng lệch + nhãn viên thuốc
+def _ve_so(it) -> dict:
+    """một vế so sánh: nhận {label|title, value, sub, image, items}; không có số / ảnh / danh sách → tên vế thành chữ lớn, thẻ không bao giờ trống ruột."""
+    it = dict(it) if isinstance(it, dict) else {"value": str(it or "")}
+    it["label"] = it.get("label") or it.get("title") or ""
+    if not (it.get("value") or it.get("image") or it.get("items")):
+        it["value"], it["label"] = it.get("text") or it["label"], "" if not it.get("text") else it["label"]
+    return it
+
+
 def t_compare(sc, V, D=None):
     W, H = _geom(sc, V)
-    a, b = sc.get("a") or {}, sc.get("b") or {}
+    a, b = _ve_so(sc.get("a") or sc.get("left")), _ve_so(sc.get("b") or sc.get("right"))
     if V:
         geo = [(11, 19, 44, 22, -3), (43, 43.5, 46, 25, 2)]       # trong vùng an toàn 120–960; hai thẻ so le, KHÔNG đè nhau (số thẻ trước luôn đọc trọn)
         if a.get("image") and b.get("image"):                     # thẻ ảnh: to hơn, ảnh là nội dung chính
             geo = [(10, 19, 54, 30, -3), (36, 43, 54, 30, 2.5)]
+        elif _toan(sc) and not any(x.get("image") or x.get("items") for x in (a, b)):      # chỉ có một chữ / số: hai thẻ rộng so le, chữ to
+            geo = [(8, 17.5, 66, 22, -2), (26, 43.8, 66, 24.2, 1.5)]
     else:
         geo = [(14, 22, 32, 58, -3), (50, 18, 36, 66, 2)]
+        if _toan(sc) and not any(x.get("image") or x.get("items") for x in (a, b)):      # chỉ có một chữ / số: thẻ thấp lại, chữ to lên → không rỗng ruột
+            geo = [(9, 25, 38, 48, -2), (51, 22, 40, 54, 1.5)]
     if sc.get('_vh'):                                              # nằm cạnh ô người nói: hai thẻ đứng ngang hàng cho to rõ
         geo = [(5, 23, 43, 38, -2), (52, 21, 43, 42, 1.5)]
     cards = ""
     for i, (it, (x, y, w, h, rot)) in enumerate(zip((a, b), geo)):
         img = _img(it.get("image"))
         val = str(it.get("value", ""))
+        ds = [str(x.get("text", "")) if isinstance(x, dict) else str(x) for x in (it.get("items") or [])][:4]
         if img:
             body = f'<img src="{img}">'
+        elif ds and not val:                                          # mỗi vế một danh sách ngắn
+            fs = min(88 if V else 84, min(_fit(z, 200, w * W / 100 * .8, weight=700) for z in ds), (h * H / 100 - 110) / (len(ds) * 1.5))
+            body = (f'<div style="position:absolute;inset:{px(98 if V else 90)} 0 {px(20)};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">'
+                    + "".join(f'<div style="font-weight:700;font-size:{px(fs)};line-height:1.45;white-space:nowrap{";color:var(--acc)" if i else ""}">{E(z)}</div>' for z in ds) + '</div>')
         else:
-            vs = _fit(val, 170 if V else 150, w * W / 100 * 0.82, weight=400, ls=.012)
-            body = (f'<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6%">'
+            ph = (34 if V else 30) * 2 + 30                           # nhãn nằm gọn TRONG thẻ, trên số — không cưỡi lên mép thẻ
+            to_ = _toan(sc)
+            vs = min(_fit(val, (250 if V else 270) if to_ else 170 if V else 150, w * W / 100 * 0.82, weight=400, ls=.012), max(60, (h * H / 100 - ph - ((104 if to_ else 70) if it.get("sub") else 20)) / 1.25))
+            ss = (min(52 if V else 50, _fit(str(it.get("sub") or "."), 52, w * W / 100 * .84, weight=600, ls=-.01, serif=True)) if to_ else 36 if V else 30)
+            sm = 18 + (vs * .13 if to_ and re.search("[ẠẶẬẸỆỊỌỘỢỤỰỴ]", val.upper()) else 0)      # chữ có dấu nặng: dòng phụ lùi xuống, không chạm chấm
+            body = (f'<div style="position:absolute;inset:{px(ph)} 0 {px(20)};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6%">'
                     f'<div class=big style="font-size:{px(vs)};{"color:var(--acc)" if i else ""}"><span class=dx>{E(val)}</span></div>'
-                    + (f'<div class=lead style="font-size:{px(36 if V else 30)};margin-top:{px(18)}">{E(it.get("sub", ""))}</div>' if it.get("sub") else "")
+                    + (f'<div class=lead style="font-size:{px(ss)};margin-top:{px(sm)}">{E(it.get("sub", ""))}</div>' if it.get("sub") else "")
                     + '</div>')
         lab = str(it.get("label") or ("Trước" if not i else "Sau"))
         cards += (f'<div class="card cc{i}" style="left:{x}%;top:{y}%;width:{w}%;height:{h}%;transform:rotate({rot}deg);z-index:{i + 1}">{body}</div>'
-                  f'<div class="cp cp{i}" style="position:absolute;left:{x + (4 if not i else w - 4)}%;top:{y}%;transform:translate({"0" if not i else "-100%"},-55%) rotate({rot}deg);z-index:5">'
+                  f'<div class="cp cp{i}" style="position:absolute;left:{x + (4 if not i else w - 4)}%;top:{y}%;transform:translate({"0" if not i else "-100%"},{px(30)}) rotate({rot}deg);z-index:5">'
                   f'<span class="pill{" on" if i else ""}" style="font-size:{px(34 if V else 30)}">{E(lab)}</span></div>')
     title = str(sc.get("title") or "")
-    head = (f'<div class=chd style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{(8 if sc.get("_vh") else 11.5) if V else 6}%;text-align:center;font-size:{px(64 if V else 54)};'
+    head = (f'<div class=chd style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{(8 if sc.get("_vh") else 11.5) if V else 6}%;text-align:center;font-size:{px(max(64 if V else 54, _fit(title, 88 if V else 78, W * (.78 if V else .8), weight=800, ls=-.04)) if _toan(sc) else 64 if V else 54)};'
             f'font-weight:800;letter-spacing:-.04em">{_words(title, hl=sc.get("hl"))}</div>') if title else ""
     verdict = str(sc.get("verdict") or "")
     vd = (f'<div class=cvd style="position:absolute;left:{11 if V else 8}%;right:{11 if V else 8}%;top:{70.5 if V else 88}%;text-align:center;font-size:{px(46 if V else 38)};font-weight:600">'
@@ -962,9 +1111,9 @@ def t_compare(sc, V, D=None):
     t2 = _at(sc, 2, t1 + .7)
     body = (("WI(Q('.chd .w'),.05,.08);" if title else "")
             + f"tl.fromTo(q('.cc0'),{{xPercent:-120,opacity:0,filter:'blur(18px)'}},{{xPercent:0,opacity:1,filter:'blur(0px)',duration:.7,ease:'expo.out'}},{t0});tl.set(q('.cc0'),{{filter:'none'}},{t0 + .71});"
-            f"tl.from(q('.cp0'),{{opacity:0,scale:.6,duration:.35,ease:'back.out(2)'}},{t0 + .35});"
+            f"tl.from(q('.cp0'),{{opacity:0,y:18,duration:.35,ease:'power2.out'}},{t0 + .35});"
             f"tl.fromTo(q('.cc1'),{{xPercent:120,opacity:0,filter:'blur(18px)'}},{{xPercent:0,opacity:1,filter:'blur(0px)',duration:.7,ease:'expo.out'}},{t1});tl.set(q('.cc1'),{{filter:'none'}},{t1 + .71});"
-            f"tl.from(q('.cp1'),{{opacity:0,scale:.6,duration:.35,ease:'back.out(2)'}},{t1 + .35});"
+            f"tl.from(q('.cp1'),{{opacity:0,y:18,duration:.35,ease:'power2.out'}},{t1 + .35});"
             f"tl.to(q('.cc0'),{{opacity:.5,scale:.96,duration:.5,ease:'power2.out'}},{t1 + .4});"
             f"tl.to(q('.cc1'),{{scale:1.03,duration:.5,ease:'power2.out'}},{t1 + .4});"
             + (f"WI(Q('.cvd .w'),{t2},.09);" if verdict else ""))
@@ -984,7 +1133,12 @@ def t_number(sc, V, D=None):
     en = sc.get("locale") == "en"
     pre, unit = str(sc.get("prefix") or ""), str(sc.get("unit") or "")
     s = _num_fmt(vt, d, en)
-    size = _fit(pre + s + "x" * round(len(unit) * 0.45 + (0.3 if unit else 0)), 330 if V else 270, W * (SAFE if V else 0.6), weight=400, ls=.012)
+    toan = _toan(sc)
+    if pre.strip() and (pre.endswith(" ") or pre.strip()[-1].isalpha()):      # "hơn 120": khoảng trắng cuối bị trình duyệt nuốt → chừa lề thật
+        pre = pre.strip() + "\u00a0"
+    size = _fit(pre + s + "x" * round(len(unit) * 0.45 + (0.3 if unit else 0)), (400 if toan else 330) if V else (320 if toan else 270), W * ((.9 if toan else SAFE) if V else (.66 if toan else 0.6)), weight=400, ls=.012)
+    if toan:                                                 # đo bề rộng thật cả số lẫn đơn vị → cụm số đầy khung, không lọt thỏm giữa khoảng trống
+        size = round(min(560 if V else 420, W * (.86 if V else .68) / (_tw(pre + s, 400, .012) + (.36 * _tw(unit, 600, -.01, True) + .14 if unit else 0))), 1)
     h = max(float(sc.get("hit_at", 1.6) or 1.6), 0.9)
     title, sub = str(sc.get("title") or ""), str(sc.get("sub") or "")
     lw = W * (0.8 if V else 0.56)
@@ -997,17 +1151,17 @@ def t_number(sc, V, D=None):
             + f'<div class=big style="font-size:{px(size)};white-space:nowrap;margin-top:{px(size * .06)}"><span class=npre>{E(pre)}</span><span class=nv data-v="{E(s)}">{_num_fmt(0, d, en)}</span>'
             + (f'<span class="sf nu" style="font-size:.36em;margin-left:.12em;letter-spacing:-.01em;color:var(--acc)">{E(unit)}</span>' if unit else "")
             + '</div>'
-            f'<div class=nbar style="position:relative;height:{px(3)};width:{px(lw)};background:var(--line);margin-top:{px(34)}">'
+            + ("" if toan else f'<div class=nbar style="position:relative;height:{px(3)};width:{px(lw)};background:var(--line);margin-top:{px(34)}">'
             f'<div class=nfill style="position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--acc);transform-origin:0 50%"></div>'
-            f'<div class=ndot style="position:absolute;right:{px(-10)};top:{px(-8.5)};width:{px(20)};height:{px(20)};border-radius:50%;background:var(--acc)"></div></div>'
-            + (f'<div class=nsub style="font-size:{px(44 if V else 36)};font-weight:600;margin-top:{px(30)};text-align:{"left" if tach == "tren" else "right"}">{_dong(_hai_dong(sub, 10 if tach == "tren" else 7) if tach else sub, hl=sc.get("hl"))}</div>' if sub else "")
+            f'<div class=ndot style="position:absolute;right:{px(-10)};top:{px(-8.5)};width:{px(20)};height:{px(20)};border-radius:50%;background:var(--acc)"></div></div>')
+            + (f'<div class=nsub style="font-size:{px(max(44 if V else 36, size * .17) if toan else 44 if V else 36)};font-weight:600;margin-top:{px(30)};text-align:{"left" if tach == "tren" or toan else "right"}">{_dong(_hai_dong(sub, 10 if tach == "tren" else 7) if tach else sub, hl=sc.get("hl"))}</div>' if sub else "")
             + '</div></div>')
     js = (("WI(Q('.nl1 .w'),.1,.1);" if title else "")
-          + f"tl.from(q('.nfill'),{{scaleX:0,duration:{h - .2:.2f},ease:'power3.inOut'}},.25);"
-          f"tl.from(q('.ndot'),{{x:-{lw:.0f}*K,duration:{h - .2:.2f},ease:'power3.inOut'}},.25);"
-          f"{{const o={{v:0}};tl.to(o,{{v:{vt},duration:{h - .25:.2f},ease:'power3.out',onUpdate:()=>{{q('.nv').textContent=o.v.toLocaleString('{'en-US' if en else 'vi-VN'}',"
+          + ("" if toan else f"tl.from(q('.nfill'),{{scaleX:0,duration:{h - .2:.2f},ease:'power3.inOut'}},.25);"
+             f"tl.from(q('.ndot'),{{x:-{lw:.0f}*K,duration:{h - .2:.2f},ease:'power3.inOut'}},.25);")
+          + f"{{const o={{v:0}};tl.to(o,{{v:{vt},duration:{h - .25:.2f},ease:'power3.out',onUpdate:()=>{{q('.nv').textContent=o.v.toLocaleString('{'en-US' if en else 'vi-VN'}',"
           f"{{minimumFractionDigits:{d},maximumFractionDigits:{d}}})}}}},.25);}}"
-          f"tl.fromTo(q('.ndot'),{{scale:1}},{{scale:1.9,duration:.2,yoyo:true,repeat:1,ease:'power2.out',immediateRender:false}},{h});"
+          + ("" if toan else f"tl.fromTo(q('.ndot'),{{scale:1}},{{scale:1.9,duration:.2,yoyo:true,repeat:1,ease:'power2.out',immediateRender:false}},{h});")
           + (f"tl.from(q('.nu'),{{opacity:0,x:-20,filter:'blur(10px)',duration:.4,ease:'expo.out'}},{h - .15});" if unit else "")
           + (f"WI(Q('.nsub .w'),{h + .2:.2f},.08);" if sub else ""))
     return _frame(sc, V, html), _js(js, D)
@@ -1019,7 +1173,8 @@ def t_steps(sc, V, D=None):
     items = [(x if isinstance(x, str) else x.get("text", "")) for x in (sc.get("items") or [])[:5]]
     title = str(sc.get("title") or "")
     n = len(items)
-    fs = 70 if V else 52
+    anh = bool(sc.get("_onmedia")) and _toan(sc)            # danh sách nằm trên ảnh: đặt trong tấm tối mờ, chữ to
+    fs = (100 if V else 76) if _toan(sc) and n <= 3 else 70 if V else 52
     fs = min(fs, min((_fit(t, fs, W * (0.68 if V else 0.5), weight=700, ls=-0.03) for t in items), default=fs))
     rows = "".join(
         f'<div class="sr sr{i}" style="display:flex;align-items:baseline;gap:{px(26)};padding:{px(26)} 0;border-bottom:1.5px solid var(--line)">'
@@ -1028,10 +1183,12 @@ def t_steps(sc, V, D=None):
     head = (f'<div class=sh style="margin-bottom:{px(30)}"><div class=mono style="font-size:{px(18)};margin-bottom:{px(14)}">01 — {n:02d}</div>'
             f'<div class=big style="font-size:{px(_fit(title, 110 if V else 90, W * (SAFE if V else 0.84), weight=400, ls=.012))}">{_dong(_ngat(title, 9) if _tach(sc) else title, hl=sc.get("hl"))}</div></div>') if title else ""
     html = (f'<div class=sbx style="position:absolute;left:{11 if V else 26}%;right:{11 if V else 26}%;top:{24 if V else 16}%">{head}'
-            f'<div class=srs style="position:relative">{rows}</div></div>')
+            f'<div class=srs style="position:relative{f";background:rgba(10,12,18,.62);border-radius:{px(34)};padding:{px(14)} {px(40)}" if anh else ""}">{rows}</div></div>')
     js = "WI(Q('.sh .big .w'),.1,.08);tl.from(Q('.sh .mono'),{opacity:0,duration:.4},.05);" if title else ""
     for i in range(n):
         t = _at(sc, i, .45 + i * .55)
+        if anh and i == 0:                                   # tấm nền hiện cùng dòng đầu tiên, không đứng trống chờ chữ
+            js += f"tl.from(q('.srs'),{{opacity:0,duration:.3,ease:'power2.out'}},{max(0, t - .12):.3f});"
         js += (f"tl.fromTo(q('.sr{i}'),{{clipPath:'inset(-30% 0 100% 0)',y:20,filter:'blur(10px)'}},{{clipPath:'inset(-30% 0 -30% 0)',y:0,filter:'blur(0px)',"
                f"duration:.45,ease:'expo.out'}},{t});tl.set(q('.sr{i}'),{{filter:'none'}},{t + .46});tl.fromTo(q('.sr{i} .si'),{{color:'var(--mute)'}},{{color:'{'var(--acc)'}',duration:.2}},{t});")
         if i:
@@ -1124,6 +1281,29 @@ def sfx(sc: dict, D: float) -> list[tuple[float, str, float]]:
     return [(t, a, g) for t, a, g in out if t < D - 0.2]
 
 
+def ne_mat_js(sc: dict) -> str:
+    """tiêu đề trên ảnh nền có người: dời cả cụm chữ tới chỗ trống gần nhất, không đè lên mặt. sc["_mat"] = [[x0, y0, x1, y1] 0..1], sc["_day"] = mép trên phụ đề 0..1."""
+    if not (sc.get("kk") and sc.get("_mat")):
+        return ""
+    # đo lúc chữ ĐÃ ĐỨNG YÊN (tua tới 72% cảnh rồi trả lại): đo ở giây 0 thì chữ còn nằm ngoài chỗ của nó (trượt, quét, che) → vẫn đè mặt
+    return ("{const NE=()=>{const T0=tl.time();tl.seek(S+D*.72,true);try{NE1()}finally{tl.seek(T0,true)}};const NE1=()=>{const G=q('.mz'),M=" + json.dumps(sc["_mat"]) + f",W=innerWidth,H=innerHeight,DY={float(sc.get('_day') or .82)}*H;if(!G)return;G.style.translate='';G.style.scale='';"
+            "const L=[...G.querySelectorAll('.cum')],K=L[0]&&L[0].parentElement;(G._tw||[]).forEach(t=>t.kill());G._tw=[];(G._goc||[]).forEach(([t,v])=>t.startTime(v));G._goc=[];if(K){K.style.display='flex';L.forEach(e=>{e.style.gridArea='';e.style.opacity='';e.style.visibility=''})}"
+            "const thu=()=>{G.style.translate='';G.style.scale='';let a=1e9,b=1e9,c=-1e9,d=-1e9;G.querySelectorAll('.l1,.l2,.l3,.wl,.nl1,.nsub,.big,.sh,.srs').forEach(e=>{const g=document.createRange();g.selectNodeContents(e);const r=(e.classList.contains('srs')?e:g).getBoundingClientRect();"
+            "if(r.width<2)return;a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);d=Math.max(d,r.bottom)});if(c<a)return true;"
+            "const de=(x,y)=>M.reduce((s,m)=>s+Math.max(0,Math.min(c+x,m[2]*W)-Math.max(a+x,m[0]*W))*Math.max(0,Math.min(d+y,m[3]*H)-Math.max(b+y,m[1]*H)),0),"
+            "dm=(x,y)=>M.reduce((s,m)=>Math.max(s,Math.max(0,Math.min(c+x,m[2]*W)-Math.max(a+x,m[0]*W))*Math.max(0,Math.min(d+y,m[3]*H)-Math.max(b+y,m[1]*H))),0);"
+            "if(!de(0,0))return true;const g=G.getBoundingClientRect(),X=(a+c)/2,Y=(b+d)/2,w=c-a,h=d-b;let t,ok=false;"
+            "for(const z of [1,.86,.74,.62,.54,.74]){a=X-w*z/2;c=X+w*z/2;b=Y-h*z/2;d=Y+h*z/2;t=[1e18,0,0];const x0=Math.min(0,.06*W-a),x1=Math.max(0,.94*W-c),y0=Math.min(0,.06*H-b),y1=Math.max(0,DY-d);"
+            "for(let i=0;i<=24;i++)for(let j=0;j<=24;j++){const x=j==24?0:x0+(x1-x0)*j/23,y=i==24?0:y0+(y1-y0)*i/23,v=de(x,y)*50+Math.abs(x)+Math.abs(y);if(v<t[0])t=[v,x,y]}"
+            "if(z<1||G.style.scale){G.style.transformOrigin=`${X-g.left}px ${Y-g.top}px`;G.style.scale=z}if(dm(t[1],t[2])<=(z<.6?.06:.002)*w*z*h*z){ok=true;break}}"          # không chỗ nào đủ rộng → thu cụm chữ lại; mặt chiếm gần hết khung thì thu vừa, đặt ở chỗ đè ít nhất
+            "G.style.translate=`${t[1]}px ${t[2]}px`;return ok};if(!thu()&&K){K.style.display='grid';K.style.placeItems='center';K.style.alignContent='center';"
+            "const N=L.length,CU=S+D-1.15,A=L.map(e=>Math.max(S+.05,S+(+e.dataset.t||0)));for(let i=1;i<N;i++)A[i]=Math.max(A[i],A[i-1]+.7);"
+            "if(A[N-1]>CU){A[N-1]=Math.max(CU,S+.05);for(let i=N-2;i>=0;i--)A[i]=Math.min(A[i],A[i+1]-.7);if(A[0]<S+.05)A.forEach((_,i)=>{A[i]=S+.05+(A[N-1]-S-.05)*i/(N-1)})}"          # mỗi ý hiện đúng lúc giọng đọc tới, cách nhau ≥ 0,7 giây
+            "L.forEach((e,i)=>{e.style.gridArea='1/1';const tw=tl.getTweensOf([...e.querySelectorAll('*')]),g=Math.min(...tw.map(t=>t.startTime()));tw.forEach(t=>{G._goc.push([t,t.startTime()]);t.startTime(t.startTime()-g+A[i])});"
+            "if(i){const ra=gsap.fromTo(e,{autoAlpha:0},{autoAlpha:1,duration:.04,ease:'none',paused:true});ra.paused(false);tl.add(ra,A[i]);G._tw.push(ra)}"
+            "if(i<N-1){const an=gsap.to(e,{autoAlpha:0,duration:.12,ease:'none',paused:true});an.paused(false);tl.add(an,A[i+1]-.12);G._tw.push(an)}});thu()}};NE();document.fonts.ready.then(NE);setTimeout(NE,60)}")
+
+
 # ------------------------------------------------------------------ pack "minimal": lời gọi cũ → mẫu tối giản
 def _pack(kind_fn, conv):
     def f(sc, V, P, panel=None):
@@ -1134,7 +1314,7 @@ def _pack(kind_fn, conv):
         if sc.get("_onmedia") or P.get("over"):
             s2.setdefault("over", True)
         html, js = kind_fn(s2, V, sc.get("_Dk"))
-        return html, js, CSS
+        return html, js + ne_mat_js(sc), CSS
     return f
 
 
@@ -1152,7 +1332,17 @@ def _from_headline(sc):
         else:
             ws = lines[0].split()
             lead, word = (" ".join(ws[:-2]), " ".join(ws[-2:])) if len(ws) > 3 else ("", lines[0])
+    if sc.get("kk") and len(lines) >= 3:                       # ba ý trở lên: chữ chạy đủ từng dòng, không bỏ bớt lời
+        t = [float(x) for x in sc.get("at") or []]
+        ds = []
+        for i, ln in enumerate(lines):
+            m = re.search(r"\*([^*]+)\*", ln)
+            ds.append({"text": ln.replace("*", ""), "at": t[i] if i < len(t) else (t[-1] if t else .15) + .5 * (i + 1 - len(t)), **({"hl": m[1]} if m else {})})
+        return dict(sc, _as="words", lines=ds, size="big")
     m = re.search(r"\*([^*]+)\*", word)
+    if m and sc.get("kk"):                                     # phần lời ngoài dấu * đi cùng chữ dẫn / dòng phụ, không bị rơi mất
+        lead = f"{lead} {word[:m.start()].strip()}".strip()
+        sc = dict(sc, sub=sc.get("sub") or word[m.end():].replace("*", "").strip() or None)
     word = (m.group(1) if m else word).replace("*", "")
     ats = [float(x) for x in sc.get("at") or []]
     return dict(sc, lead=lead, word=word, style=style, sub=sc.get("sub"), at=ats[:2] if ats else None)
@@ -1167,6 +1357,10 @@ def _from_kinetic(sc):
         return dict(sc, _as="title", lead=lines[0]["text"], word=lines[1]["text"],
                     at=[lines[0].get("at", .15), lines[1].get("at", .7)], style="underline")
     return dict(sc, lines=lines, size="big")
+
+
+def _kinetic_hl(sc, V, D=None):
+    return t_words(sc, V, D) if sc.get("_as") == "words" else t_title(sc, V, D)
 
 
 def _kinetic(sc, V, D=None):
@@ -1190,7 +1384,7 @@ def _from_checklist(sc):
 
 def build_pack():
     from . import packs as PK
-    T2 = {"headline": _pack(t_title, _from_headline), "kinetic": _pack(_kinetic, _from_kinetic),
+    T2 = {"headline": _pack(_kinetic_hl, _from_headline), "kinetic": _pack(_kinetic, _from_kinetic),
           "money": _pack(t_number, _from_money), "chart": _pack(t_chart, lambda s: s),
           "compare": _pack(t_compare, _from_compare), "checklist": _pack(t_steps, _from_checklist)}
     for k, fn in T.items():

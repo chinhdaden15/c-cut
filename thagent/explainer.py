@@ -105,6 +105,7 @@ def prepare(pdir: Path, style: str | None = None, formats: list | None = None) -
             old = json.loads((ev / "ccut.json").read_text(encoding="utf-8"))
         except Exception:
             old = {}
+    chu = old.get("chu") if old and any(pdir.glob("explainer_*.mp4")) else 2      # video đã xuất bằng bản cũ giữ cách xếp chữ cũ
     words, sents = [], []
     tj = pdir / "transcript.json"
     if tj.exists():
@@ -118,7 +119,7 @@ def prepare(pdir: Path, style: str | None = None, formats: list | None = None) -
     fm = [f for f in (formats or old.get("formats") or ["9x16"]) if f in ASPECT] or ["9x16"]
     (ev / "ccut.json").write_text(json.dumps({"dur": round(_voice_dur(pdir), 3) if (pdir / "voice.wav").exists() else 0,
                                               "style": style or old.get("style"), "formats": fm,
-                                              "words": words, "sentences": sents}, ensure_ascii=False), encoding="utf-8")
+                                              **({"chu": chu} if chu else {}), "words": words, "sentences": sents}, ensure_ascii=False), encoding="utf-8")
     return ev
 
 

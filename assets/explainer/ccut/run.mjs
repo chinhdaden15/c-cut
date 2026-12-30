@@ -49,30 +49,45 @@ async function check() {
     Object.assign(out, await page.evaluate(() => ({dur: window.DUR || 0, events: window.EV || [], bgm: (window.EXPLAINER_META || {}).bgm || null})));
     if (frac) times = times.map((x) => Math.round(x * out.dur * 100) / 100);
     out.times = times;
-    const seen = new Set();
-    for (const t of times) {
-      const snap = await page.evaluate((s) => window.__EXPLAINER_READCHECK__(s), t);
-      for (const b of snap.texts) if (b.alpha >= .4 && b.text) seen.add(String(b.text).trim());
+    const seen = new Set(), daBao = new Set();
+    let truoc = null, nay = new Set();                               // truoc != null = đang dò dày: lỗi phải kéo dài 2 mốc liền mới báo (chữ đang trượt vào / ra thì bỏ qua)
+    const bao = (khoa, loi) => { nay.add(khoa); if (daBao.has(khoa) || (truoc && !truoc.has(khoa))) return; daBao.add(khoa); out.issues.push(loi); };     // một cặp chữ chỉ báo một lần
+    const soat = (t, snap) => {
       const pad = 14;
       for (const b of snap.texts) {
         if (b.alpha < .45) continue;
         if (b.x0 < pad || b.x1 > snap.width - pad || b.y0 < pad || b.y1 > snap.height - pad)
-          out.issues.push(`[t=${t}s] chữ tràn mép: "${b.text.slice(0, 32)}" (${b.x0},${b.y0})-(${b.x1},${b.y1})`);
+          bao(`mep|${b.text}`, `[t=${t}s] chữ tràn mép: "${b.text.slice(0, 32)}" (${b.x0},${b.y0})-(${b.x1},${b.y1})`);
       }
       for (let i = 0; i < snap.texts.length; i++) for (let j = i + 1; j < snap.texts.length; j++) {
         const p = snap.texts[i], q = snap.texts[j];
         if (p.alpha < .55 || q.alpha < .55 || (p.role === "stamp" && q.role === "stamp")) continue;
         const r = overlap(p, q);
-        if (r > .32) { out.issues.push(`[t=${t}s] chữ chồng nhau ${Math.round(r * 100)}%: "${p.text.slice(0, 24)}" (${p.role}) ↔ "${q.text.slice(0, 24)}" (${q.role})`); continue; }
+        if (r > .32) { bao(`chong|${p.text}|${q.text}`, `[t=${t}s] chữ chồng nhau ${Math.round(r * 100)}%: "${p.text.slice(0, 24)}" (${p.role}) ↔ "${q.text.slice(0, 24)}" (${q.role})`); continue; }
         const cap = p.role === "caption" ? p : q.role === "caption" ? q : null, o = cap === p ? q : p;   // phụ đề cần khoảng thở
         if (cap && o.role !== "caption") {
           const gapY = Math.max(o.y0 - cap.y1, cap.y0 - o.y1), ovX = Math.min(cap.x1, o.x1) - Math.max(cap.x0, o.x0);
-          if (ovX > 0 && gapY < 24) out.issues.push(`[t=${t}s] chữ "${o.text.slice(0, 24)}" (${o.role}) ${gapY < 0 ? "đè" : "sát"} phụ đề — dời lên / xuống, giữ dải 64–76% chiều cao cho phụ đề`);
+          if (ovX > 0 && gapY < 24) bao(`phude|${o.text}`, `[t=${t}s] chữ "${o.text.slice(0, 24)}" (${o.role}) ${gapY < 0 ? "đè" : "sát"} phụ đề — dời lên / xuống, giữ dải 64–76% chiều cao cho phụ đề`);
         }
       }
+    };
+    for (const t of times) {
+      const snap = await page.evaluate((s) => window.__EXPLAINER_READCHECK__(s), t);
+      for (const b of snap.texts) if (b.alpha >= .4 && b.text) seen.add(String(b.text).trim());
+      soat(t, snap);
       const f = path.join(outDir, `still_${t.toFixed(2).padStart(6, "0")}.jpg`);
       fs.writeFileSync(f, await page.screenshot({type: "jpeg", quality: 82}));
       out.stills.push(f);
+    }
+    if (!frac && out.dur) {                                          // nhãn chỉ hiện ~1 giây lọt giữa các mốc chụp ảnh → dò chữ dày trên cả phim (chỉ đo, không chụp)
+      const buoc = Math.max(.25, out.dur / 240), het = Date.now() + 60000;
+      truoc = new Set();
+      for (let t = .1; t < out.dur; t += buoc) {
+        if (Date.now() > het) { (out.warn = out.warn || []).push(`cảnh vẽ chậm: mới dò chữ tới giây ${out.do_den}/${out.dur} — chạy lại check với các mốc giây sau đó`); break; }
+        const s = Math.round(t * 100) / 100; nay = new Set();
+        soat(s, await page.evaluate((x) => window.__EXPLAINER_READCHECK__(x), s));
+        truoc = nay; out.do_den = s;
+      }
     }
     out.texts = [...seen];
     await ctx.close();

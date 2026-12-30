@@ -1,4 +1,5 @@
 import React from "react";
+import { SoatKhoi } from "./kit/soat";
 import { AbsoluteFill, Img, getStaticFiles, staticFile, useCurrentFrame } from "remotion";
 
 /** file có trong public/ — ảnh / flycam chưa tải (khuôn mẫu, bộ cài không kèm ảnh báo chí) thì bỏ qua cảnh đó thay vì làm hỏng cả bản dựng */
@@ -6,11 +7,12 @@ const HAVE = new Set(getStaticFiles().map((f) => f.name));
 import D from "./duan.json";
 import TT from "./duan_t.json";
 import { CamKey, H, Pt, W, camAt, makeProjector, measure, pathOf, subPath } from "./kit/geo";
-import { MapStage, Plate, usePlateTextures } from "./kit/MapStage";
-import { MapLabel } from "./kit/callout";
+import { Plate, usePlateTextures } from "./kit/MapStage";
+import { NenVeTinh } from "./kit/nen";
+import { CumGhim, MucGhim } from "./kit/ghim";
 import { CanhMG, NenMap } from "./kit/chuyen";
-import { GlassPops, PinPhoto } from "./kit/popup";
-import { BACK, FONT, INOUT, MEM, OUT, SAFE, fitDisplay, fitSize, gradText, leadText, prog, textW, win } from "./lib";
+import { GlassPops } from "./kit/popup";
+import { BACK, FONT, INOUT, MEM, OUT, SAFE, fitDisplay, fitSize, gradText, HO, leadText, prog, satDuoi, textW, win } from "./lib";
 
 // Demo "Palm River – Palm City": ranh KĐT dò theo mép bờ sông / đường trên ảnh vệ tinh Esri, vị trí công trường Palm River theo flycam 2026;
 // lộ trình theo OpenStreetMap; không nói giá bán. Mỗi element chỉ hiện đúng lúc lời đọc nhắc tới.
@@ -143,13 +145,14 @@ const TopicTitle: React.FC<{ t: number; a: number; b: number; script: string; bi
   const p2 = prog(t, a + 0.12, 0.6, OUT);
   const p3 = prog(t, a + 0.3, 0.6, OUT);
   void accent;
+  const sat = satDuoi([{ text: script, size: 50, phong: "dan" }, { text: big, size: bs, phong: "chinh", x: sW }], bs * 1.04, [{ text: sub, size: 26, phong: "than", gian: 0.16 }], 34, 26 * HO * 1.6, "trai");
   return (
     <div style={{ position: "absolute", left: SAFE.l + 6, top: SAFE.t + 30, width: SAFE.r - SAFE.l, opacity: o, fontFamily: FONT }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 20 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 20, height: bs * 1.18 }}>
         <span style={{ ...leadText, fontSize: 50, whiteSpace: "nowrap", transform: `translateX(${(1 - p1) * -30}px)`, opacity: p1 }}>{script}</span>
         <span style={{ ...gradText(grad), fontSize: bs, lineHeight: 1.04, paddingTop: bs * 0.62, marginTop: -bs * 0.48, paddingBottom: bs * 0.32, marginBottom: -bs * 0.32, whiteSpace: "nowrap", display: "inline-block", transform: `translateY(${(1 - p2) * 26}px)`, opacity: prog(t, a + 0.12, 0.4, MEM) }}>{big}</span>
       </div>
-      <div style={{ marginTop: 2, clipPath: `inset(-30px ${(1 - p3) * 100}% -30px 0)` }}>
+      <div style={{ marginTop: sat, fontSize: 26, lineHeight: "34px", clipPath: `inset(-30px ${(1 - p3) * 100}% -30px 0)` }}>
         <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "0.16em", color: "#fff", whiteSpace: "nowrap", textShadow: "0 3px 12px rgba(0,0,0,0.85)" }}>{sub}</span>
       </div>
     </div>
@@ -191,10 +194,11 @@ const Kicker: React.FC<{ text: string; o: number; y: number; accent: string }> =
 const BigText: React.FC<{ text: string; o: number; s: number; y: number; size: number; grad?: string; color?: string; sub?: string }> = ({ text, o, s, y, size, grad, color = "#fff", sub }) => {
   if (o <= 0) return null;
   const fs = grad ? fitDisplay(text, SAFE.r - SAFE.l - 120, size * 1.15) : fitSize(text, SAFE.r - SAFE.l - 120, size, "800");
+  const sat = sub ? satDuoi([{ text, size: fs, phong: grad ? "chinh" : "than" }], fs * (grad ? 1.04 : 1.1), [{ text: sub, size: 32, phong: "than", dam: 700, gian: 0.16 }], 42, 32 * HO * 1.6) : 0;
   return (
     <div style={{ position: "absolute", left: 0, width: W, top: y, textAlign: "center", fontFamily: FONT, opacity: o, transform: `translateY(${(1 - s) * 34}px)` }}>
       <div style={{ fontSize: fs, fontWeight: 800, ...(grad ? { ...gradText(grad), lineHeight: 1.04, paddingTop: fs * 0.62, marginTop: -fs * 0.48, paddingBottom: fs * 0.32, marginBottom: -fs * 0.32 } : { color, lineHeight: 1.1, paddingTop: fs * 0.2 }) }}>{text}</div>
-      {sub ? <div style={{ marginTop: 10, fontSize: 32, fontWeight: 700, letterSpacing: "0.16em", color: "rgba(255,255,255,0.75)" }}>{sub}</div> : null}
+      {sub ? <div style={{ marginTop: sat, lineHeight: "42px", fontSize: 32, fontWeight: 700, letterSpacing: "0.16em", color: "rgba(255,255,255,0.75)" }}>{sub}</div> : null}
     </div>
   );
 };
@@ -331,6 +335,21 @@ export const SEG = {
   end: [C.ket - 0.1, TT.dur + 1],
 };
 
+/** MỌI CALLOUT TRÊN BẢN ĐỒ khai ở một chỗ: `anh` = khung ảnh thật có đuôi chỉ đúng điểm, không có `anh` = nhãn + ghim. Bộ ghim (kit/ghim.tsx) tự dàn chỗ:
+ *  không đè nhau, hở nhau, không che ghim. Quãng đường tới nơi khác → truyền thêm `duong` cho CumGhim ({ tu, den, chu: "≈ 12 phút · 5 km", a, b }) */
+const anh = (key: string) => (HAVE.has(`duan/img/${key}.jpg`) ? staticFile(`duan/img/${key}.jpg`) : undefined);
+const GHIMS: MucGhim[] = [
+  { p: PL.heights, a: C.giaidoan + 3.4, b: C.keppel - 0.2, ten: "Palm Heights", dan: "ĐÃ BÀN GIAO · CĂN HỘ", anh: anh("heights"), w: 400 },
+  { p: PL.residence, a: C.giaidoan + 0.8, b: C.giaidoan + 3.3, ten: "Palm Residence", dan: "ĐÃ CÓ CƯ DÂN · NHÀ PHỐ", anh: anh("residence"), w: 400 },
+  { p: PL.pr_site, a: C.pr19 + 0.6, b: C.badat, ten: "PALM RIVER", icon: "city" },
+  { p: PL.nutgiao, a: C.nutgiao + 0.2, b: C.ga - 0.15, ten: "Nút giao An Phú", dan: "HẦM CHUI HC1-02 · 2/2/2026", anh: anh("ng"), w: 400 },
+  { p: PL.ga_anphu, a: C.ga + 1.0, b: C.badat - 0.1, ten: "Ga An Phú", dan: "METRO SỐ 1 · BẾN THÀNH – SUỐI TIÊN", anh: anh("ga"), w: 400 },
+  { p: PL.badat, a: C.badat + 0.5, b: C.xq - 0.15, ten: "Cầu Bà Dạt 2", dan: "ĐỘNG THỔ 31/10/2026", anh: anh("bd"), w: 400 },
+  { p: PL.thuthiem, a: C.tt + 0.4, b: C.the + 0.6, ten: "Thủ Thiêm", dan: "TRUNG TÂM MỚI CỦA TP.HCM", anh: anh("tt"), w: 400 },
+  { p: PL.thuthiem, a: C.the + 0.6, b: C.theodoi, ten: "THỦ THIÊM", icon: "city" },
+  { p: PL.gc, a: C.gc - 0.7, b: C.theodoi + 0.3, ten: "The Global City", dan: "MASTERISE HOMES", anh: anh("gc"), w: 400 },
+];
+
 export const DuAn: React.FC = () => {
   const t = useCurrentFrame() / 30;
   const textures = usePlateTextures(plates);
@@ -360,17 +379,6 @@ export const DuAn: React.FC = () => {
     );
   };
   const cap = CAPS.find((c, i) => t >= c.s - 0.05 && t < (CAPS[i + 1]?.s ?? c.e + 0.6) - 0.05);
-  /** callout có ảnh thật + đường chỉ về đúng điểm (kiểu đã duyệt ở các demo trước) */
-  const photo = (q: Pt, key: string, kicker: string, name: string, a: number, b: number, accent = BRAND) => {
-    const p = HAVE.has(`duan/img/${key}.jpg`) ? P(q) : null;
-    const p0 = makeProjector(camAt(CAM, a))(q[0], q[1]);      // vị trí lúc thẻ hiện → chốt bố cục, sau đó dính theo ghim
-    return p ? <PinPhoto key={key + a} p={p} p0={p0} src={staticFile(`duan/img/${key}.jpg`)} title={name} kicker={kicker} accent={accent} t={t} a={a} b={b} /> : null;
-  };
-  const pill = (q: Pt, text: string, a: number, b: number, color: string, size = 26) => {
-    const p = P(q);
-    return p ? <MapLabel p={p} p0={makeProjector(camAt(CAM, a))(q[0], q[1])} text={text} accent={color} size={size} o={win(t, a, b, 0.3, 0.4)} /> : null;
-  };
-
   // các đoạn bản đồ có thẻ thông tin → nền bản đồ mất màu, mờ nhẹ
   const mapFx = Math.max(win(t, C.rong - 0.2, C.keppel, 0.5, 0.3), win(t, C.pr19 - 0.2, C.thap, 0.5, 0.3), win(t, C.nutgiao - 0.3, C.theodoi, 0.5, 0.3));
   const pcO = win(t, C.rong - 0.3, TT.dur + 1, 0.4, 0.5);
@@ -393,9 +401,8 @@ export const DuAn: React.FC = () => {
       {/* lớp bản đồ + tiêu đề + thẻ: lùi dần vào trong khi cảnh MG lên (không loé, không cắt thẳng) */}
       <NenMap t={t} mg={Object.values(SEG) as [number, number][]}>
       <AbsoluteFill>
-        {textures ? <AbsoluteFill style={{ filter: `saturate(${0.85 - 0.4 * mapFx}) brightness(${1.02 - 0.16 * mapFx}) contrast(${1.08 + 0.04 * mapFx})` }}><MapStage cam={cam} plates={plates} textures={textures} tint="#c6cdd9" /></AbsoluteFill> : null}
-        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(4,7,18,0.92) 0%, rgba(4,7,18,0.35) 24%, rgba(4,7,18,0) 36%, rgba(4,7,18,0) 62%, rgba(4,7,18,0.85) 100%)" }} />
-        <AbsoluteFill style={{ background: "radial-gradient(ellipse 80% 60% at 50% 48%, rgba(0,0,0,0) 45%, rgba(2,4,12,0.6) 100%)" }} />
+        {/* nền vệ tinh sáng, tươi; quầng dịu chỉ nằm sau tiêu đề + phụ đề (kit/nen.tsx) — không tự thêm filter / dải tối */}
+        <NenVeTinh cam={cam} plates={plates} textures={textures} mo={mapFx} />
         <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
           <defs>
             <filter id="b8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" /></filter>
@@ -427,15 +434,7 @@ export const DuAn: React.FC = () => {
             return p ? <circle cx={p[0]} cy={p[1]} r={70} fill={`${BRAND}22`} stroke={BRAND} strokeWidth={6} strokeDasharray="14 10" opacity={ngO} /> : null;
           })() : null}
         </svg>
-        {photo(PL.heights, "heights", "ĐÃ BÀN GIAO · CĂN HỘ", "Palm Heights", C.giaidoan + 3.4, C.keppel - 0.2)}
-        {photo(PL.residence, "residence", "ĐÃ CÓ CƯ DÂN · NHÀ PHỐ", "Palm Residence", C.giaidoan + 0.8, C.giaidoan + 3.3)}
-        {pill(PL.pr_site, "PALM RIVER", C.pr19 + 0.6, C.badat, TECH, 28)}
-        {photo(PL.nutgiao, "ng", "HẦM CHUI HC1-02 · 2/2/2026", "Nút giao An Phú", C.nutgiao + 0.2, C.ga - 0.15)}
-        {photo(PL.ga_anphu, "ga", "METRO SỐ 1 · BẾN THÀNH – SUỐI TIÊN", "Ga An Phú", C.ga + 1.0, C.badat - 0.1)}
-        {photo(PL.badat, "bd", "ĐỘNG THỔ 31/10/2026", "Cầu Bà Dạt 2", C.badat + 0.5, C.xq - 0.15)}
-        {photo(PL.thuthiem, "tt", "TRUNG TÂM MỚI CỦA TP.HCM", "Thủ Thiêm", C.tt + 0.4, C.the + 0.6)}
-        {pill(PL.thuthiem, "THỦ THIÊM", C.the + 0.6, C.theodoi, MINT, 26)}
-        {photo(PL.gc, "gc", "MASTERISE HOMES", "The Global City", C.gc - 0.7, C.theodoi + 0.3)}
+        <CumGhim t={t} ds={GHIMS} chieu={(q, u) => makeProjector(camAt(CAM, u))(q[0], q[1])} tren={SAFE.t + 370} accent={BRAND} giu={[OUT_, PRA]} />
       </AbsoluteFill>
 
       <Footage t={t} a={0} b={C.rong + 0.1} src="duan/v_open" n={138} credit="FLYCAM 2026 · CAN REVIEW POV" />
@@ -469,6 +468,7 @@ export const DuAn: React.FC = () => {
       <Punch t={t} a={C.ket} b={TT.dur + 1} lines={[{ text: "Hạ tầng xong đến đâu", size: 66 }, { text: "giá trị thể hiện đến đó", accent: "teal", size: 82 }]} y={820} />
 
 
+      <SoatKhoi />
       {cap ? <Caption text={cap.text} o={1} /> : null}
       <div style={{ position: "absolute", left: 0, width: W, top: 1842, textAlign: "center", fontFamily: FONT, fontSize: 15, lineHeight: 1.4, color: "rgba(255,255,255,0.55)" }}>
         Ảnh vệ tinh: Esri, Maxar · Đường: OpenStreetMap · Flycam: CAN REVIEW POV · Ảnh: VOH, Tiền Phong, VnEconomy, Wikimedia Commons<br />Số liệu: VnExpress, Tuổi Trẻ, Tiền Phong, VIR, báo chí tổng hợp — mang tính tham khảo

@@ -55,7 +55,9 @@ for i,(c,e) in enumerate(zip(C,E)):
         if isinstance(q['o'],list):
             if math.dist(q['o'][:2],site['center'])>900: loi.append(f'{n}: thẻ "{q["chinh"]}" cách dự án hơn 900 m, ngoài vùng dựng 3D')
         elif not re.match(r'^(can:.+|toa:\d+)$',q['o']): loi.append(f'{n}: vị trí thẻ "{q["o"]}" sai')
+        if q.get('anh') and not (root/'public'/q['anh']).exists(): loi.append(f'{n}: thẻ "{q["chinh"]}" trỏ ảnh không có: public/{q["anh"]}')
         if do(q['chinh'],'BeVietnamPro-ExtraBold.ttf',40)>520: loi.append(f'{n}: thẻ "{q["chinh"]}" dài quá')
+    if sum(bool(q.get('anh')) for q in c.get('the',[]))>2: loi.append(f'{n}: tối đa 2 thẻ có ảnh một cảnh (nhiều hơn sẽ chen nhau) — chia sang cảnh tien_ich nữa')
     for q in c.get('so',[]):
         if q['nhan'].strip().lower() in('khoảng','hơn','gần','tới','từ','đến'): loi.append(f'{n}: nhãn thông số "{q["nhan"]}" không đủ nghĩa — ghi rõ, ví dụ "Số căn (khoảng)"')
     if len(c.get('so',[]))>5: loi.append(f'{n}: tối đa 5 thông số')

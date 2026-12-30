@@ -1,6 +1,6 @@
 ---
 name: motion-maps
-version: 1.0.6
+version: 1.0.7
 description: Video giới thiệu DỰ ÁN BẤT ĐỘNG SẢN dọc 9:16 — bản đồ vệ tinh thật (ranh dự án dò sát mép đất, tuyến đường OSM, nút giao / ga / cầu), hoặc kiểu 3D (toà tháp mọc trên bản đồ theo mặt bằng thật, mở tầng, chọn căn, ngày → đêm), xen motion graphic toàn màn cho thông tin không cần bản đồ (thương vụ, thông số, tiến độ), flycam thật, phụ đề theo giọng, hiệu ứng âm thanh không nhạc. Nhận kịch bản, file voice, link bài báo / link dự án hoặc text gõ tay. Dùng khi chủ đề là một dự án / khu đô thị / vùng đất cụ thể (Text to Video hoặc Voice to Motion gặp chủ đề BĐS sẽ chuyển sang đây).
 ---
 
@@ -53,17 +53,18 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
 - Trên bản đồ: MỘT khe thẻ duy nhất ngay dưới tiêu đề — `GlassPops` (src/kit/popup.tsx): thẻ KÍNH MỜ (nhìn xuyên bản đồ, viền sáng mảnh,
   huy hiệu icon tròn màu dự án, kicker có gạch chân chạy, vệt sáng lướt khi hiện), chữ 50 px; thẻ mới THAY thẻ cũ đúng lúc chữ
   được đọc. Không xếp hàng chip. (Thẻ phẳng viền phát sáng kiểu cũ bị chê "không đẹp".)
-- **Callout ảnh** `PinPhoto` (popup.tsx): ghim giọt nước thả xuống + bóng + sóng toả dẹt trên mặt đất → dây dẫn mọc lên → ẢNH THẬT viền trắng
-  kiểu sticker (nghiêng nhẹ) trượt lên + hiện dần, đúng cỡ từ đầu → tag kicker màu dự án góc trên + tên trong viên thuốc đè mép dưới ảnh. Đủ chỗ thì thẻ nằm thẳng trên ghim,
-  không thì tự đặt sang bên; `minTop` mặc định chừa khe thẻ thông tin. Mỗi điểm hạ tầng / dự án lân cận / phân khu đã có (vd Palm Residence,
-  Palm Heights) đều có callout; hai callout gần nhau thì cho hiện LẦN LƯỢT, không chồng. Ảnh: Wikimedia Commons
+- **Callout** (`kit/ghim.tsx`, kiểu + màu theo mẫu người dùng gửi: nền xanh ngọc → xanh đậm, viền sáng mảnh): khai MỌI callout trong một mảng `GHIMS: MucGhim[]` của DuAn.tsx
+  (`{p, a, b, ten, dan, anh?, icon?, w?}`; `anh` = khung ẢNH THẬT có đuôi chỉ đúng điểm, không có = nhãn + ghim), quãng đường → `duong` (`{tu, den, chu: "≈ 12 phút · 5 km", a, b}`) rồi vẽ bằng MỘT `<CumGhim>`:
+  bộ này tự dàn chỗ (không đè nhau, hở nhau, không che ghim); luôn truyền `giu={[LOT]}` (các ranh lô đang khoanh) để thẻ không che khu đất. KHÔNG tự đặt left / top cho callout, không vẽ `PinPhoto` / `MapLabel` lẻ cạnh `CumGhim`. Mỗi điểm hạ tầng / dự án lân cận / phân khu đã có (vd Palm Residence,
+  Palm Heights) đều có callout; hai khung ảnh gần nhau thì cho hiện LẦN LƯỢT. Ảnh: Wikimedia Commons
   (ghi tác giả / giấy phép) → ảnh báo chí (og:image, ghi tên báo ở chân video). Không dùng ảnh phối cảnh 3D cho công trình đã / đang xây.
 - Nhãn pill ngắn chỉ cho điểm phụ; không lặp lại con số đã có trên thẻ.
 - MG: mỗi pha một ý lớn ở giữa, cách nhau ≥ 80 px; pha sau thay pha trước.
 - Chữ KHÔNG tràn khung (dùng `fitSize`); mọi chữ / thẻ / phụ đề trong vùng an toàn x 60–960, y 210–1480; phụ đề ở dải 1305–1475.
 
 ## 3a. Chữ tiêu đề / nhãn
-- Bộ chữ chung mọi skill: `gradText(grad)` + `leadText` + `fitDisplay` trong `lib.tsx` (Anton IN HOA gradient dọc + glow, Playfair nghiêng, không vạch). Màu gradient chọn theo dự án.
+- Bộ chữ chung mọi skill: `gradText(grad)` + `leadText` + `fitDisplay` trong `lib.tsx` (Anton IN HOA gradient dọc + glow, Playfair nghiêng, không vạch). Màu gradient: `gold` / mặc định = màu của video do app ghi (`src/mau.json`), `vang` = vàng thật.
+- Khoảng cách chữ dẫn / chữ chính / dòng phụ: dùng `satDuoi(...)` trong `lib.tsx` (đo mực thật, dòng nhỏ sát chữ chính, dấu không đè) — KHÔNG đặt marginTop đoán tay.
 - Chữ dẫn cùng hàng chữ chính (canh chân chữ) là mặc định; khi phải xếp chữ dẫn lên trên thì đứng SÁT chữ chính (hở ≈ 0,1 cỡ chữ dẫn) — `gradText` đã tự chừa chỗ cho dấu (trên .36em, dưới .32em, bù bằng lề âm): KHÔNG ghi đè `padding` nhỏ hơn, không đặt chữ trong khối `overflow: hidden` / `clipPath` sát chữ — dấu ngã, hỏi, sắc, huyền, nặng sẽ bị cắt nửa.
 - Nhãn / thẻ bám bản đồ phải DÍNH CỨNG vào điểm mặt đất: truyền `p0` (vị trí lúc hiện, `makeProjector(camAt(CAM, a))`) cho `PinPhoto` / `MapLabel` — bố cục (trên ghim / sang bên, kẹp vùng an toàn) chốt một lần, không quyết lại mỗi khung (lỗi "chữ chạy lung tung"). Neo nhãn vùng / tuyến là một điểm mặt đất cố định, không phải đỉnh / phần tử giữa của điểm đã chiếu.
 
@@ -72,8 +73,9 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
   đường khoanh vị trí dự án. KHÔNG vàng / cam cho thẻ. Chữ tiêu đề / số nhấn gradient vàng thì được, nhưng đồng bộ.
 - **Tuyến đường** (cao tốc, metro, đường nối tới dự án lân cận) = DẢI ĐƯỜNG MÀU VÀNG `ROAD #fbbf24` bằng `road()` trong DuAn.tsx: vẽ theo
   hình học OSM thật (không nét thẳng), có viền màu + quầng, lòng đường tối, vạch giữa đứt, chấm sáng chạy dọc tuyến; bề rộng theo mét thật.
-- Đoạn bản đồ có thẻ → `mapFx` chỉ giảm màu + tối nhẹ (saturate 0.85→0.45, brightness 1.02→0.86). KHÔNG làm mờ (blur) bản đồ — bị chê
-  "mờ, chất lượng thấp". Lớp khoanh vùng, đường giữ màu sáng.
+- **Nền vệ tinh SÁNG, TƯƠI** (cây xanh, sông xanh, ban ngày): luôn vẽ bằng `<NenVeTinh cam plates textures mo={mapFx} />` (`kit/nen.tsx`). KHÔNG tự viết
+  `filter` giảm màu, KHÔNG phủ dải đen / nâu trên dưới hay viền tối quanh khung (app chặn xuất): quầng dịu sau tiêu đề và phụ đề đã có sẵn; lúc không có tiêu đề thì `tieuDe={0}`.
+- Đoạn bản đồ có thẻ to đè lên → `mapFx` 0→1 (chỉ dịu nhẹ). KHÔNG làm mờ (blur) bản đồ — bị chê "mờ, chất lượng thấp".
 
 ## 3c. Footage
 - Ưu tiên VIDEO DỌC thật (Shorts 1080×1920 của chủ đầu tư / kênh tiến độ). Không có → bản NGANG 4K (`yt-dlp -f 313` hoặc cao nhất,
@@ -130,10 +132,10 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
 3. Dữ liệu: plate.py ×3, osm.py, script prep riêng (khuôn: `vi-du-palm-river/prep_pr2.py`) → `rmap/src/duan.json`
    (outline, pr_area, places, routes, hw, plates). Footage: yt-dlp `--js-runtimes node`, cắt 1080×1920 → chuỗi JPEG `public/<dự án>/v_*/0001.jpg`
    (KHÔNG dùng OffthreadVideo: compositor lỗi trên macOS < 15). Ghi nguồn flycam ở chân video.
-4. Sửa `rmap/src/DuAn.tsx` (khuôn = bản Palm River đã duyệt): CAM (camera từng đoạn), `SEG` (đoạn MG, theo §2b), `GlassPops` từng đoạn bản đồ, `photo()` (PinPhoto) cho từng điểm,
+4. Sửa `rmap/src/DuAn.tsx` (khuôn = bản Palm River đã duyệt): CAM (camera từng đoạn), `SEG` (đoạn MG, theo §2b), `GlassPops` từng đoạn bản đồ, `GHIMS` (callout từng điểm, có `anh` thật),
    cảnh MG (DealScene / SpecScene / TeamScene — viết lại cho nội dung mới), Punch mở / kết, chân trang nguồn.
 5. **Ảnh tĩnh mọi cảnh trước khi render** (có cả khung GIỮA mỗi chỗ chuyển bản đồ ↔ MG) (`scripts/render.py <pdir>/rmap DuAn --still <frame> x.jpg`), Read từng ảnh (xem cả bản 100%
-   một vùng để soát độ nét bản đồ), sửa hết rồi mới render 1 lần. Kiểm kiểu: `.venv/bin/python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck`.
+   một vùng để soát độ nét bản đồ), sửa hết rồi mới render 1 lần. Soát khối đè / dính nhau, chữ vắt mép khối: `… render.py <pdir>/rmap DuAn --soat` (kiểu 3D: `Khu3D --soat`) phải báo ĐẠT. Kiểm kiểu: `.venv/bin/python .claude/skills/motion-maps/scripts/render.py <pdir>/rmap --typecheck`.
 6. SFX MỀM (`rmap/public/sfx_soft`, tự tổng hợp bằng `scripts/sfx_soft.py`): `scripts/mix_sfx.py voice.wav sfx.json voice_sfx.wav`.
    ĐỔI CẢNH, THẺ HIỆN, MÁY QUAY BAY: IM LẶNG (người dùng chốt 2026-12-28: tiếng chuyển cảnh nghe điếc tai) — không whoosh_* / air_*, script bỏ nếu còn.
    Chỉ vài điểm nhấn thật: tap_0..3 (gõ gỗ trầm) cho 1–2 nhãn / khối quan trọng, glass_0/1 khi số quan trọng chạm đích, end_0 một lần ở cảnh kết.
@@ -153,18 +155,22 @@ tỷ lệ % chỉ có ở trang môi giới → bỏ. Tên tiếng Anh viết b�
 
 ## 5b. Clip bản đồ NGẮN chèn vào video khác (Talking Head / Voice to Motion)
 Lệnh: `.venv/bin/python -m thagent.motion_maps clip <pdir> spec.json <pdir>/assets_web/map_x.mp4 [--still=f1,f2]`.
-Composition `MapClip` (kit/src/MapClip.tsx), tông tối giản hợp Talking Head: ảnh vệ tinh hạ màu, nét trắng, MỘT màu nhấn đỏ, nhãn viên than.
+Composition `MapClip` (kit/src/MapClip.tsx): ảnh vệ tinh sáng rõ, callout nền xanh ngọc → xanh đậm (bộ ghim chung `kit/ghim.tsx`, kiểu đổi theo bộ kiểu của video) tự dàn chỗ, không đè nhau, không che lô đất.
+Trong dự án Talking Head, app tự thu nội dung vào vùng trống cạnh ô người nói (`"toan_khung": true` = phủ kín khung, chỉ lúc họ đọc kịch bản). Clip 3D: `.venv/bin/python -m thagent.motion_maps clip3d <pdir> <out.mp4> [--still=…]` sau `m3d.py chot video.json --clip`.
 - **spec.json:**
   - `dur`, `plates` (+ `plate_dirs` để link ảnh đã tải), `cam` [{t, x, y, d, pitch, bearing}];
   - `areas` [{pts, at, label, label_at, label_until}] — ranh lô;
   - `lines` [{pts, at, label}] — bờ sông / tuyến, vẽ từ giữa toả ra;
   - `arrows` [{from, to, at, label, label_at, label_pos tip|mid, label_dx}] — hướng view / hướng đi;
   - `waters` [{pts, at, from, label, label_p}] — MẶT NƯỚC sông / rạch tô xanh (polygon OSM natural=water đổi sang mét; gộp một mảng, loang từ `from`). Sông phải tô mặt nước như đường được vẽ, không chỉ kẻ bờ;
-  - `pins` [{p, at, label}], `title` {script, big, sub, grad, at} (chữ dẫn Playfair nghiêng + chữ chính ANTON IN HOA gradient + glow, dòng phụ giãn chữ — không vạch; grad: gold|red|teal|violet|blue|green theo nội dung), `credit`.
+  - `goc` [lat, lon] = gốc toạ độ của plates; `tuyen` [{tu: [lat, lon], den: [lat, lon], at, dan: "Ra sân bay", until?}] — ĐƯỜNG ĐI THẬT (OSRM), vẽ vàng chạy từ dự án tới nơi, nhãn tự ghi "≈ 12 phút · 9,1 km" (lúc đường thoáng: ghi rõ ở `title.sub` hoặc `credit`); đừng tự gõ số phút;
+  - `links` [{from, to, at, label}] — đường cong nối hai điểm, chỉ khi không cần / không có đường đi thật (vd đường chim bay, metro tương lai);
+  - `pins` [{p, at, until?, label, dan?, icon?, anh?}] — `anh` = ẢNH THẬT của nơi đó (đường dẫn trên máy) → khung ảnh có đuôi chỉ đúng điểm, `dan` = dòng nhỏ trên tên; không có ảnh thì nhãn + ghim. Tiện ích được nhắc tên phải có ảnh. Tối đa 2 khung ảnh cùng lúc: đặt `until`,
+  - `title` {script, big, sub, grad, at} (chữ dẫn Playfair nghiêng + chữ chính ANTON IN HOA gradient + glow, dòng phụ giãn chữ — không vạch; grad: gold|red|teal|violet|blue|green theo nội dung), `credit`.
 - Toạ độ mét cục bộ cùng gốc với plates (`kit/tools/mapdata.py` `Frame`).
 - Không phụ đề trong clip: video chủ tự chạy phụ đề.
 - Công trình còn quy hoạch, không có trên OSM → không ghim vị trí đoán; chỉ mũi tên hướng theo lời.
-- Xem ảnh tĩnh từng pha (nhãn không che mũi tên / tiêu đề) rồi mới dựng.
+- Xem ảnh tĩnh từng pha rồi mới dựng; lúc dựng app tự đo khối đè / dính nhau, còn lỗi thì không dựng.
 - Dựng clip không tiếng: `scripts/render.py <rmap> MapClip - out.mp4`.
 
 ## 6. Không làm

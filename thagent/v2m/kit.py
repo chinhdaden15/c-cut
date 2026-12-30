@@ -95,6 +95,189 @@ def fit_size(text: str, role: str, size: float, max_w: float, floor: float = 0.4
     return int(s)
 
 
+def _dim_vua(f: Path, tu: float = 0.0) -> float:
+    """độ tối (âm = làm sáng) để ảnh nền sáng vừa mắt: ảnh tối / cũ được nâng lên, ảnh chói hạ nhẹ. Chữ đọc rõ nhờ quầng dịu sau chữ, không phải nhờ phủ tối cả ảnh."""
+    import cv2
+    import numpy as np
+    try:
+        if _is_video(str(f)):
+            c, ds = cv2.VideoCapture(str(f)), []
+            for x in (.3, .8, 1.8, 2.8):                             # cảnh quay đổi sáng tối theo thời gian: xét vài khung
+                c.set(cv2.CAP_PROP_POS_MSEC, (tu + x) * 1000); ok, im = c.read()
+                if ok:
+                    ds.append(cv2.resize(im, (64, 64), interpolation=cv2.INTER_AREA))
+            c.release()
+            if not ds:
+                return .1
+            im = np.vstack(ds)
+        else:
+            im = cv2.imread(str(f))
+        g = cv2.cvtColor(im if _is_video(str(f)) else cv2.resize(im, (64, 64), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+        m, sang = float(g.mean()) / 255, max(float(np.percentile(q, 96)) for q in np.array_split(g, max(1, len(g) // 64))) / 255
+    except Exception:
+        return .1
+    return round(1 - min(1.3, max(1.0, .95 / max(sang, .05)), max(.78, .43 / max(m, .05))), 2)      # ảnh tối mà có mảng sáng gắt: nâng vừa đủ, không cháy trắng
+
+
+def _go_nen(html: str) -> str:
+    """cảnh Claude tự viết hay tự phủ một lớp nền tối kín khung ở thẻ ngoài cùng → ảnh thật phía sau xám bệt / mất nền của kho kiểu. Gỡ lớp đó (nền sáng thì giữ: chữ trong cảnh đang viết cho nền sáng)."""
+    m = re.match(r"\s*<[a-z]+[^>]*?style=([\"'])(.*?)\1", html, re.S)
+    if not m or not re.search(r"inset\s*:\s*0|width\s*:\s*100%[^\"']*height\s*:\s*100%", m[2]):
+        return html
+    b = re.search(r"(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)", m[2])
+    if not b or "url(" in b[1]:
+        return html
+    mau = [tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) for x in re.findall(r"#([0-9a-fA-F]{6})", b[1])]
+    mau += [tuple(int(c * 2, 16) for c in x) for x in re.findall(r"#([0-9a-fA-F]{3})(?![0-9a-fA-F])", b[1])]
+    mau += [tuple(float(v) for v in re.split(r"[ ,/]+", x.strip())[:3]) for x in re.findall(r"rgba?\(([^)]+)\)", b[1])]
+    if not mau or max(.2126 * r + .7152 * g + .0722 * b_ for r, g, b_ in mau) > 70:
+        return html
+    a = m.start(2)
+    return html[:a + b.start()] + html[a + b.end():]
+
+
+def _go_nen_css(html: str, css: str) -> str:
+    """như _go_nen, khi lớp phủ tối nằm trong <style> của thẻ ngoài cùng (.wrap.sc{background:linear-gradient(rgba(12,17,32,.86)…)})."""
+    if not css:
+        return css
+    # lớp phủ riêng kín khung (.shade{position:absolute;inset:0;background:linear-gradient(rgba(12,17,32,.86)…)}): cũng gỡ, chỉ khi là màu trong mờ
+    def phu_rieng(x):
+        r = x[2]
+        if not re.search(r"position\s*:\s*absolute", r) or not re.search(r"inset\s*:\s*0", r) or re.search(r"rgb\(|#[0-9a-fA-F]{3}", r) or "rgba(" not in r:
+            return x[0]
+        moi = _go_nen("<i style='" + r.replace("'", '"') + "'>")
+        return x[1] + "{" + moi[len("<i style='"):-2] + "}"
+    css = re.sub(r"([^{}]+)\{([^{}]*)\}", phu_rieng, css)
+    m = re.match(r"\s*<[a-z]+[^>]*?class=([\"']?)([^\"'>]+)\1", html)
+    if not m:
+        return css
+    lop = m[2].split()
+    luat = [(x, k) for x in re.finditer(r"([^{}]+)\{([^{}]*)\}", css) for k in [re.fullmatch(r"\s*((?:\.[\w-]+)+)\s*", x[1])] if k and set(k[1].strip(".").split(".")) <= set(lop)]
+    phu = " ".join(x[2] for x, _ in luat) + ";" + (re.search(r"style=([\"'])(.*?)\1", html[:html.find(">") + 1], re.S) or ["", "", ""])[2]
+    if not re.search(r"inset\s*:\s*0|width\s*:\s*100%", phu):
+        return css
+    for x, _ in reversed(luat):
+        gia = "<i style='inset:0;" + x[2].replace("'", '"') + "'>"
+        moi = _go_nen(gia)
+        if moi != gia:
+            css = css[:x.start(2)] + moi[len("<i style='inset:0;"):-2] + css[x.end(2):]
+    return css
+
+
+def _chi_chu(p: dict) -> bool:
+    """cảnh tự viết chỉ có mấy dòng chữ (không hình, không khối) — việc của m_words / m_title / m_number, vốn có cụm chữ sát và kiểu của kho."""
+    s = str(p.get("html") or "") + str(p.get("css") or "")
+    return bool(s.strip()) and not re.search(r"<(svg|img|video|canvas)|border(?!-box)|background(?!-clip)(?!\s*:\s*(none|transparent))|box-shadow|clip-path", s)
+
+
+_MAT: dict = {}
+
+
+def _mat_goc(f: Path, tu: float, dai: float):
+    """khuôn mặt trong ảnh / vài mốc của video: (rộng, cao, [[[x, y, rộng, cao] 0..1 theo ảnh gốc, to trước]…] mỗi mốc một danh sách)."""
+    khoa = (str(f), round(tu, 1), round(dai, 1))
+    if khoa in _MAT:
+        return _MAT[khoa]
+    w = h = 0
+    ra = []
+    try:
+        import cv2
+        import mediapipe as mp
+        from .. import imgio
+        anh = []
+        if _is_video(str(f)):
+            c = cv2.VideoCapture(str(f))
+            for i in range(5):
+                c.set(cv2.CAP_PROP_POS_MSEC, (tu + dai * (i + .5) / 5) * 1000)
+                ok, im = c.read()
+                if ok:
+                    anh.append(im)
+            c.release()
+        else:
+            anh = [imgio.imread(f)]
+        with mp.solutions.face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.5) as fd:
+            for im in anh:
+                h, w = im.shape[:2]
+                def tim(x):
+                    return [[b.xmin, b.ymin, b.width, b.height] for b in (d.location_data.relative_bounding_box for d in fd.process(cv2.cvtColor(x, cv2.COLOR_BGR2RGB)).detections or [])]
+                bs = tim(im)
+                if not bs:                                  # người nằm: mặt xoay ngang; phòng tối: mặt chìm → xoay ảnh, kéo sáng rồi dò lại (bỏ khung quá nhỏ: hay nhận nhầm đồ vật)
+                    g = cv2.createCLAHE(3.0, (8, 8)).apply(cv2.normalize(im.max(2), None, 0, 255, cv2.NORM_MINMAX))
+                    for x_ in (cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), im):
+                        bs = bs or (tim(x_) if x_ is not im else [])
+                        bs = bs or [[y, 1 - x - a, b, a] for x, y, a, b in tim(cv2.rotate(x_, cv2.ROTATE_90_CLOCKWISE))]
+                        bs = bs or [[1 - y - b, x, b, a] for x, y, a, b in tim(cv2.rotate(x_, cv2.ROTATE_90_COUNTERCLOCKWISE))]
+                        bs = [b for b in bs if b[2] * b[3] > .012]
+                ra.append(sorted(bs, key=lambda b: -b[2] * b[3]))
+    except Exception:
+        pass
+    _MAT[khoa] = (w, h, ra)
+    return _MAT[khoa]
+
+
+def _tam_mat(f: Path, tu: float, dai: float, W: int, H: int, ben=None, z: float = 1.0) -> list[float] | None:
+    """tâm cắt ảnh nền [x, y] 0..1 theo ảnh gốc: ảnh ngang đưa vào khung dọc (hoặc ngược lại) mà cắt giữa làm mất mặt người → dời khung cắt VỪA ĐỦ để thấy trọn mặt
+    (mặt nằm lệch một bên, bên kia còn chỗ cho chữ). ben = 0..1: chỗ khuôn mặt của ảnh trước trong cùng cảnh → giữ mặt cùng một bên.
+    z = độ phóng lớn nhất của ảnh (phóng chậm): mặt vẫn phải lọt khung lúc đó. None = cắt giữa đã thấy trọn mặt, hoặc ảnh không có người."""
+    w, h, ds = _mat_goc(f, tu, dai)
+    ds = [b for b in ds if b]
+    if not w or len(ds) * 2 < len(_mat_goc(f, tu, dai)[2]) or not ds:
+        return None
+    k = max(W / w, H / h) * z
+    thay = [min(1, W / (w * k)), min(1, H / (h * k))]                       # phần ảnh còn thấy theo mỗi chiều
+    tam = [.5, .5]
+    for c in (0, 1):
+        if thay[c] > .97:
+            continue
+        doan = []
+        for bs in ds:
+            to = [b for b in bs if b[2] * b[3] > .35 * bs[0][2] * bs[0][3]]              # những mặt cỡ ngang nhau
+            a, z = min(b[c] for b in to), max(b[c] + b[c + 2] for b in to)
+            if z - a > thay[c] * .9:                                        # không đủ chỗ cho tất cả → theo mặt to nhất
+                a, z = bs[0][c], bs[0][c] + bs[0][c + 2]
+            le = (z - a) * (.12 if c == 0 else .35)
+            doan.append((a - le, z + le))
+        a, z = (sorted(d[i] for d in doan)[len(doan) // 2] for i in (0, 1))
+        thap, cao = z - thay[c] / 2, a + thay[c] / 2                        # tâm cắt trong khoảng này thì thấy trọn mặt
+        if thap > cao:
+            thap = cao = (a + z) / 2
+        muon = (a + z) / 2 - (ben - .5) * thay[c] if ben is not None and c == 0 else .5
+        tam[c] = round(min(max(min(max(muon, thap), cao), thay[c] / 2), 1 - thay[c] / 2), 3)
+    return None if tam == [.5, .5] else tam
+
+
+def _phong(o: dict) -> tuple[float, float, float]:
+    """độ phóng của ảnh nền phóng chậm: đầu, cuối, giữa (video không phóng)."""
+    a, b = (o["kb"]["z"][0], o["kb"]["z"][-1]) if o.get("type") == "image" and o.get("kb") else (1.0, 1.0)
+    return a, b, (a + b) / 2
+
+
+def _mat_nen(f: Path, tu: float, dai: float, W: int, H: int, tam=None, z: float = 1.0) -> list[list[float]]:
+    """các khuôn mặt trong ảnh / video nền, toạ độ 0..1 theo khung hình (nền phủ kín khung, cắt quanh `tam`) — để tiêu đề không đè lên mặt."""
+    w, h, ds = _mat_goc(f, tu, dai)
+    if not w:
+        return []
+    k = max(W / w, H / h) * z
+    lui = [min(max(c * n * k - N / 2, 0), n * k - N) for c, n, N in zip(tam or (.5, .5), (w, h), (W, H))]
+    ra = []
+    for b in (b for bs in ds for b in bs):
+        x, y = (b[0] * w * k - lui[0]) / W, (b[1] * h * k - lui[1]) / H
+        bw, bh = b[2] * w * k / W, b[3] * h * k / H
+        if bw * W > .025 * W and -.1 < x < 1 and -.1 < y < 1:
+            ra.append([round(v, 3) for v in (x - .12 * bw, y - .4 * bh, x + 1.12 * bw, y + 1.12 * bh)])      # gồm cả trán, tóc
+    return ra
+
+
+def _dim_ban_do(f: Path) -> float:
+    """bản đồ tông tối in ra xỉn: nâng sáng (âm = sáng hơn); bản đồ sáng / ảnh vệ tinh sáng sẵn thì giữ."""
+    import cv2
+    im = cv2.imread(str(f))
+    if im is None:
+        return 0.0
+    m = float(cv2.resize(im, (64, 64), interpolation=cv2.INTER_AREA).max(2).mean()) / 255
+    return round(1 - min(1.6, max(1.0, .42 / max(m, .05))), 2)
+
+
 def _is_video(src: str) -> bool:
     return str(src).lower().endswith((".mp4", ".mov", ".m4v", ".webm", ".mkv"))
 
@@ -141,6 +324,10 @@ class Kit:
         self.W, self.H = self.F.W, self.F.H
         tr = json.loads((self.pdir / "transcript.json").read_text(encoding="utf-8"))
         self.tr, self.words, self.T = tr, tr["words"], float(tr["duration_s"])
+        if theme in ("warm", "map") and not os.environ.get("CCUT_NO_LOOK"):     # tông cũ warm / map bỏ qua cả kho kiểu (chữ, nền, ảnh về mặc định cũ) → dự án mới luôn dùng kho; dự án đã xuất bằng bản cũ giữ nguyên
+            from .. import kho_kieu as KK
+            if KK.du_an_moi(self.pdir):
+                theme = "dark"
         self.th = dict(THEMES[theme]) if isinstance(theme, str) else {**THEMES["dark"], **theme}
         self.look = None
         if theme == "dark" and not os.environ.get("CCUT_NO_LOOK"):   # bộ nhìn riêng mỗi video (xoay vòng, khác video gần nhất)
@@ -245,10 +432,10 @@ class Kit:
         return f"{p}{self._n}"
 
     # ---------- bố cục ----------
-    def centered(self) -> bool:
+    def centered(self, canh=None) -> bool:
         """khung ngang: cảnh đang dựng phủ kín khung (b-roll / ảnh nền / hoạt hình toàn khung) hoặc s.layout = "center"
         → chữ + khối căn giữa cả khung (không chia cột trái chữ / phải hình)."""
-        s = getattr(self, "cur", None)
+        s = canh or getattr(self, "cur", None)
         if self.V or s is None:
             return False
         lay = s.layout or self.th.get("layout_16x9", "auto")
@@ -259,7 +446,7 @@ class Kit:
         if any(o.get("role") == "backdrop" or (o.get("type") == "hf" and o.get("full")) for o in s.objs):
             return True
         side = getattr(self, "side_media", None)         # cảnh không có ảnh / video / bản đồ đặt cạnh chữ → căn giữa cả khung
-        i = len(self.scenes) - 1                          # (chia cột trái chữ / phải hình chỉ khi có hình; chỉ chữ + thẻ thì lệch)
+        i = self.scenes.index(s)                          # (chia cột trái chữ / phải hình chỉ khi có hình; chỉ chữ + thẻ thì lệch)
         st = getattr(self, "side_text", None)            # cảnh KHÔNG có chữ (tiêu đề / mô tả) bên trái → hình / trang báo căn GIỮA khung,
         if st is not None and i < len(st) and not st[i]:  # không nằm lệch cột phải để trống nửa trái
             return True
@@ -338,7 +525,7 @@ class Kit:
         x0, y0 = geo_xy(lon0, lat1)
         x1, y1 = geo_xy(lon1, lat0)
         self.base.append({"id": self.uid("sm"), "type": "basemap", "src": src, "x": (x0 + x1) / 2, "y": (y0 + y1) / 2,
-                          "w": x1 - x0, "h": y1 - y0, "dim": dim, "persist": True, "layer": -12})
+                          "w": x1 - x0, "h": y1 - y0, "dim": dim or (_dim_ban_do(self.pdir / src) if getattr(self, "kk", None) else 0), "persist": True, "layer": -12})
         if source:
             self.source(meta.get("credit", "Bản đồ © OpenStreetMap contributors"))
 
@@ -735,6 +922,9 @@ class Kit:
             if main:                                     # look tối giản: gạch chân đỏ là chính, xen kiểu riêng của video
                 alt = [k for k in self._kws if k != main] or [main]
                 self._kws = [x for k in alt for x in (main, k)]
+            if getattr(self, "kk", None):                     # kho kiểu mới: không gạch chân, không khoanh tròn / chữ rỗng — nhãn đặc đứng sát tiêu đề
+                self._kws = [k for k in self._kws if k in ("marker", "bracket", "pill")] or []
+                self._kws = list(dict.fromkeys(self._kws + ["marker", "bracket"]))
             self._kwi = 0
         st = self._kws[self._kwi % len(self._kws)]
         self._kwi += 1
@@ -794,6 +984,11 @@ class Scene:
         self.sfx.append(e)
 
     # ---------- chữ ----------
+    def _chung(self) -> bool:
+        """chữ theo bộ chữ chung của app (thagent/cum_chu.py): video mới, giao diện mặc định — kênh có phong cách riêng / video bản cũ giữ chữ cũ."""
+        from .. import fonts as FT
+        return bool(getattr(self.K, "kk", None)) and FT.current() not in FT.SCRIPT
+
     def title(self, text, t, size="l", hl=None, color=None, ry=0.45, region="text", font="black", hl_color=None, style="up", **k) -> str:
         """tiêu đề/điểm nhấn lớn. dọc: dải trên, căn giữa; ngang: cột trái, căn trái. hl = cụm tô màu nhấn."""
         K = self.K
@@ -803,6 +998,9 @@ class Scene:
         sz = fit_size(text, font, sz, mw * 0.96)     # dòng tự ngắt (\n) phải vừa cột, không để renderer bẻ giữa cụm
         o = {"type": "text", "text": text, "font": font, "size": sz, "color": color or K.th["text"], "space": "screen", "x": x, "y": y,
              "max_w": mw, "align": align, "anchor": anchor, "line_h": 1.22, "shadow": 0.25, **k}
+        if self._chung() and font in ("black", "display") and not color and not k and sz >= 60 and len(text) <= 34 and align in ("center", "left"):
+            return self.add({"type": "cum", "main": text, "text": text, "mau": K.th["accent"], "size": int((SIZES[size][0 if K.V else 1] if isinstance(size, str) else size) * 1.12), "max_w": mw * 0.96, "space": "screen", "x": x, "y": y,
+                             "anchor": "left" if align == "left" else "center"}, t - 0.08, "up" if style in ("pop", "scale") else style, 0.4)
         if hl:
             o["highlight"] = {"match": hl, "color": hl_color or K.th["accent"]}
         return self.add(o, t - 0.08, style, 0.4)
@@ -830,7 +1028,7 @@ class Scene:
         y = y0 + (y1 - y0) * ry
         fill = color or K.th["accent"]
         rid = self.add({"type": "rect", "w": w, "h": sz * 1.9, "r": sz * 0.95, "fill": fill, "space": "screen",
-                        "x": x, "y": y}, t, "pop", 0.35)
+                        "x": x, "y": y, **({"_tag": 1} if getattr(K, "kk", None) else {})}, t, "pop", 0.35)
         ink = K.th["ink_on_accent"]
         if abs(_lum(fill) - _lum(ink)) < 0.35:              # nhãn nền sáng mà chữ cũng sáng (vd look tối giản alt = trắng) → chữ tối
             ink = "#111111" if _lum(fill) > 0.5 else "#FFFFFF"
@@ -877,6 +1075,12 @@ class Scene:
         for im in p.get("images") or []:
             if not Path(im["src"]).is_absolute():
                 im["src"] = str(K.pdir / im["src"])
+        chi_chu = False
+        if kind == "custom" and getattr(K, "kk", None) and isinstance(p.get("html"), str):
+            p["html"] = _go_nen(p["html"])
+            p["css"] = _go_nen_css(p["html"], str(p.get("css") or ""))
+            p.setdefault("fade_out", False)              # giữ hình tới điểm cắt / hết phim, không mờ về nền trống
+            chi_chu = _chi_chu(p)
         if p.get("at"):                                  # mốc tuyệt đối (giây voice) → tính từ đầu cảnh
             p["at"] = [round(float(a) - t0, 3) for a in p["at"]]
         for pp in p.get("people") or []:                 # m_portrait: ảnh chân dung trong dự án
@@ -914,7 +1118,7 @@ class Scene:
                 L = LK.LOOKS[K.look]
                 p.setdefault("_base", L["bgs"][0][2] or "#121212")
                 p.setdefault("_glow", L["bgs"][0][1] if L["bgs"][0][0] != "charcoal" else L["accent"])
-        has_text = any(o.get("type") == "text" and o.get("role") != "caption" and o.get("space") == "screen" for o in self.objs)
+        has_text = any(o.get("type") in ("text", "cum") and o.get("role") != "caption" and o.get("space") == "screen" for o in self.objs)
         region = p.pop("region", "main" if has_text else "center")   # cảnh không có tiêu đề → MG căn GIỮA khung (không lệch một bên)
         sc = dict(id=K.uid("mg"), kind=kind, start=0, end=0, bg=p.pop("bg", "none"), **p)
         if K.look:                                       # phong cách kênh: CSS đè khung thẻ / font / màu chữ của MG
@@ -927,6 +1131,11 @@ class Scene:
                 sc["_onmedia"] = any(o.get("role") == "backdrop" for o in self.objs)
             if LK.LOOKS[K.look].get("light"):
                 sc["light"] = True
+            if K.kk and sc.get("_onmedia"):
+                sc["_mat"] = [m for o in self.objs if o.get("role") == "backdrop" and o.get("src")
+                              for m in _mat_nen(K.pdir / o["src"], float(o.get("in", 0) or 0), (t1 - t0) * float(o.get("rate", 1) or 1), K.W, K.H, o.get("tam"), _phong(o)[2])]
+                sc["_day"] = round(K.zone("caption")[1] / K.H - .02, 3)
+                sc["quang"] = True                       # nền dịu đúng chỗ sau chữ (render._quang) thay cho dải tối phủ cả phần trên khung
         if sc["bg"] == "none" and region:
             if region == "center":
                 cap_top = K.zone("caption")[1]        # chừa dải phụ đề phía dưới
@@ -938,12 +1147,18 @@ class Scene:
             from .. import kho_kieu as KK
             sc = KK.gan(sc, K.kk, K._kk_i)
             K._kk_i += 1
+        giu = getattr(K, "kk", None) and t1 >= self.t1 - .05          # hết cảnh thì cắt / chuyển cảnh thẳng: giữ hình trọn tới đó, không tự mờ về nền trống
+        if giu and t1 >= K.T - .05:
+            sc["fade_out"] = False
+        lop = M.layer(sc, K.W, K.H, D)
+        if giu:
+            lop.setdefault("exit", {"type": "none"})
         ics = [str(it.get("icon")) for it in (p.get("items") or []) if isinstance(it, dict) and it.get("icon")]
         ics += [str(x) for x in (p.get("icons") or []) if isinstance(x, str)]
-        oid = self.add({"type": "hf", "kind": kind, "full": kind in FX.FULL, "space": "screen", "layer": -20,   # trên nền b-roll (-40), dưới chữ
+        oid = self.add({"type": "hf", "kind": kind, **({"_chi_chu": 1} if chi_chu else {}), "full": kind in FX.FULL, "space": "screen", "layer": -20,   # trên nền b-roll (-40), dưới chữ
                         "_icons": ics,
                         "_photos": [str(pp["image"]) for pp in p.get("people") or [] if isinstance(pp, dict) and pp.get("image")],   # ảnh THẬT người được nhắc tên (kiểm entities)
-                        "spec": {"layers": [M.layer(sc, K.W, K.H, D)]},
+                        "spec": {"layers": [lop]},
                         "beats": M.beats(sc, D)}, t0, style="fade", d=0.01)
         self.hide(oid, t1, "fade", 0.01)
         from .sfxkit import manifest as _man
@@ -988,6 +1203,15 @@ class Scene:
         K = self.K
         x, y = K.at_zone(region, 0.5, ry)
         year = not decimals and float(value).is_integer() and 1900 <= value <= 2100      # năm: 2014, không “2.014”
+        if self._chung():
+            from ..cum_chu import don_vi
+            dinh, dv = don_vi(suffix)
+            cid = self.add({"type": "cum", "text": str(label or ""), "value": value if year else 0, "dich": value, "prefix": prefix, "suffix": dinh, "don_vi": dv, "decimals": decimals, "group": not year,
+                            "phu": str(label or ""), "mau": color or K.th["accent"], "size": 300 if K.V else 220, "max_w": K.F.width(region) * 0.94,
+                            "space": "screen", "x": x, "y": y}, t, "up", 0.35)
+            if not year:
+                self.evs.append({"object_id": cid, "action": "count", "start_s": round(t, 3), "end_s": round(t + (count_d or .1), 3), "to": {"value": value}, "ease": "out"})
+            return cid
         cid = self.add({"type": "counter", "value": value if year else 0, "prefix": prefix, "suffix": suffix, "decimals": decimals,
                         "font": "black", "group": not year,
                         "size": 300 if K.V else 220, "color": color or K.th["accent"], "space": "screen", "x": x, "y": y}, t, "pop", 0.35)
@@ -1108,6 +1332,9 @@ class Scene:
         src, label, source = self._img_meta(src, label, source, real)
         x, y = K.at_zone(region, 0.5, ry)
         w = w or K.F.width(region) * (0.86 if K.V else 0.84)
+        to = getattr(K, "kk", None) and not K.V and h is None and region == "main" and ry == 0.5 and not K.centered()
+        if to and w == K.F.width(region) * .84:                  # ngang, ảnh đứng cạnh cột chữ: ảnh to đầy nửa phải, không để trống nửa dưới
+            w, h, y = K.F.width(region) * .96, 720, y + 40
         h = h or w * (0.72 if K.V else 0.6)
         o = {"type": "image", "src": src, "w": w, "h": h, "r": 26, "label": label, "source": source, "x": x, "y": y - 40,
              "space": "screen", "shadow": 0.35, **k}
@@ -1211,7 +1438,23 @@ class Scene:
             o["kb"] = {"z": [1.0, 1.06], "pan": [0, 0, 0, 0]}
         t_ = self.t0 if t is None else t
         prev = getattr(self, "_bg_prev", None)
-        oid = self.add(o, t_, "fade", 0.6)
+        if getattr(K, "kk", None):     # video mới: ảnh sáng rõ, app chỉ làm dịu quầng quanh chữ; phủ dư mép vài px; đầu cảnh ảnh có sẵn (không lộ nền trống lúc chuyển cảnh)
+            o.update(dim=min(dim, .8) if dim >= .8 else _dim_vua(K.pdir / s_ if not Path(s_).is_absolute() else Path(s_), float(k.get("in", 0) or 0)), quang=1, w=K.W + 16, h=K.H + 16)
+            tam = _tam_mat(K.pdir / s_, float(k.get("in", 0) or 0), (self.t1 - t_) * float(k.get("rate", 1) or 1), K.W, K.H, getattr(self, "_mat_ben", None), max(_phong(o)[:2]))
+            m_ = _mat_nen(K.pdir / s_, float(k.get("in", 0) or 0), (self.t1 - t_) * float(k.get("rate", 1) or 1), K.W, K.H, tam, _phong(o)[2])
+            if m_ and getattr(self, "_mat_ben", None) is None:
+                self._mat_ben = min(1, max(0, sorted((a[0] + a[2]) / 2 for a in m_)[len(m_) // 2]))
+            if tam:
+                o["tam"] = tam
+                if o["type"] == "image":                  # ảnh tĩnh: dời bằng độ lệch của chuyển động chậm (−1..1 theo phần dư)
+                    iw, ih = _mat_goc(K.pdir / s_, float(k.get("in", 0) or 0), (self.t1 - t_) * float(k.get("rate", 1) or 1))[:2]
+                    pan = list(o["kb"]["pan"])
+                    for i, z in enumerate(_phong(o)[:2]):
+                        for c, n, N in ((0, iw, K.W), (1, ih, K.H)):
+                            if tam[c] != .5:
+                                pan[2 * i + c] = round(max(-1, min(1, (tam[c] - .5) * 2 / max(1 - N / (n * max(K.W / iw, K.H / ih) * z), .02))), 3)
+                    o["kb"]["pan"] = pan
+        oid = self.add(o, t_, "fade", 0.01 if getattr(K, "kk", None) and not prev and t_ <= self.t0 + .06 else 0.6)
         from .. import fonts as FT
         if prev:                       # đổi nền trong cùng cảnh: nền cũ tắt sau khi nền mới hiện hẳn, nhãn giữ nguyên (không chồng 2 nhãn)
             self.hide(prev[0], t_ + 0.6, "fade", 0.01)
@@ -1275,8 +1518,10 @@ class Scene:
                         "space": "screen", "x": x, "y": y, "shadow": 0.3, "_kw": True, "kstyle": ks},
                        t - 0.05, "pop" if ks in ("pill", "tag", "bracket") else "up", 0.35)
         col = K.th["ink_on_accent"] if ks in ("pill", "marker") else "#FFFFFF" if light else (color or K.th["accent"])
+        if getattr(K, "kk", None) and ks in ("pill", "marker"):       # chữ trên nền màu nhấn phải tương phản rõ, không bóng
+            col = "#111111" if _lum(color or K.th["accent"]) > .55 else "#FFFFFF"
         self.add({"type": "text", "text": text, "font": "black", "size": sz, "color": col, "parent": rid, "x": 0, "y": 0,
-                  "shadow": 0 if ks == "pill" else 0.35})
+                  "shadow": 0 if ks == "pill" or (getattr(K, "kk", None) and ks == "marker") else 0.35})
         return rid
 
     def _kw_free_y(self, x, y, w, h, t):
@@ -1298,6 +1543,11 @@ class Scene:
                 ln = len(f"{o.get('prefix', '')}{o.get('value', 0)}{o.get('suffix', '')}") + 1
                 boxes.append((float(o["x"]) - ln * sz * 0.3, float(o["y"]) - sz * 0.45, float(o["x"]) + ln * sz * 0.3, float(o["y"]) + sz * 0.45))
         for o in self.objs:                                         # tiêu đề / chữ lớn trên màn hình cũng phải né
+            if o.get("type") == "cum" and o.get("space") == "screen" and not o.get("parent"):      # cụm chữ (tiêu đề / số lớn của video mới)
+                sz, ds = float(o.get("size", 100)), str(o.get("main") or o.get("text") or " ").split("\n")
+                ow = min(float(o.get("max_w") or K.W), max(len(q) for q in ds) * sz * .6)
+                oh = sz * (1.15 * len(ds) + .5 * sum(1 for q in ("lead", "sub", "don_vi") if o.get(q)))
+                boxes.append((float(o["x"]) - ow / 2, float(o["y"]) - oh / 2, float(o["x"]) + ow / 2, float(o["y"]) + oh / 2)); continue
             if o.get("type") == "text" and o.get("space") == "screen" and not o.get("parent") and o.get("role") not in ("caption", "source"):
                 sz = float(o.get("size", 60))
                 n = str(o.get("text", "")).count("\n") + 1
@@ -1579,11 +1829,13 @@ class Scene:
         lon0, lat0, lon1, lat1 = meta["bbox"]
         x0, y0 = geo_xy(lon0, lat1)
         x1, y1 = geo_xy(lon1, lat0)
+        self._o_map = (x0, y0, x1, y1)
         self.add({"type": "text", "text": meta.get("credit", "Bản đồ © OpenStreetMap contributors"), "font": "medium", "size": 20,
                   "color": "#9FB0C6", "space": "screen", "x": K.W / 2, "y": K.F.center("source")[1], "shadow": 0.5, "layer": 30,
                   "role": "source", "max_w": K.F.width("source")}, self.t0, "fade", 0.4)
         return self.add({"type": "basemap", "src": src, "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "w": x1 - x0, "h": y1 - y0,
-                         "dim": dim, "layer": -12}, self.t0, "fade", 0.4)
+                         "dim": dim or (_dim_ban_do(self.K.pdir / src) if getattr(self.K, "kk", None) else 0), "layer": -12},
+                        self.t0, "fade", 0.01 if getattr(self.K, "kk", None) else 0.4)      # video mới: bản đồ sáng rõ, có sẵn ngay từ đầu cảnh
 
     def route(self, src, feature, t, d=1.2, color=None, width=6, dash=None, head=8, **k) -> str:
         """vẽ tuyến GeoJSON (đường, sông, tuyến bay) chạy dần theo lời. src trong dự án (assets_web/route_*.geojson từ lệnh osrm)
@@ -1610,7 +1862,20 @@ class Scene:
             region = "map" if (self.K.V or self._has_text()) else "full"
         key = self.K.F.fit_geo(*box, region=region, t=round(t, 3), dur=dur, **k)
         key["rot"] = rot
+        self._trong_map(key)
         self.cams.append(key)
+
+    def _trong_map(self, key):
+        """video mới: camera không lùi / lệch ra ngoài ảnh bản đồ (lộ mảng trống hai bên ở khổ ngang)."""
+        m = getattr(self, "_o_map", None)
+        if not m or not getattr(self.K, "kk", None):
+            return
+        x0, y0, x1, y1 = m
+        W, H = self.K.W, self.K.H
+        z = key["zoom"] = round(max(key["zoom"], min(max(W / (x1 - x0), H / (y1 - y0)) * 1.02, key["zoom"] * 1.6)), 4)
+        for k, a, b, r in (("x", x0, x1, W), ("y", y0, y1, H)):
+            n = r / z / 2
+            key[k] = round(min(max(key[k], a + n), b - n) if b - a > 2 * n else (a + b) / 2, 4)
 
     def story(self, establish, focus, t_est, t_focus, resolve=None, t_resolve=None, region=None, est_dur=1.6):
         """camera có diễn tiến: Establish (khu vực) → Focus (chủ thể) → Explain (kit tự trôi nhẹ) → Resolve (lùi ra/sang chủ thể sau)."""
@@ -1624,12 +1889,102 @@ class Scene:
         self.cams.append({"t": round(t, 3), "x": round(x, 1), "y": round(y, 1), "zoom": zoom, "dur": dur, "ease": ease})
 
     def _has_text(self):
-        return any(o.get("space") == "screen" and o["type"] == "text" for o in self.objs)
+        return any(o.get("space") == "screen" and o["type"] in ("text", "cum") for o in self.objs)
+
+    def _xep_tren_anh(self, cot=None):
+        """cảnh có ảnh / video nền: nhãn từ khoá đứng SÁT dưới tiêu đề thành một cụm, rồi cả cụm dời tới chỗ gần nhất không đè lên mặt người trong ảnh."""
+        K = self.K
+        nen = [o for o in self.objs if o.get("role") == "backdrop" and o.get("src")]
+        if not getattr(K, "kk", None) or not (nen or cot):
+            return
+        from . import render as R
+        do = R.Renderer.__new__(R.Renderer)
+        hien = {e["object_id"]: e["start_s"] for e in reversed(self.evs) if e["action"] in ("reveal", "count")}
+        tat = {e["object_id"]: e["start_s"] for e in self.evs if e["action"] == "hide"}
+        dong = {e["object_id"] for e in self.evs if e["action"] == "animate"}
+        goc = [o for o in cot or self.objs if o.get("space") == "screen" and not o.get("parent") and o["id"] not in dong]
+        cum = sorted((o for o in goc if o.get("type") == "cum"), key=lambda o: hien.get(o["id"], self.t0))
+        nhan = sorted((o for o in goc if o.get("type") == "rect" and (o.get("_kw") is not None or o.get("_tag"))), key=lambda o: hien.get(o["id"], self.t0))
+        nhom = [[c] for c in cum]
+        for n in nhan:
+            t = hien.get(n["id"], self.t0)
+            g = [q for q in nhom if q[0].get("type") == "cum" and hien.get(q[0]["id"], self.t0) <= t + .05 and tat.get(q[0]["id"], 1e9) > t + .3]
+            (g[-1] if g else nhom.append([n]) or [None]).append(n)
+        mat = [m for o in nen for m in _mat_nen(K.pdir / o["src"], float(o.get("in", 0) or 0), (self.t1 - self.t0) * float(o.get("rate", 1) or 1), K.W, K.H, o.get("tam"), _phong(o)[2])]
+        day = K.zone("caption")[1] - .015 * K.H
+        ho = 26 if K.V else 20
+        hop = lambda o: do.hop_cum(o) if o["type"] == "cum" else (o["x"] - o["w"] / 2, o["y"] - o["h"] / 2, o["x"] + o["w"] / 2, o["y"] + o["h"] / 2)
+
+        def gom(g):
+            b = hop(g[0])
+            y, truoc = b[3] + ho, None
+            for n in g[1:]:
+                if truoc is not None and tat.get(truoc["id"], 1e9) > hien.get(n["id"], self.t0) + .1:
+                    y += truoc["h"] + 14                                    # nhãn trước còn hiện → xếp tiếp bên dưới; đã tắt thì thay đúng chỗ
+                n["x"] = b[0] + n["w"] / 2 if g[0].get("anchor") == "left" else (b[0] + b[2]) / 2
+                n["y"], truoc = y + n["h"] / 2 - (.18 * n["h"] if n.get("kstyle") == "marker" else 0), n      # vệt marker thấp hơn khung khai báo
+
+        for g in nhom:
+            gom(g)
+            if cot:                                                         # cột chữ cạnh ảnh: chỉ gom, _can_cot_chu canh giữa sau
+                continue
+            for lan in range(4):
+                hs = [hop(o) for o in g]
+                a, c, d, e = min(h[0] for h in hs), min(h[1] for h in hs), max(h[2] for h in hs), max(h[3] for h in hs)
+                de = lambda x, y: sum(max(0, min(d + x, m[2] * K.W) - max(a + x, m[0] * K.W)) * max(0, min(e + y, m[3] * K.H) - max(c + y, m[1] * K.H)) for m in mat)
+                if e <= day and not de(0, 0):
+                    break
+                tot = (1e18, 0, 0)
+                x0, y0 = min(0, .06 * K.W - a), min(0, .07 * K.H - c)
+                x1, y1 = max(0, .94 * K.W - d), max(y0, day - e)
+                for i in range(25):
+                    for j in range(25):
+                        x = 0 if j == 24 else x0 + (x1 - x0) * j / 23
+                        y = min(0, day - e) if i == 24 else y0 + (y1 - y0) * i / 23
+                        tot = min(tot, (de(x, y) * 50 + abs(x) + abs(y), x, y))
+                if de(tot[1], tot[2]) and lan < 3:                          # không chỗ nào đủ rộng → thu cả cụm lại rồi tìm tiếp
+                    ids = {o["id"] for o in g}
+                    for o in self.objs:
+                        if o["id"] in ids or o.get("parent") in ids:
+                            for q in ("size", "w", "h", "r"):
+                                if isinstance(o.get(q), (int, float)):
+                                    o[q] = round(o[q] * .86, 1) if o["type"] == "rect" else int(o[q] * .86)
+                    gom(g)
+                    continue
+                for o in g:
+                    o["x"], o["y"] = round(o["x"] + tot[1], 1), round(o["y"] + tot[2], 1)
+                break
+
+    def _can_cot_chu(self):
+        """ngang, chữ bên trái + hình bên phải: cột chữ ngắn thì canh giữa theo chiều cao của hình; chỉ có một tiêu đề thì cho to thêm."""
+        K = self.K
+        if K.V or not getattr(K, "kk", None) or K.centered(self):
+            return
+        cot = [o for o in self.objs if o.get("space") == "screen" and not o.get("parent") and o.get("role") not in ("caption", "source", "backdrop")
+               and (o.get("type") in ("text", "cum") or o.get("_tag") or o.get("_kw")) and isinstance(o.get("x"), (int, float)) and o["x"] < 820 and isinstance(o.get("y"), (int, float))]
+        khac = [o for o in self.objs if o not in cot and not o.get("parent") and o.get("space") == "screen" and o.get("role") not in ("caption", "source", "backdrop")
+                and isinstance(o.get("x"), (int, float)) and o["x"] < 820]
+        hinh = [o for o in self.objs if o.get("type") in ("image", "video") and not o.get("parent") and o.get("x", 0) > 900 and o.get("h", 0) >= 400]
+        ids = {o["id"] for o in cot}
+        if not cot or khac or not hinh or any(e["object_id"] in ids and e["action"] not in ("reveal", "hide", "pulse", "count") for e in self.evs):
+            return
+        if len([o for o in cot if o["type"] != "rect"]) == 1 and any(o["type"] == "cum" for o in cot):
+            o = next(o for o in cot if o["type"] == "cum")
+            o["size"] = round(o["size"] * 1.4)
+            self._xep_tren_anh(cot)                                 # nhãn đứng sát dưới tiêu đề
+        cao = lambda o: float(o.get("size") or 60) * .7 if o["type"] != "rect" else o["h"] / 2
+        a, b = min(o["y"] - cao(o) for o in cot), max(o["y"] + cao(o) for o in cot)
+        dy = hinh[0]["y"] - (a + b) / 2
+        if b - a < 520 and dy > 0:
+            for o in cot:
+                o["y"] = round(o["y"] + dy, 1)
 
     # ---------- xuất ----------
     def dump(self) -> dict:
+        self._can_cot_chu()
+        self._xep_tren_anh()
         evs = list(self.evs)
-        if self.exit:
+        if self.exit and not (getattr(self.K, "kk", None) and self.t1 >= self.K.T - .05):      # cảnh cuối giữ hình tới hết phim, không tắt về nền trống
             hidden = {e["object_id"] for e in evs if e["action"] == "hide"}
             parents = {o["id"] for o in self.objs if o.get("parent")}
             for o in self.objs:
@@ -1679,7 +2034,7 @@ SIDE_MEDIA = {"image", "video", "basemap", "map", "geo", "region", "bars"}
 
 def _side_text(K) -> list[bool]:
     """mỗi cảnh: có chữ trên hình (tiêu đề / mô tả / số) chiếm cột trái khi dựng ngang — phụ đề, nguồn ảnh không tính."""
-    return [any(o.get("type") == "text" and o.get("space") == "screen" and o.get("role") not in ("caption", "source", "news_source")
+    return [any(o.get("type") in ("text", "cum") and o.get("space") == "screen" and o.get("role") not in ("caption", "source", "news_source")
                 and not o.get("parent") for o in s.objs) for s in K.scenes]
 
 

@@ -1,6 +1,7 @@
 import React from "react";
-import { interpolate } from "remotion";
-import { BACK, fitDisplay, FONT, gradText, GRADS, INOUT, leadText, neo, OUT, prog, SAFE, textW } from "../lib";
+import { Img, interpolate, staticFile } from "remotion";
+import { BACK, fitDisplay, FONT, gradText, GRADS, HO, INOUT, leadText, MAU_VIDEO, neo, OUT, prog, SAFE, satDuoi, textW } from "../lib";
+import { BANG, GHIM } from "../kit/ghim";
 import { P2 } from "./engine";
 import { ThemeX } from "./kieu";
 // CHỮ · THẺ · THÔNG SỐ: mỗi loại nhiều kiểu chuyển động, chung một bố cục nên đổi kiểu không vỡ khung
@@ -19,26 +20,29 @@ export const Tieude: React.FC<{ t: number; a: number; b: number; mode: number; l
   else if (mode === 3) { body = <div style={{ perspective: 900 }}>{chars.map((c, i) => { const k = prog(t, a + 0.12 + i * 0.035, 0.6, BACK), u = prog(t, a + 0.12 + i * 0.035, 0.25); return <span key={i} style={{ ...base, transformOrigin: "50% 78%", transform: `rotateX(${(1 - k) * -96}deg)`, opacity: u }}>{c}</span>; })}</div>; }
   else if (mode === 4) { const k = prog(t, a + 0.1, 0.55), f = prog(t, a + 0.55, 0.8, INOUT); const mid = (GRADS[g] ?? GRADS.gold)[0].match(/#[0-9a-f]{6}/gi)?.[1] ?? "#fff"; body = <><span style={{ ...base, backgroundImage: "none", color: "transparent", WebkitTextStroke: `3px ${mid}`, filter: "drop-shadow(0 4px 14px rgba(0,0,0,.6))", opacity: k * (1 - f * 0.999), clipPath: `inset(-20px ${(1 - k) * 100}% -20px 0)` }}>{main}</span><div style={{ position: "absolute", inset: 0, clipPath: `inset(-40px ${(1 - f) * 100}% -60px -40px)` }}><span style={base}>{main}</span></div></>; }
   else { body = <>{words.map((w, i) => { const k = prog(t, a + 0.1 + i * 0.13, 0.7); return <span key={i} style={{ display: "inline-block", filter: k < 1 ? `blur(${(1 - k) * 22}px)` : undefined, opacity: Math.min(1, k * 1.4), transform: `translateY(${(1 - k) * 24}px)` }}><span style={base}>{w}{i < words.length - 1 ? " " : ""}</span></span>; })}</>; }
-  const low = /[ẠẶẬẸỆỊỌỘỢỤỰỴ]/i.test(main); const ka = prog(t, a + 0.55, 0.6);
+  const as = accent ? Math.min(62, Math.floor(62 * (W - 20) / Math.max(W - 20, textW(accent, 58, "500")))) : 0, dan = [left, right].filter(Boolean).join("  "), M = { text: main, size: fs, phong: "chinh" as const };
+  const s1 = dan ? satDuoi([{ text: dan, size: 50, phong: "dan" }], 62, [M], fs * LH, 50 * HO) : 0, s2 = accent ? satDuoi([M], fs * LH, [{ text: accent, size: as, phong: "dan" }], 76, as * HO) : 0; const ka = prog(t, a + 0.55, 0.6);
   return <div style={{ position: "absolute", left: SAFE.l, width: W, top: y, textAlign: "center", opacity: 1 - o, transform: outT }}>
     {(left || right) && <div style={{ display: "flex", justifyContent: "center", gap: 14, height: 62, ...leadText, fontSize: 50, lineHeight: "62px" }}>{[left, right].map((s, i) => s ? <span key={i} style={{ opacity: kl, whiteSpace: "nowrap", transform: leadDx ? `translateX(${(1 - kl) * (i ? leadDx : -leadDx)}px)` : `translateY(${(1 - kl) * 26}px)` }}>{s}</span> : null)}</div>}
-    <div style={{ position: "relative", height: fs * LH, whiteSpace: "nowrap" }}>{body}</div>
-    {accent && <div style={{ ...leadText, fontSize: Math.min(62, Math.floor(62 * (W - 20) / Math.max(W - 20, textW(accent, 58, "500")))), lineHeight: "76px", marginTop: low ? 2 : -34, color: "#fff", opacity: ka, whiteSpace: "nowrap", transform: mode === 1 || mode === 3 ? `translateY(${(1 - ka) * 26}px)` : `translateX(${(1 - ka) * 50}px)`, textShadow: "0 3px 10px rgba(0,0,0,.9), 0 0 26px rgba(0,0,0,.6)" }}>{accent}</div>}
+    <div style={{ position: "relative", height: fs * LH, marginTop: s1, whiteSpace: "nowrap" }}>{body}</div>
+    {accent && <div style={{ ...leadText, fontSize: as, lineHeight: "76px", marginTop: s2, color: "#fff", opacity: ka, whiteSpace: "nowrap", transform: mode === 1 || mode === 3 ? `translateY(${(1 - ka) * 26}px)` : `translateX(${(1 - ka) * 50}px)`, textShadow: "0 3px 10px rgba(0,0,0,.9), 0 0 26px rgba(0,0,0,.6)" }}>{accent}</div>}
   </div>;
 };
 
-export type The = { at: [number, number, number]; a: number; b: number; lead: string; main: string; dist?: string; stem?: number; dx?: number; gold?: boolean; big?: number };
+export type The = { at: [number, number, number]; a: number; b: number; lead: string; main: string; dist?: string; stem?: number; dx?: number; gold?: boolean; big?: number; anh?: string };
+/** góc thẻ theo kiểu của video (kho kiểu, kit/ghim.tsx) */
+const GOC = [14, 4, 26, 10, 18, 2, 30, 8][GHIM.khung % 8];
 /** Thẻ ghim vào điểm thật. mode theo THE. rect: ô đã được dàn sẵn (tránh chồng nhau) */
-export const Theghim: React.FC<The & { pj: PJ; t: number; mode: number; th: ThemeX; rect?: { x: number; y: number } }> = ({ pj, at, t, a, b, mode, lead, main, dist, stem = 120, dx = 0, th, gold, big = 40, rect }) => {
+export const Theghim: React.FC<The & { pj: PJ; t: number; mode: number; th: ThemeX; rect?: { x: number; y: number } }> = ({ pj, at, t, a, b, mode, lead, main, dist, stem = 120, dx = 0, th, gold, big = 40, anh, rect }) => {
   if (t < a || t > b) return null; const q = pj(...at); if (!q) return null;
-  const out = prog(t, b - 0.3, 0.3, INOUT), k1 = prog(t, a, 0.35), k2 = prog(t, a + 0.18, 0.45) * (1 - out), k3 = prog(t, a + 0.38, 0.5) * (1 - out); const { W, H } = theSize({ lead, main, big });
-  const cx = clamp(rect ? rect.x : q[0] + dx, SAFE.l + W / 2, SAFE.r - W / 2), top = clamp(rect ? rect.y : q[1] - stem - H, 640, 1290 - H), sy = top + H > q[1] ? top : top + H; const [g0, g1] = gold ? th.box2 : th.box, line = gold ? th.hi : "rgba(225,238,255,.88)";
-  const kb = prog(t, a + 0.36, 0.55, BACK) * (1 - out), kd = prog(t, a + 0.34, 0.42, INOUT), per = 2 * (W + H); let wrap: React.CSSProperties = {}, txt = k3, bgO = 1, extra: React.ReactNode = null;
+  const out = prog(t, b - 0.3, 0.3, INOUT), k1 = prog(t, a, 0.35), k2 = prog(t, a + 0.18, 0.45) * (1 - out), k3 = prog(t, a + 0.38, 0.5) * (1 - out); const { W, H, A } = theSize({ lead, main, big, anh });
+  const cx = clamp(rect ? rect.x : q[0] + dx, SAFE.l + W / 2, SAFE.r - W / 2), top = clamp(rect ? rect.y : q[1] - stem - H, 640, 1290 - H), sy = top + H > q[1] ? top : top + H; const cu = !!MAU_VIDEO.cu, [d0, d1, d2] = BANG[GHIM.bang % BANG.length], [g0, g1] = cu ? (gold ? th.box2 : th.box) : [d2, d0], line = gold ? (cu ? th.hi : "#ffd873") : "rgba(225,238,255,.88)";
+  const kd = prog(t, a + 0.34, 0.42, INOUT), per = 2 * (W + H); let wrap: React.CSSProperties = {}, txt = k3, bgO = 1, extra: React.ReactNode = null;
   if (mode === 0) wrap = { clipPath: `inset(-70px ${(1 - k3) * 50}% -20px ${(1 - k3) * 50}%)`, opacity: k3 > 0.01 ? 1 : 0 };
   else if (mode === 1) wrap = { transform: `perspective(1100px) rotateX(${(1 - k3) * -92}deg)`, transformOrigin: "50% 0%", opacity: Math.min(1, k3 * 4) };
-  else if (mode === 2) { const kv = prog(t, a + 0.3, 0.6, INOUT); bgO = prog(t, a + 0.72, 0.35) * (1 - out); txt = prog(t, a + 0.78, 0.4) * (1 - out); wrap = { opacity: kv > 0.01 ? 1 - out : 0 }; extra = <svg width={W + 8} height={H + 8} style={{ position: "absolute", left: -4, top: -4 }}><rect x={4} y={4} width={W} height={H} rx={14} fill="none" stroke={line} strokeWidth={3.5} strokeDasharray={per} strokeDashoffset={per * (1 - kv)} /></svg>; }
-  else if (mode === 3) wrap = { transform: `scale(${Math.max(0, kb)})`, transformOrigin: `${clamp(q[0] - (cx - W / 2), 0, W)}px ${sy === top ? 0 : H}px`, opacity: kb > 0.02 ? 1 : 0 };
-  else { txt = prog(t, a + 0.62, 0.4) * (1 - out); const s = kd < 0.5 ? kd * 2 : 1, e = kd < 0.5 ? 0 : (kd - 0.5) * 2; wrap = { clipPath: `inset(-70px ${(1 - s) * 100}% -20px 0)`, opacity: kd > 0.01 ? 1 - out : 0 }; extra = <div style={{ position: "absolute", inset: 0, borderRadius: 14, overflow: "hidden" }}><div style={{ position: "absolute", inset: 0, left: `${e * 100}%`, background: gold ? th.main : th.hi }} /></div>; }
+  else if (mode === 2) { const kv = prog(t, a + 0.3, 0.6, INOUT); bgO = prog(t, a + 0.72, 0.35) * (1 - out); txt = prog(t, a + 0.78, 0.4) * (1 - out); wrap = { opacity: kv > 0.01 ? 1 - out : 0 }; extra = <svg width={W + 8} height={H + 8} style={{ position: "absolute", left: -4, top: -4 }}><rect x={4} y={4} width={W} height={H} rx={GOC} fill="none" stroke={line} strokeWidth={3.5} strokeDasharray={per} strokeDashoffset={per * (1 - kv)} /></svg>; }
+  else if (mode === 3) wrap = { transform: `translateY(${(1 - k3) * (sy === top ? -44 : 44)}px)`, opacity: k3 };
+  else { txt = prog(t, a + 0.62, 0.4) * (1 - out); const s = kd < 0.5 ? kd * 2 : 1, e = kd < 0.5 ? 0 : (kd - 0.5) * 2; wrap = { clipPath: `inset(-70px ${(1 - s) * 100}% -20px 0)`, opacity: kd > 0.01 ? 1 - out : 0 }; extra = <div style={{ position: "absolute", inset: 0, borderRadius: GOC, overflow: "hidden" }}><div style={{ position: "absolute", inset: 0, left: `${e * 100}%`, background: gold ? th.main : th.hi }} /></div>; }
   return <>
     <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>
       {[0, 0.5].map((o) => { const u = ((t - a) * 0.75 + o) % 1; return <ellipse key={o} cx={q[0]} cy={q[1]} rx={12 + 62 * u} ry={(12 + 62 * u) * 0.5} fill="none" stroke="#fff" strokeWidth={3.4 * (1 - u) + 0.6} opacity={(1 - u) * k1 * (1 - out)} />; })}
@@ -46,17 +50,19 @@ export const Theghim: React.FC<The & { pj: PJ; t: number; mode: number; th: Them
       <line x1={q[0]} y1={q[1]} x2={q[0] + (clamp(q[0], cx - W / 2 + 26, cx + W / 2 - 26) - q[0]) * k2} y2={q[1] + (sy - q[1]) * k2} stroke="#fff" strokeWidth={3.5} strokeLinecap="round" opacity={0.95} style={{ filter: "drop-shadow(0 2px 5px rgba(0,0,0,.6))" }} />
     </svg>
     <div style={{ ...neo(cx - W / 2, top), width: W, height: H }}><div style={{ position: "absolute", inset: 0, ...wrap }}>
-      <div style={{ position: "absolute", inset: 0, borderRadius: 14, opacity: bgO, background: `linear-gradient(165deg, ${g1} 0%, ${g0} 100%)`, border: `2px solid ${line}`, boxSizing: "border-box", boxShadow: `0 16px 34px rgba(0,8,26,.5), 0 0 26px ${g1}55, inset 0 1px 0 rgba(255,255,255,.5)`, overflow: "hidden" }}>
+      <div style={{ position: "absolute", inset: 0, borderRadius: GOC, opacity: bgO, background: cu ? `linear-gradient(165deg, ${g1} 0%, ${g0} 100%)` : `linear-gradient(100deg, ${d0} 0%, ${d1} 45%, ${d2} 100%)`, border: `2px solid ${line}`, boxSizing: "border-box", boxShadow: `0 16px 34px rgba(0,8,26,.5), 0 0 26px ${g1}55, inset 0 1px 0 rgba(255,255,255,.5)`, overflow: "hidden" }}>
         <div style={{ position: "absolute", top: -40, bottom: -40, width: 70, left: -110 + (W + 220) * prog(t, a + 0.8, 0.9, INOUT), transform: "rotate(18deg)", background: "linear-gradient(90deg,transparent,rgba(255,255,255,.32),transparent)" }} />
       </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 13, textAlign: "center", fontFamily: FONT, fontWeight: 500, fontSize: 25, lineHeight: "32px", whiteSpace: "nowrap", color: "rgba(255,255,255,.95)", opacity: txt, transform: `translateY(${(1 - txt) * 18}px)` }}>{lead}</div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 44, textAlign: "center", fontFamily: FONT, fontWeight: 800, fontSize: big, lineHeight: `${big + 14}px`, color: "#fff", whiteSpace: "nowrap", opacity: txt, transform: `translateY(${(1 - txt) * 26}px)`, textShadow: "0 2px 6px rgba(0,8,30,.45)" }}>{main}</div>
+      {anh && <div style={{ position: "absolute", left: 8, right: 8, top: 8, height: A - 8, borderRadius: Math.max(0, GOC - 6), overflow: "hidden", opacity: txt }}><Img src={staticFile(anh)} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>}
+      <div style={{ position: "absolute", left: 0, right: 0, top: A + 13, textAlign: "center", fontFamily: FONT, fontWeight: 500, fontSize: 25, lineHeight: "32px", whiteSpace: "nowrap", color: "rgba(255,255,255,.95)", opacity: txt, transform: `translateY(${(1 - txt) * 18}px)` }}>{lead}</div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: A + 44, textAlign: "center", fontFamily: FONT, fontWeight: 800, fontSize: big, lineHeight: `${big + 14}px`, color: "#fff", whiteSpace: "nowrap", opacity: txt, transform: `translateY(${(1 - txt) * 26}px)`, textShadow: "0 2px 6px rgba(0,8,30,.45)" }}>{main}</div>
       {extra}
-      {dist && <div style={{ position: "absolute", left: "50%", top: -38, transform: `translateX(-50%)`, opacity: prog(t, a + 0.75, 0.4, BACK) * (1 - out), background: "#fff", color: th.box[0], borderRadius: 30, padding: "2px 20px", fontFamily: FONT, fontWeight: 800, fontSize: 28, lineHeight: "40px", whiteSpace: "nowrap", boxShadow: "0 6px 16px rgba(0,0,0,.4)" }}>{dist}</div>}
+      {dist && <div style={{ position: "absolute", left: "50%", top: -58, transform: `translateX(-50%)`, opacity: prog(t, a + 0.75, 0.4, BACK) * (1 - out), background: "#fff", color: th.box[0], borderRadius: 30, padding: "2px 20px", fontFamily: FONT, fontWeight: 800, fontSize: 28, lineHeight: "40px", whiteSpace: "nowrap", boxShadow: "0 6px 16px rgba(0,0,0,.4)" }}>{dist}</div>}
     </div></div>
   </>;
 };
-export const theSize = (c: { lead: string; main: string; big?: number }) => { const big = c.big ?? 40; return { W: Math.min(SAFE.r - SAFE.l, Math.max(textW(c.main, big, "800"), textW(c.lead, 25, "500")) + 58), H: big + 74 }; };
+/** cỡ thẻ; có ảnh thật (tiện ích, công trình) thì ảnh nằm trong thẻ, trên chữ (A = cao phần ảnh) */
+export const theSize = (c: { lead: string; main: string; big?: number; anh?: string }) => { const big = c.big ?? 40, w0 = Math.min(SAFE.r - SAFE.l, Math.max(textW(c.main, big, "800"), textW(c.lead, 25, "500")) + 58), W = c.anh ? Math.max(w0, 340) : w0, A = c.anh ? Math.round(W * 0.54) : 0; return { W, H: big + 74 + A, A }; };
 
 export type So = { v: number; dec?: number; unit: string; label: string; at: number };
 const num = (v: number, d = 0) => { const s = v.toFixed(d).split("."); return s[0].replace(/\B(?=(\d{3})+$)/g, ".") + (s[1] ? "," + s[1] : ""); };

@@ -1,26 +1,26 @@
 {
  "explainer-video": {
-  "fp": "5a5added16387b2b",
-  "version": "1.0.3"
+  "fp": "9160948a6b7587cf",
+  "version": "1.0.4"
  },
  "motion-maps": {
-  "fp": "c7915f715b526b9e",
-  "version": "1.0.6"
+  "fp": "4916f7a48ec04b4c",
+  "version": "1.0.7"
  },
  "review-editor": {
-  "fp": "1d7f4bc4e4933640",
-  "version": "1.3.4"
+  "fp": "1a49b34db3bb71f5",
+  "version": "1.3.5"
  },
  "talking-head-style": {
-  "fp": "3bf88276d30e2a34",
-  "version": "1.7.9"
+  "fp": "464f1ad6388db2f1",
+  "version": "1.7.10"
  },
  "text-to-video": {
-  "fp": "bb61b7820ce7cf04",
-  "version": "1.1.8"
+  "fp": "6db783120ec63c7f",
+  "version": "1.1.9"
  },
  "voice-to-motion": {
-  "fp": "da1fbcd72f2940d0",
-  "version": "1.9.8"
+  "fp": "0555f8f4cc74367c",
+  "version": "1.9.9"
  }
 }

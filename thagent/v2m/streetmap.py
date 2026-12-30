@@ -277,8 +277,8 @@ def render(bbox, style="dark", px_w=2600, z=None) -> tuple[np.ndarray, list[tupl
     return img, sorted(places, key=lambda p: p[3])
 
 
-def _labels(img, places, style, px_w):
-    """tên phường / khu (tiếng Việt có dấu) bằng Pillow, có viền nền cho dễ đọc, không đè nhau."""
+def _labels(img, places, style, px_w, hop: list | None = None):
+    """tên phường / khu (tiếng Việt có dấu) bằng Pillow, có viền nền cho dễ đọc, không đè nhau. hop: nhận khung từng nhãn (tỉ lệ 0–1 của ảnh)."""
     from PIL import Image, ImageDraw
     from . import draw as D
     st = STYLES[style]
@@ -297,14 +297,26 @@ def _labels(img, places, style, px_w):
             continue
         taken.append(box)
         dr.text((x - w / 2, y - h / 2), t, font=f, fill=st["place"], stroke_width=max(2, int(4 * S)), stroke_fill=st["halo"])
+        if hop is not None:
+            H_, W_ = img.shape[:2]
+            hop.append([round(v, 5) for v in ((x - w / 2) / W_, (y - h / 2 + bb[1]) / H_, (x + w / 2) / W_, (y + h / 2 + bb[1]) / H_)])
     return cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
 
 
-def _portrait(bbox, ratio=2.1):
-    """khung dọc 9:16: nới vĩ độ để bản đồ phủ kín khung khi camera đứng ở khung này (không lộ dải đen trên / dưới)."""
+def _portrait(bbox, ratio=2.1, ngang=True):
+    """khung dọc 9:16: nới vĩ độ để bản đồ phủ kín khung khi camera đứng ở khung này (không lộ dải đen trên / dưới).
+    Nới cả kinh độ để bản xuất ngang 16:9 không hở mảng trống hai bên."""
     lon0, lat0, lon1, lat1 = bbox
     x0, y0 = _tile_xy(lon0, lat1, 0)
     x1, y1 = _tile_xy(lon1, lat0, 0)
+    rong = min((y1 - y0) * 2.2, (x1 - x0) * 1.8)
+    if ngang and x1 - x0 < rong:
+        cx = (x0 + x1) / 2
+        need = max(y1 - y0, (x1 - x0) * ratio)
+        x0, x1 = cx - rong / 2, cx + rong / 2
+        lon0, lon1 = round(x0 * 360 - 180, 6), round(x1 * 360 - 180, 6)
+        ratio = need / (x1 - x0)
+        bbox = [lon0, lat0, lon1, lat1]
     need = (x1 - x0) * ratio
     if y1 - y0 >= need:
         return bbox
@@ -381,7 +393,8 @@ def streetmap(pdir, bbox, style="dark", name="khuvuc", px_w=2600, portrait=True)
     """style dark|light (OpenStreetMap) — có Google Maps API key trong Cài đặt thì tự dùng VỆ TINH Google (style "osm" ép dùng OSM)."""
     pdir = Path(pdir)
     if portrait:
-        bbox = _portrait(bbox)
+        b0, bbox = bbox, _portrait(bbox)
+        px_w = min(3600, int(px_w * (bbox[2] - bbox[0]) / max(b0[2] - b0[0], 1e-9)))      # rộng thêm thì ảnh to thêm, chữ đường phố giữ độ nét
     key = google_key() if style != "osm" else ""
     if key:
         try:
@@ -389,14 +402,15 @@ def streetmap(pdir, bbox, style="dark", name="khuvuc", px_w=2600, portrait=True)
         except BaseException as e:            # key sai / chưa bật API / hết hạn mức → vẫn ra bản đồ (OSM), báo rõ lý do
             print(f"⚠ Không lấy được ảnh vệ tinh Google → dùng bản đồ OpenStreetMap. Lý do: {e}", file=sys.stderr)
             key = ""
+    nhan: list = []
     if not key:
         style = "dark" if style == "osm" else style
         img, places = render(bbox, style, px_w)
-        img, credit = _labels(img, places, style, px_w), CREDIT
+        img, credit = _labels(img, places, style, px_w, nhan), CREDIT
     out = pdir / "assets_web" / f"map_{name}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out), img)
-    meta = {"bbox": list(bbox), "style": "google_satellite" if key else style, "w": img.shape[1], "h": img.shape[0], "credit": credit}
+    meta = {"bbox": list(bbox), "style": "google_satellite" if key else style, "w": img.shape[1], "h": img.shape[0], "credit": credit, "nhan": nhan}
     out.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False))
     src = pdir / "assets_web" / "illus_sources.json"
     d = json.loads(src.read_text(encoding="utf-8")) if src.exists() else {}

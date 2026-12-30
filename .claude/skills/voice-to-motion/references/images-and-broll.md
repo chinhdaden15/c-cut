@@ -56,7 +56,7 @@ không để nhiều cảnh liền nhau chỉ toàn icon. Mức gợi ý: mỗi 
 | `s.photo(src, t, label, real=False, style="scale"|"mask_left")` | một ảnh/b-roll lớn bo góc, zoom/trượt chậm (Ken Burns), nhãn “Hình ảnh minh họa/thực tế” |
 | `s.photos([(src, nhãn, t), …])` | 2–3 ảnh/b-roll lần lượt theo lời, ảnh mới chồng lên, ảnh cũ lùi |
 | `s.before_after(a, b, t_a, t_b, labels)` | trước/sau, ảnh sau quét mở |
-| `s.photo_bg(src)` | ảnh làm nền cả khung (tối đi) cho câu mở/kết, chữ lớn đè lên |
+| `s.photo_bg(src)` | ảnh làm nền cả khung (sáng rõ, app tự làm dịu quanh chữ) cho câu mở/kết, chữ lớn đè lên |
 | `s.photo_pin(photo_id, rx, ry, "chi tiết", t)` | chấm chú thích một chi tiết trong ảnh |
 
 **Video b-roll**: truyền file `.mp4/.mov` vào `s.photo` / `s.photos` → khung video **bo góc, thu nhỏ vừa phải như ảnh**, KHÔNG phủ kín khung;

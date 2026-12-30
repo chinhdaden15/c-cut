@@ -273,7 +273,7 @@ def _dau_tieng_viet():
     import random
     import re
     import numpy as np
-    from thagent import kho_kieu as K, mg2 as M, neon as N
+    from thagent import kho_kieu as K, mg2 as M, neon as N, soat_khoi as SKK
     from thagent.hyper import compose as C, runtime as R
     for role in ("display", "script", "display_bold", "body"):      # chữ vẽ sẵn (Talking Head): mực không chạm mép ảnh
         m = N._mask("ẪẲỲỸ ậệộựỵ", role, 90)
@@ -286,7 +286,7 @@ def _dau_tieng_viet():
     if not chrome or not Path(str(chrome)).exists():
         assert NO_HYPER, "không có trình duyệt dựng hình để đo dấu"
         return "chỉ kiểm chữ vẽ sẵn (không có trình duyệt)"
-    do = (Path(__file__).resolve().parent / "do_dau.js").read_text(encoding="utf-8")
+    do = (SKK.ROOT / "assets" / "kiem" / "do_dau.js").read_text(encoding="utf-8")
     do = do[do.index("()=>"):].strip()
     canh = [dict(kind="m_title", lead="Đẫy gỗ kỹ", word="Bẫy cổ tự", sub="chẳng phải ngẫu nhiên"), dict(kind="m_title", lead="gỗ kỹ", word="Mỹ vị Ẩm thực đậm Ngọt lịm"),
             dict(kind="m_words", lines=[dict(text="Ẩm thực đẫm vị", at=.2, hl="đẫm")]),
@@ -299,7 +299,11 @@ def _dau_tieng_viet():
             dict(kind="m_chart", title="Kỹ nghệ Ẩm", label="mỗi quý", sub="gỗ Mỹ", value_from=10, value_to=70, hit_at=1.6),
             dict(kind="checklist", title="Kỹ nghệ Ẩm", items=["Gỗ Mỹ", "Ẩm thực"], style="classic", at=[.4, 1]),
             dict(kind="custom", css=".tw{font:900 160px/1 Anton;background:linear-gradient(#fff,#f80);-webkit-background-clip:text;color:transparent;position:absolute;left:200px;top:300px}",
-                 html="<div class=tw>BẪY CỔ TỰ</div>", js="")]
+                 html="<div class=tw>BẪY CỔ TỰ</div>", js=""),
+            # Claude tự đặt lề (30/12: "DỄ CHỊU", "RỦ BẠN" mất dấu trong phim thật) — khung dọc canh giữa, chiều cao cứng, chữ con to hơn
+            dict(kind="custom", css=".wr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.bg1{font-family:Anton;text-transform:uppercase;font-size:150px;line-height:1.3;"
+                 "padding-top:0;margin-top:16px;background:linear-gradient(180deg,#fff 25%,#87AB59);-webkit-background-clip:text;background-clip:text;color:transparent}.bg2{height:160px;line-height:1;margin:0}.bg3{font-size:40px}.bg3 b{font-size:150px}",
+                 html="<div class=wr><div class=bg1>dễ chịu</div><div class='bg1 bg2'>Rủ bạn</div><div class='bg1 bg3'><b>Bẫy cổ tự</b></div></div>", js="")]
     d = WORK / "dau"; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
     rnd = random.Random(5); cu = []; k = 0; fr = ""
     for bo in [None] + [K._tao(rnd, cu) for _ in range(5)]:
@@ -328,6 +332,220 @@ def _dau_tieng_viet():
     return f"{k} cảnh, không chữ nào mất dấu"
 
 
+@case("common", "khối không đè, không dính nhau (mọi skill): bộ đo bắt được lỗi cố tình; cảnh dựng sẵn × bộ kiểu × hai khổ sạch; khuôn Motion Maps cùng bộ đo")
+def _khoi_ho():
+    import runpy
+    from thagent import soat_khoi as SK
+    d = WORK / "khoi_ho"
+    the = '<div style="position:absolute;left:{}px;top:{}px;width:400px;height:200px;border-radius:20px;background:#c22;color:#fff">{}</div>'
+    chu = '<div style="position:absolute;left:200px;top:{}px;font:800 90px sans-serif;color:#fff;white-space:nowrap">{}</div>'
+    sp = lambda h: {"width": 1080, "height": 1920, "fps": 30, "duration": 4.0, "background": "transparent",
+                    "scenes": [{"start": 0, "duration": 4.0, "layers": [{"id": "a", "type": "html", "html": h, "css": "", "js": "", "start": 0, "duration": 4.0, "x": 0, "y": 0, "anchor": "top-left", "w": 1080, "h": 1920}]}]}
+    r = SK.kiem([("đè", sp(the.format(100, 300, "A") + the.format(400, 400, "B")), SK.moc(4)), ("dính", sp(the.format(100, 300, "A") + the.format(100, 500, "B")), SK.moc(4)),
+                 ("hở", sp(the.format(100, 300, "A") + the.format(100, 520, "B")), SK.moc(4)),
+                 ("chữ", sp(chu.format(300, "ĐỘI NGŨ") + chu.format(340, "Đỗ Mỹ Ẩn")), SK.moc(4)), ("chữ hở", sp(chu.format(300, "ĐỘI NGŨ") + chu.format(430, "Đỗ Mỹ Ẩn")), SK.moc(4)),
+                 ("mờ sau", sp(f'<div style="opacity:.4">{the.format(100, 300, "A")}</div>' + the.format(400, 400, "B")), SK.moc(4))], d / "tam")
+    assert [(lv, m.split(":")[0]) for lv, m in r] == [("error", "đè"), ("warn", "dính"), ("error", "chữ")], f"bộ đo khối đo sai: {r}"
+    gon = SK.kiem([("rút gọn", {"job_id": "g", "width": 1080, "height": 1920, "fps": 30, "duration": 4, "output": {"path": str(d / "g.mov"), "format": "mov"},
+                                "layers": [{"type": "html", "start": 0, "duration": 4, "x": 540, "y": 960, "w": 1080, "h": 1920, "html": the.format(100, 300, "A") + the.format(400, 400, "B")}]}, SK.moc(4)),
+                   ("hỏng", {"width": 1080, "height": 1920, "duration": 4, "layers": 5}, SK.moc(4))], d / "tam2")          # dạng các skill thật gửi vào; cảnh không mở được phải báo
+    assert any(lv == "error" and m.startswith("rút gọn") for lv, m in gon) and any(lv == "warn" and "hỏng" in m and "chưa đo" in m for lv, m in gon), f"bỏ sót cảnh thật: {gon}"
+    cat = SK.kiem([("cắt", sp(chu.format(-60, "PHÒNG KHÁCH")), SK.moc(4)), ("vừa", sp(chu.format(40, "PHÒNG KHÁCH")), SK.moc(4))], d / "tam3")
+    assert [(lv, m.split(":")[0]) for lv, m in cat] == [("error", "cắt")], f"chữ bị mép khung cắt mà không báo: {cat}"
+    an = '<div id="z" style="position:absolute;left:200px;top:600px;font:800 90px sans-serif;color:#fff;{}">PHÒNG KHÁCH</div>'
+    tr = SK.kiem([("trống", sp(an.format("visibility:hidden")), SK.moc(4, dau=True)), ("có chữ", sp(an.format("")), SK.moc(4, dau=True))], d / "tam4")
+    assert [(lv, m.split(":")[0]) for lv, m in tr] == [("error", "trống")], f"đo sai cảnh trống lúc đầu: {tr}"
+    Q = runpy.run_path(str(Path(__file__).resolve().parent / "quet_khoi.py"), run_name="quet")
+    n, o, hong = Q["quet"](d / "quet", int(time.time()) % 9973, 1)
+    assert not hong and len(o) == n, f"đo được {len(o)}/{n} cảnh; không dựng: {dict(hong)}"
+    xau = [(t, x) for t, l in o.values() for x in l]
+    assert not xau, f"khối đè / dính nhau: {xau[:4]}"
+    js = lambda s: s[s.index("()=>"):].split("\nreturn out}")[0].strip()
+    assert js((Path(SK.ROOT) / "assets/motion_maps/kit/src/kit/soat.tsx").read_text(encoding="utf-8").replace("export const SoatKhoi: React.FC = () =>", "")) == js(SK.JS.read_text(encoding="utf-8")), "bộ đo trong khuôn Motion Maps cũ hơn"
+    mm = (Path(SK.ROOT) / "assets/motion_maps/kit/src/kit/soat.tsx").read_text(encoding="utf-8")
+    assert SK.ham_dau() in mm, "bộ đo dấu trong khuôn Motion Maps cũ hơn"
+    # lớp Claude viết thẳng (không qua mẫu): app tự nới hộp chữ; khung cắt thấp hơn dấu thì phải báo
+    to = '<div style="position:absolute;left:200px;top:400px;{}"><div style="font:400 150px/1.1 Anton;padding:0;margin:0;background:linear-gradient(#fff,#5FE0A0);-webkit-background-clip:text;background-clip:text;color:transparent">BẪY CỔ TỰ</div></div>'
+    dau = SK.kiem([("nới", sp(to.format("")), SK.moc(4)), ("cắt", sp(to.format("overflow:hidden;height:150px")), SK.moc(4))], d / "tam5")
+    assert {m.split(":")[0] for lv, m in dau if lv == "error" and "mất dấu" in m} == {"cắt"}, f"đo sai dấu ở lớp viết thẳng: {dau}"
+
+
+@case("common", "Review: bước kiểm phim vừa xuất chạy trọn, bắt được hai thẻ đè nhau")
+def _review_kiem_phim():
+    from thagent.review import render as RR
+    d = WORK / "rv_kiem"; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
+    (d / "review").mkdir(); (d / "review" / "inventory.json").write_text(json.dumps({"media": []}), encoding="utf-8")
+    f = d / "a.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2", "-f", "lavfi", "-i", "sine=f=300:d=2", "-pix_fmt", "yuv420p", "-shortest", str(f)], check=True)
+    the = lambda i, y: {"kind": "shape", "id": i, "op": 1.0, "dac": True, "box": (200, y, 800, y + 300)}
+    chu = {"kind": "text", "id": "c", "op": 1.0, "px": 60, "text": "PHÒNG KHÁCH", "box": (200, 1200, 700, 1280), "contrast": 9.0}
+    ed = {"fps": 30, "subtitles": False, "segments": [{"id": "s1", "src": "a", "in": 0.0, "out": 2.0, "role": "broll"}]}
+    from thagent import kho_kieu as KK
+    moi, cu = d / "moi", d / "cu"                              # dự án mới có bộ kiểu; dự án cũ (đã xuất, chưa có bộ kiểu) giữ nguyên, không bị bắt lỗi mới
+    for x in (moi, cu):
+        shutil.copytree(d / "review", x / "review")
+    KK.chon(moi, "", "review")
+    (cu / "review" / "versions").mkdir(); (cu / "review" / "versions" / "v1.mp4").write_bytes(b"x")
+    ra = RR.check_output(f, ed, "9x16", [(t, [the("a", 300), the("b", 500), chu], None) for t in (.2, .4, .6)], pdir=cu)
+    assert not any("đè" in m for m in ra["errors"]), f"dự án cũ bị bắt lỗi mới: {ra}"
+    for pdir in (None, moi):
+        ra = RR.check_output(f, ed, "9x16", [(t, [the("a", 300), the("b", 700), chu], None) for t in (.2, .4, .6)], pdir=pdir)
+        assert not any("đè" in m for m in ra["errors"]), f"báo nhầm: {ra}"
+        ra = RR.check_output(f, ed, "9x16", [(t, [the("a", 300), the("b", 500), chu], None) for t in (.2, .4, .6)], pdir=pdir)
+        assert any("đè" in m for m in ra["errors"]), f"không bắt được hai thẻ đè nhau: {ra}"
+
+
+@case("common", "Mọi mẫu cảnh qua được bộ kiểm HyperFrames lúc xuất (không báo nhầm chữ bị che)")
+def _quet_hf():
+    import runpy
+    Q = runpy.run_path(str(Path(__file__).resolve().parent / "quet_hf.py"), run_name="quet")
+    os.environ.setdefault("CCUT_KIEU_HIST", str(WORK / "quet_hf_hist.json"))
+    n, loi = Q["quet"](WORK / "quet_hf", int(time.time()) % 9973, 1)
+    assert n and not loi, f"cảnh bị bộ kiểm chặn, khách sẽ không xuất được: {loi[:4]}"
+
+
+@case("common", "Tiêu đề trên ảnh né mặt người; ô người nói theo mặt ở từng cảnh quay; ngang: tiêu đề cạnh ảnh không chồng ảnh")
+def _ne_mat():
+    import re as _re
+    import numpy as np
+    from thagent import kho_kieu as K, layouts as LY, mg2 as M2
+    from thagent.hyper import compose as C, runtime as R, spec as SP
+    d = WORK / "ne_mat"; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
+    os.environ.setdefault("CCUT_KIEU_HIST", str(d / "hist.json"))
+    import random as _rd
+    rnd, bos = _rd.Random(int(time.time())), [K.chon(d)]
+    for chu in ("quet_trai.tu.xuoi", "mat_na_xuong.chu.ngau", None, None, None):      # hai kiểu chữ từng đè mặt / lệch chỗ (30/12) + vài bộ ngẫu nhiên
+        b = K._tao(rnd, bos, None)
+        bos.append(dict(b, chu=chu) if chu else b)
+    khung = ((1920, 1080, [[.40, .04, .60, .36]]), (1080, 1920, [[.2, .06, .8, .36]]), (1920, 1080, [[.40, .30, .60, .75]]))
+    for i, (bo, (W, H, mat)) in enumerate((b, k) for b in bos for k in khung):
+        sc = K.gan(dict(id=f"t{i}", kind="m_title", over=True, _onmedia=True, lead="không gian", word="PHÒNG KHÁCH", sub="nơi tôi thư giãn", at=[.1, .2, .3], _mat=mat, _day=.8, _pack="minimal", _pal={"ink": "#FFF", "acc": "#5FE0A0", "acc2": "#2FB070", "paper": "#121212", "theme": "dark"}), bo, 0)
+        p = C.build(SP.normalize({"job_id": f"n{i}", "width": W, "height": H, "fps": 30, "duration": 4.0, "background": "#223", "scenes": [{"start": 0, "duration": 4.0, "layers": [M2.layer(sc, W, H, 4.0)]}]}), d / f"p{i}")
+        f = Path(p) if Path(p).suffix == ".html" else Path(p) / "index.html"
+        f.write_text(f.read_text(encoding="utf-8").replace("<head>", "<head><script>window.__timelines={}</script>", 1) + """<script>setTimeout(()=>{for(const l of Object.values(window.__timelines)){l.pause();l.seek(3,false)}let r=[1e9,1e9,-1e9,-1e9];document.querySelectorAll('.l1,.l2,.l3').forEach(e=>{const g=document.createRange();g.selectNodeContents(e);
+            const b=g.getBoundingClientRect();r=[Math.min(r[0],b.left),Math.min(r[1],b.top),Math.max(r[2],b.right),Math.max(r[3],b.bottom)]});document.title='O'+JSON.stringify(r)},1500)</script>""", encoding="utf-8")
+        o = subprocess.run([str(R.managed_chrome()), "--headless", f"--user-data-dir={d / 'prof'}", "--no-sandbox", "--allow-file-access-from-files", "--virtual-time-budget=6000", f"--window-size={W},{H}", "--dump-dom", f.as_uri()],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        r = json.loads(_re.search(r"<title>O(\[.*?\])</title>", o)[1]); m = [mat[0][0] * W, mat[0][1] * H, mat[0][2] * W, mat[0][3] * H]
+        assert min(r[2], m[2]) - max(r[0], m[0]) < 4 or min(r[3], m[3]) - max(r[1], m[1]) < 4, f"tiêu đề đè lên mặt ({W}x{H}, chữ {bo['chu']}): chữ {r}, mặt {m}"
+        assert r[0] >= 0 and r[1] >= 0 and r[2] <= W and r[3] <= .9 * H, f"tiêu đề né mặt mà chạy ra khung ({bo['chu']}): {r}"
+    # mặt quay cận choán gần hết khung: mỗi ý một cụm, hiện lần lượt đúng lúc giọng nói tới, không cụm nào đè mặt; danh sách có tấm nền cũng phải né (30/12)
+    pal = {"ink": "#FFF", "acc": "#5FE0A0", "acc2": "#2FB070", "paper": "#121212", "theme": "dark"}
+    can = [("m_words", dict(lines=[{"text": "khó tập trung", "at": .1, "hl": "tập trung"}, {"text": "dễ cáu gắt", "at": 1.0, "hl": "cáu gắt"}, {"text": "đề kháng giảm", "at": 1.9, "hl": "giảm"}]), 1080, 1920, [.04, .05, .68, .58], ".wl", (.8, 1.7, 2.9)),
+           ("m_steps", dict(title="phòng ngủ", items=["Tối", "Mát", "Yên tĩnh"], at=[.1, .5, .9, 1.3]), 1920, 1080, [.30, .02, .62, .62], ".srs,.sh", (2.6,))]
+    can = [(*c, bo) for c in can for bo in bos[:4]]
+    for i, (kind, nd, W, H, m, _, _, bo) in enumerate(can):
+        sc = K.gan(dict(id=f"c{i}", kind=kind, over=True, _onmedia=True, _mat=[m, m, m], _day=.74, _pack="minimal", _pal=pal, **nd), bo, 0)
+        p = C.build(SP.normalize({"job_id": f"c{i}", "width": W, "height": H, "fps": 30, "duration": 3.4, "background": "#223", "scenes": [{"start": 0, "duration": 3.4, "layers": [M2.layer(sc, W, H, 3.4)]}]}), d / f"c{i}")
+        f = Path(p) if Path(p).suffix == ".html" else Path(p) / "index.html"
+        f.write_text(f.read_text(encoding="utf-8").replace("<head>", "<head><script>window.__timelines={}</script>", 1) + "<script>setTimeout(()=>{const ra=[];for(const t of " + json.dumps(can[i][6]) + "){for(const l of Object.values(window.__timelines)){l.pause();l.seek(t,false)}const o=[];document.querySelectorAll('" + can[i][5] + """').forEach(e=>{
+            let mo=1;for(let n=e.querySelector('.w')||e;n&&n.nodeType==1;n=n.parentElement){const c=getComputedStyle(n);mo*=c.visibility=='hidden'?0:+c.opacity}if(mo<.5)return;
+            const g=document.createRange();g.selectNodeContents(e);const b=(e.matches('.srs')?e:g).getBoundingClientRect();o.push([e.textContent,b.left,b.top,b.right,b.bottom])});ra.push(o)}document.title='O'+JSON.stringify(ra)},1500)</script>""", encoding="utf-8")
+        o = subprocess.run([str(R.managed_chrome()), "--headless", f"--user-data-dir={d / 'prof'}", "--no-sandbox", "--allow-file-access-from-files", "--virtual-time-budget=6000", f"--window-size={W},{H}", "--dump-dom", f.as_uri()],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        ra = json.loads(_re.search(r"<title>O(\[.*?\])</title>", o, _re.S)[1])
+        for t, hs in zip(can[i][6], ra):
+            assert hs, f"{kind}: giây {t} không thấy chữ nào"
+            de = sum(max(0, min(b[3], m[2] * W) - max(b[1], m[0] * W)) * max(0, min(b[4], m[3] * H) - max(b[2], m[1] * H)) for b in hs) / sum((b[3] - b[1]) * (b[4] - b[2]) for b in hs)
+            assert de < .13, f"{kind} (chữ {bo['chu']}): giây {t} chữ / danh sách đè lên mặt {de:.0%}: {hs}"
+            assert all(b[1] >= 0 and b[3] <= W and b[2] >= 0 and b[4] <= .8 * H for b in hs), f"{kind}: chạy ra khung / xuống phụ đề: {hs}"
+        if kind == "m_words":
+            co = ["".join(b[0] for b in hs).upper() for hs in ra]
+            assert all(x in c for x, c in zip(("TẬP", "CÁU", "GIẢM"), co)) and "CÁU" not in co[0] and "TẬP" not in co[1] and "CÁU" not in co[2], f"các ý không hiện lần lượt (chữ {bo['chu']}): {co}"
+    fr = [{"mat": [x - .05, .3, .1, .18]} for x in [.3] * 40 + [.7] * 40 + [.5] * 40]                    # ba cảnh quay, người đứng ba chỗ
+    dg = LY._duong_mat(fr, 30, 9 / 16)
+    assert all(abs(float(dg[i, 0]) - x) < .02 for i, x in ((5, .3), (36, .3), (44, .7), (76, .7), (84, .5), (115, .5))), "ô không theo mặt ở từng cảnh quay"
+    rung = LY._duong_mat([{"mat": [.45 + .006 * np.sin(i), .3, .1, .18]} for i in range(90)], 30, 9 / 16)
+    assert float(np.ptp(rung[:, 0])) < 1e-6, "người đứng yên mà ô trôi"
+    from thagent.v2m.kit import Kit
+    from PIL import Image
+    Image.new("RGB", (900, 700), (200, 190, 170)).save(d / "a.jpg")
+    (d / "transcript.json").write_text(json.dumps({"duration_s": 4, "words": [{"text": "bàn", "start": 0.2, "end": 0.6}], "sentences": []}), encoding="utf-8")
+    k = Kit(d, "16x9"); k.side_media, k.side_text = [True], [True]
+    s = k.scene(0, 4, "bàn ăn"); s.title("BÀN ĂN", .2, size="xl"); s.photo("a.jpg", .1, "", real=True)
+    ob = [o for o in s.dump()["objects"] if o.get("space") == "screen" and not o.get("parent")]
+    t, a = next(o for o in ob if o["type"] == "cum"), next(o for o in ob if o["type"] == "image")
+    assert t["x"] + t["max_w"] <= a["x"] - a["w"] / 2 and abs(t["y"] - a["y"]) < 60 and a["h"] >= 700, f"tiêu đề và ảnh chồng nhau / để trống: {t}, {a}"
+    from thagent.v2m import kit as KT, render as VR
+    that = KT._mat_nen
+    KT._mat_nen = lambda *_: [[.40, .30, .60, .75]]                                   # người ngồi giữa ảnh
+    try:
+        for fmt in ("16x9", "9x16"):
+            k = Kit(d, fmt)
+            s = k.scene(0, 4, "phòng khách"); s.photo_bg("a.jpg"); s.title("PHÒNG KHÁCH", .2, size="xl", ry=.4); s.keyword("THƯ GIÃN", 1.0); s.keyword("DỄ CHỊU", 2.0)
+            ob = [o for o in s.dump()["objects"] if o.get("space") == "screen" and not o.get("parent") and o["type"] in ("cum", "rect")]
+            do = VR.Renderer.__new__(VR.Renderer)
+            h = [do.hop_cum(o) if o["type"] == "cum" else (o["x"] - o["w"] / 2, o["y"] - o["h"] / 2, o["x"] + o["w"] / 2, o["y"] + o["h"] / 2) for o in ob]
+            m = (.40 * k.W, .30 * k.H, .60 * k.W, .75 * k.H)
+            assert len(h) == 3 and all(min(r[2], m[2]) - max(r[0], m[0]) < 4 or min(r[3], m[3]) - max(r[1], m[1]) < 4 for r in h), f"tiêu đề / nhãn đè lên mặt ({fmt}): {h}"
+            assert -20 <= h[1][1] - h[0][3] <= 40, f"nhãn không đứng sát dưới tiêu đề ({fmt}): {h}"
+            assert not any(o.get("kstyle") in ("underline", "circle", "outline") for o in ob), "nhãn từ khoá còn gạch chân / khoanh tròn"
+    finally:
+        KT._mat_nen = that
+    # ảnh / video ngang vào khung dọc: khung cắt dời tới mặt (30/12: cảnh mở đầu chỉ còn thấy cái lưng); thử bằng khối đỏ thay khuôn mặt, qua bước vẽ thật
+    from thagent.v2m import render as VRR
+    w_ = d / "assets_web"; w_.mkdir(exist_ok=True)
+    a = np.zeros((360, 640, 3), np.uint8); a[100:180, 500:560] = (255, 0, 0)
+    Image.fromarray(a).save(w_ / "lech.png")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-i", str(w_ / "lech.png"), "-t", "4", "-r", "30", "-pix_fmt", "yuv420p", str(w_ / "lech.mp4")], check=True)
+    goc_ = KT._mat_goc
+    KT._mat_goc = lambda *_: (640, 360, [[[500 / 640, 100 / 360, 60 / 640, 80 / 360]]] * 5)
+    try:
+        for tep in ("lech.mp4", "lech.png"):
+            k = Kit(d, "9x16"); s = k.scene(0, k.T, "lệch"); s.photo_bg(tep)
+            k2 = k.dump() if hasattr(k, "dump") else {"meta": {}, "scenes": [s.dump()]}
+            o = next(o for o in s.dump()["objects"] if o.get("role") == "backdrop")
+            assert o.get("tam") and o["tam"][0] > .7, f"khung cắt không dời tới mặt ({tep}): {o.get('tam')}"
+            (d / "tl_lech.json").write_text(json.dumps({"width": k.W, "height": k.H, "fps": 30, **k2}, ensure_ascii=False, default=str), encoding="utf-8")
+            for t in (.1, k.T - .1):                                                 # ảnh phóng chậm: đầu và cuối cảnh đều phải còn trọn mặt
+                im = VRR.still(VRR.load(d / "tl_lech.json"), t)
+                xs = np.where((im[..., 0].astype(int) - im[..., 1] > 90).any(0))[0]
+                assert len(xs) and xs.min() > 10 and xs.max() < k.W - 10, f"mặt bị cắt khỏi khung dọc ở giây {t:.1f} ({tep}): {xs[:1]}…{xs[-1:]}"
+            im = VRR.still(VRR.load(d / "tl_lech.json"), k.T / 2)
+            do = (im[..., 0].astype(int) - im[..., 1] > 90)
+            xs = np.where(do.any(0))[0]
+            assert len(xs) and xs.min() > 10 and xs.max() < k.W - 10 and do.sum() > 60000, f"mặt vẫn bị cắt khỏi khung dọc ({tep}): {xs[:1]}…{xs[-1:]}, {do.sum()} điểm"
+            m = KT._mat_nen(w_ / tep, 0, 4, k.W, k.H, o["tam"], KT._phong(o)[2])[0]
+            assert m[0] * k.W < xs.min() and m[2] * k.W > xs.max(), f"vị trí mặt không theo khung cắt ({tep}): {m}"
+        KT._mat_goc = lambda *_: (640, 360, [[[290 / 640, 100 / 360, 50 / 640, 80 / 360]]] * 5)
+        assert KT._tam_mat(w_ / "lech.png", 0, 4, 1080, 1920) is None, "mặt đã nằm giữa mà vẫn dời khung cắt"
+    finally:
+        KT._mat_goc = goc_
+    toi, sang = '<div style="position:absolute;inset:0;background:rgba(16,17,20,.45);display:flex">chữ</div>', '<div style="position:absolute;inset:0;background:#f4f1ea">chữ</div>'
+    assert "background" not in KT._go_nen(toi) and KT._go_nen(sang) == sang, "lớp phủ tối của cảnh tự viết chưa được gỡ (hoặc gỡ nhầm nền sáng)"
+    assert KT._chi_chu({"html": KT._go_nen(toi)}) and not KT._chi_chu({"html": '<div><svg viewBox="0 0 9 9"></svg>chữ</div>'}), "nhận sai cảnh chỉ có chữ"
+    # lớp phủ tối nằm trong <style> của thẻ ngoài cùng (30/12: ảnh toa tàu tối om) + cảnh chót giữ hình tới hết phim (30/12: 0,4 giây cuối chỉ còn nền)
+    css = ".wrap{position:absolute;inset:0;display:flex}.sc{background:linear-gradient(180deg,rgba(12,17,32,.86),rgba(12,17,32,.55))}.the{background:rgba(12,17,32,.86)}"
+    g = KT._go_nen_css('<div class="wrap sc"><div class="the">chữ</div></div>', css)
+    assert ".sc{}" in g.replace(" ", "").replace(";", "") and ".the{background" in g and "inset:0" in g, f"lớp phủ tối trong css chưa gỡ đúng: {g}"
+    g = KT._go_nen_css('<div class="wrap"><div class="shade"></div></div>', ".shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,17,32,.86),rgba(12,17,32,.55))}.o{position:absolute;inset:0;background:rgba(255,255,255,.8)}")
+    assert "rgba(12" not in g and "rgba(255" in g, f"lớp phủ tối riêng chưa gỡ (hoặc gỡ nhầm lớp sáng): {g}"
+    from thagent import soat_khoi as SK
+    k = Kit(d, "16x9")
+    s1 = k.scene(0, 2, "một"); s1.mg("custom", 0, 2, html="<div style='font-size:120px'>Cảnh đầu</div>", js="")
+    s2 = k.scene(2, k.T, "hai"); s2.mg("custom", 2, k.T, html="<div style='font-size:120px'>Rủ bạn</div>", js="")
+    s3 = k.scene(2, k.T, "ba"); s3.mg("m_title", 2, k.T, title="RỦ BẠN ĐI THỬ")
+    ds = []
+    for t, x, dai in (("đầu", s1, 2.0), ("chót", s2, k.T - 2), ("chót mẫu", s3, k.T - 2)):
+        o = next(o for o in x.dump()["objects"] if o["type"] == "hf")
+        ds.append((t, {"width": k.W, "height": k.H, "fps": 30, "duration": dai, "background": "#223344", "scenes": [{"start": 0, "duration": dai, "layers": [dict(o["spec"]["layers"][0], start=0, duration=dai)]}]}, [round(dai - .02, 2)]))
+    for t, kq in SK.do(ds, d / "cuoi"):
+        assert kq and not any(l[0] == "trống" for _, ls in kq for l in ls), f"cảnh {t} tắt về nền trống trước khi hết: {kq}"
+
+
+    # dấu của tiêu đề chạm dòng nhỏ phía trên ("tối nay, thử" / "NGỦ SỚM") phải bị bắt từ lúc mới chạm nhẹ; hở ra thì không báo
+    # kéo tiêu đề lên dần từng 2 px: phông mỗi máy một khác nên không ghim một khoảng cách cố định
+    ds, khoang = [], [*range(-60, 1, 2), 40]
+    for ho in khoang:
+        html = (f"<div style='position:absolute;left:0;right:0;top:300px;text-align:center'><div style='font:italic 700 44px/1.1 Georgia,serif'>tối nay, thử</div><div style='font:700 150px/1.2 Arial,sans-serif;margin-top:{ho}px'>NGỦ SỚM</div></div>")
+        s4 = Kit(d, "16x9").scene(0, 2, "dấu"); s4.mg("custom", 0, 2, html=html, js="")
+        o = next(o for o in s4.dump()["objects"] if o["type"] == "hf")
+        ds.append((str(ho), {"width": k.W, "height": k.H, "fps": 30, "duration": 2.0, "background": "#223344", "scenes": [{"start": 0, "duration": 2.0, "layers": [dict(o["spec"]["layers"][0], start=0, duration=2.0)]}]}, [1.0]))
+    bat = {int(t): max([l[-1] for _, ls in kq for l in ls if l[0] == "chữ đè chữ"], default=0) for t, kq in SK.do(ds, d / "dau_cham")}
+    assert len(bat) == len(khoang) and bat[-60] and not bat[40], f"bộ đo chữ đè chữ sai: {bat}"
+    assert min(v for v in bat.values() if v) <= 5, f"dấu tiêu đề mới chạm nhẹ dòng trên mà không bị bắt: {bat}"
+
+
 @case("common", "Kho kiểu: ≥ 500 kiểu, tối đa 3 video liền nhau một bộ, \"style cũ\" giữ bộ trước, dự án cũ không đổi, không bớt ô / motion graphic")
 def _kho_kieu():
     import numpy as np
@@ -352,6 +570,16 @@ def _kho_kieu():
     for loi in ("đừng dùng kiểu cũ", "nhà cũ giá rẻ", "không lấy style cũ"):
         assert not K.xin_cu(loi), loi
     d = goc / "cu"; (d / "renders").mkdir(parents=True); (d / "renders" / "a.mp4").write_bytes(b"x"); assert K.chon(d) is None, "dự án đã xuất bằng bản cũ bị đổi diện mạo"
+    from thagent.v2m.kit import Kit
+    for i, sub in enumerate(("versions/v001", "review/versions/v001")):      # Text to Video / Voice to Motion / Review xuất phim ở versions
+        d = goc / f"cu_v{i}"; (d / sub).mkdir(parents=True); (d / sub / "video_9x16.mp4").write_bytes(b"x")
+        assert K.chon(d) is None and not K.du_an_moi(d), f"dự án cũ xuất ở {sub} bị đổi diện mạo"
+    loi = json.dumps({"duration_s": 4, "words": [{"text": "nhà", "start": 0.2, "end": 0.6}], "sentences": []})
+    for tong in ("dark", "warm", "map"):                   # Claude chọn tông nào thì video mới cũng phải khoác kho kiểu; dự án cũ giữ tông cũ
+        d = goc / f"tong_{tong}"; d.mkdir(); (d / "transcript.json").write_text(loi, encoding="utf-8"); k = Kit(d, "9x16", tong)
+        assert k.kk and k.th["accent"] == N.MAU[k.kk["mau"]]["acc"], f"tông {tong} bỏ qua kho kiểu"
+    d = goc / "cu_v0"; (d / "transcript.json").write_text(loi, encoding="utf-8"); k = Kit(d, "9x16", "warm")
+    assert not getattr(k, "kk", None) and k.th["bg"] == "#F5EFE4", "dự án cũ tông ấm bị đổi diện mạo"
     for t in N.NEN:                                        # nền tối đủ tối cho chữ sáng, nền sáng đủ sáng cho chữ đen
         im = N.ve.__wrapped__(t, "vang_nang", 320, 180); tb = float(im.mean()); assert np.isfinite(im).all() and (tb < .2 if N.NEN[t]["tong"] == "toi" else tb > .75), (t, tb)
     from collections import Counter
@@ -435,7 +663,9 @@ def _khung_yen():
     import inspect
     from thagent import stills as ST, th_rules as TR
     pl.mg2 = [{"id": "the", "kind": "custom", "bg": "none", "start": 100, "end": 200, "html": "<div>Bán hàng</div>"}, {"id": "tat", "kind": "custom", "bg": "none", "start": 300, "end": 400, "enabled": False}]
-    assert R.mg_spans(pl) == [(100, 200)] and "R.mg_spans(pl)" in inspect.getsource(ST.render_stills) and "mg_spans(plan)" in inspect.getsource(R.composite), "ảnh tĩnh và phim khác luật phụ đề"
+    # chỉ soi được khi chạy từ mã nguồn: bản đóng gói (Nuitka) không giữ tên hàm được gọi (3.1.5 trượt CI vì bài này)
+    dung = lambda f: type(inspect.unwrap(f)).__name__ != "function" or "mg_spans" in inspect.unwrap(f).__code__.co_names
+    assert R.mg_spans(pl) == [(100, 200)] and dung(ST.render_stills) and dung(R.composite), "ảnh tĩnh và phim khác luật phụ đề"
     (d / "phude.json").write_text(json.dumps(["tôi đi từ *ba trăm*", "lên năm nghìn rưỡi", "nhờ quy trình rõ"], ensure_ascii=False), encoding="utf-8")
     assert TR.phu_de_trung(pl, d) == []
     pl.mg2.append({"id": "lap", "kind": "custom", "start": 500, "end": 600, "html": '<div class="c0">tôi đi từ <b>ba trăm</b></div><div class="c1">lên năm nghìn rưỡi</div>'})
@@ -1080,6 +1310,7 @@ def _multilang():
     from thagent import fonts as FT, transcribe as TR, typography as TY
     from thagent.v2m import draw as D
     got = {}
+    old = os.environ.get("CCUT_LANG")               # đọc TRƯỚC: FT.set_language bên dưới cũng đổi biến này
     for lang in ("en", "zh"):
         wav = WORK / f"speech_{lang}.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(FIX / f"speech_{lang}.mp3"), "-ac", "1", "-ar", "16000", str(wav)], check=True)
@@ -1089,7 +1320,6 @@ def _multilang():
         FT.set_language(p, TR.LAST["language"])
         assert json.loads((p / "language.json").read_text())["language"] == lang
         got[lang] = len(ws)
-    old = os.environ.get("CCUT_LANG")
     try:
         for lang, text in (("zh", "房地产 价格 太高"), ("ar", "أسعار العقارات"), ("th", "ราคา บ้าน")):
             os.environ["CCUT_LANG"] = lang
@@ -1338,15 +1568,18 @@ def _v2m_mg():
     for fmt in ("9x16", "16x9"):
         K = Kit(P, fmt)
         D = K.T
-        s = K.scene(0, D / 2, "a", bg={"style": "spot", "color": "#FF8C28", "color2": "#2a1206"})
+        q = D / 4                                                    # mỗi cảnh ≤ 6 giây, một mẫu MG
+        s = K.scene(0, q, "a", bg={"style": "spot", "color": "#FF8C28", "color2": "#2a1206"})
         s.title("PHỞ BÒ", 0.1)
-        s.mg("chips", 1.0, 3.6, items=[{"icon": "3d:f-steaming-bowl", "text": "Nước dùng trong"}, {"icon": "3d:f-cut-of-meat", "text": "Ngọt vị xương"}],
-             at=[1.2, 2.4])
-        s.mg("compare", 3.7, D / 2 - 0.1, a={"value": "30k", "sub": "trước"}, b={"value": "45k", "sub": "nay"})
-        s2 = K.scene(D / 2, D, "b", bg={"style": "charcoal"})
-        s2.mg("money", D / 2 + 0.1, D - 0.1, value_from=30000, value_to=45000, decimals=0, unit="đ", title="Một tô phở bò", badge="6:00",
-              icon="3d:f-steaming-bowl")
-        s2.mg("checklist", D / 2 + 0.1, D - 0.1, title="ĐÚNG VỊ", items=["Rau thơm", "Bánh mềm"], at=[D / 2 + 1.5, D / 2 + 3])
+        s.mg("chips", 0.8, q - 0.1, items=[{"icon": "3d:f-steaming-bowl", "text": "Nước dùng trong"}, {"icon": "3d:f-cut-of-meat", "text": "Ngọt vị xương"}],
+             at=[0.9, 1.6])
+        s = K.scene(q, 2 * q, "b")
+        s.mg("compare", q + 0.1, 2 * q - 0.1, a={"value": "30k", "sub": "trước"}, b={"value": "45k", "sub": "nay"})
+        s = K.scene(2 * q, 3 * q, "c", bg={"style": "charcoal"})
+        s.mg("money", 2 * q + 0.1, 3 * q - 0.1, value_from=30000, value_to=45000, decimals=0, unit="đ", title="Một tô phở bò", badge="6:00",
+             icon="3d:f-steaming-bowl")
+        s = K.scene(3 * q, D, "d")
+        s.mg("checklist", 3 * q + 0.1, D - 0.1, title="ĐÚNG VỊ", items=["Rau thơm", "Bánh mềm"], at=[3 * q + 0.6, 3 * q + 1.5])
         K.save()
     shutil.copy2(P / "timeline_9x16.json", P / "timeline.json")
     (P / "y_tuong.md").write_text("Motif: tô phở bốc khói, chữ viết tay bảng giá quán.\n", encoding="utf-8")
@@ -1502,6 +1735,37 @@ def _rv_edit(P, hf=False):
                         {"role": "info", "text": "Kịch bản mẫu", "sub": "Ghi chú", "at": 7.3, "dur": 1.3, **hfx},
                         {"role": "stat", "value": 5000, "unit": "mAh", "label": "Pin", "at": 8.9, "dur": 1.3}]}]}
     return e
+
+
+@case("common", "Cụm chữ chung mọi skill: dòng nhỏ sát chữ chính, dấu không đè nhau, đủ dấu, không tràn bề rộng (Review, Voice to Motion, Text to Video)")
+def _cum_chu():
+    import numpy as np
+    from thagent import cum_chu as C, kho_nen as N
+    n = 0
+    for mau in list(N.MAU)[::9]:
+        for chinh, dan, phu, dv in (("Lợi nhuận kỹ nghệ ẩm thực", "giữ được", "suốt cả năm", ""), ("5.000", "Pin", "mỗi lần sạc", "mAh"), ("Mở hộp", "Công nghệ", "", ""), ("68%", "", "khách quay lại", "")):
+            for cỡ, rộng in ((150, 900), (110, 420)):
+                spr, m, c, hop = C.cum(chinh, dan, phu, cỡ, mau, rộng, dv)
+                assert m[2] - m[0] <= rộng * 1.04, f"{chinh}: rộng {m[2] - m[0]} > {rộng}"
+                h = {t: b for t, *b in hop}
+                ch = [b for t, *b in hop if t == "chinh"]
+                if dan:
+                    assert -0.35 * c < ch[0][1] - h["dan"][3] < c * .2, f"{chinh}: dòng trên cách {ch[0][1] - h['dan'][3]} px (cỡ {c})"
+                if phu:
+                    assert -0.35 * c < h["phu"][1] - ch[-1][3] < c * .2, f"{chinh}: dòng dưới cách {h['phu'][1] - ch[-1][3]} px (cỡ {c})"
+                a = spr[..., 3]
+                assert max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()) < .25, f"{chinh}: chữ bị cắt ở mép ảnh"
+                n += 1
+    a, b = C.cum("5.000", "Pin", "", 130, "gold", 900, "mAh")[1], C.cum("1.234", "Pin", "", 130, "gold", 900, "mAh", "5.000")[1]
+    assert a == b, f"số chạy làm xô bố cục: {a} {b}"
+    from thagent.v2m import looks as LK
+    cu = os.environ.get("CCUT_FONT")
+    try:
+        os.environ["CCUT_FONT"] = str(LK.font_file(LK.MINIMAL[0]))
+        assert "Anton" in str(C._phong("display", 90).path), f"giao diện mặc định của Voice to Motion làm mất phông chung: {C._phong('display', 90).path} · {os.environ.get('CCUT_LANG')} · {C._rieng()}"
+    finally:
+        os.environ.pop("CCUT_FONT", None) if cu is None else os.environ.update(CCUT_FONT=cu)
+    return f"{n} cụm"
 
 
 @case("review", "inventory → media → words → takes → frames → motion → hands → track → joins → fixjoins → clean → keyinfo → check → stills → render 2 tỷ lệ")

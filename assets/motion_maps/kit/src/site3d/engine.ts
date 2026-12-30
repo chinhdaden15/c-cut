@@ -1,3 +1,4 @@
+import { rongMay } from "../kit/khung";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -504,7 +505,7 @@ export class SiteEngine {
   }
 
   render(s: SiteState) {
-    const U = this.U, k3 = s.k3; applyCam3(this.cam, s.cam, s.w, s.h); U.uT.value = s.t; U.uK3.value = k3; U.uCtx.value = s.ctx; U.uDim.value = s.dim ?? 1;
+    const U = this.U, k3 = s.k3; applyCam3(this.cam, s.cam, s.w, s.h); rongMay(this.cam); U.uT.value = s.t; U.uK3.value = k3; U.uCtx.value = s.ctx; U.uDim.value = s.dim ?? 1;
     // --- ánh sáng theo giờ
     const K = this.look, td = s.tod, C = (a: string, b: string, c: string) => { const o = new THREE.Color(a), m = new THREE.Color(b), n = new THREE.Color(c); return td < 0.5 ? o.lerp(m, sm(0.05, 0.5, td)) : m.lerp(n, sm(0.5, 0.95, td)); };
     U.uZen.value.copy(C(K.sky.d[0], K.sky.e[0], K.sky.n[0])); U.uHor.value.copy(C(K.sky.d[1], K.sky.e[1], K.sky.n[1])).multiplyScalar(1 + 0.35 * sm(0.15, 0.5, td) * (1 - sm(0.55, 0.9, td))); U.uSunC.value.copy(C(K.sky.d[2], K.sky.e[2], K.sky.n[2])); const night = sm(0.55, 0.92, td); U.uNight.value = night; U.uEve.value = sm(0.15, 0.5, td) * (1 - night); U.uLit.value = sm(0.4, 0.95, td) * 0.5;

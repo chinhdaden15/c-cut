@@ -27,7 +27,7 @@ App kiểm (`qa.engagement`, lỗi chặn xuất). Các mục đánh dấu **[ap
 | đăng TikTok/YouTube, mạng xã hội, dọc + ngang, lượt xem | điện thoại (tim bay, view chạy) + laptop | `s.mg("devices", t0, image=…, labels=[…], views=…, at=[…])` |
 | A biến thành B, quy trình đầu vào → xử lý → kết quả | dây chuyền: nút vào → máy xử lý (vòng quay) → nút ra, hạt sáng chảy | `s.mg("pipeline", t0, input={"wave":True,"label":…}, engine={"logo":…}, output={…}, at=[…])` |
 | câu khẳng định, lợi ích, câu chốt, hook | chữ động toàn khung, từng cụm đập vào theo lời | `s.mg("kinetic", t0, lines=[{"text":…,"at":t,"hl":"TỪ"}])` (mỗi dòng ≤ 12 ký tự khung dọc) |
-| người, vật, nơi chốn, thao tác cụ thể | **b-roll thật** phủ khung + chữ khoá đè | `brollsearch` → `broll … mixkit:<mã>` → `s.photo_bg(…mp4, dim=0.35–0.5)` |
+| người, vật, nơi chốn, thao tác cụ thể | **b-roll thật** phủ khung + chữ khoá đè | `brollsearch` → `broll … mixkit:<mã>` → `s.photo_bg(…mp4)` (không phủ tối, app tự làm dịu nền sau chữ) |
 
 - `at` trong `s.mg` là GIÂY VOICE (`K.find("từ")`), kit tự đổi. Cảnh `mapdraw`/`kinetic` có chữ trùng lời → `s.captions = False`.
 - Không lặp một mẫu hoạt hình 2 cảnh liền. Xen kẽ: b-roll → hoạt hình → b-roll → chữ động…
@@ -43,7 +43,7 @@ App kiểm (`qa.engagement`, lỗi chặn xuất). Các mục đánh dấu **[ap
 - **[app kiểm]** Không có 3 cảnh liền nhau cùng một kiểu hình. Luân phiên các kiểu sau:
   | Kiểu | Dùng khi | Gọi |
   |---|---|---|
-  | B-roll phủ khung + chữ khoá đè | vật/cảnh cụ thể, người dùng, thao tác | `s.photo_bg("assets_web/v_x.mp4", dim=0.35)` + `s.keyword` |
+  | B-roll phủ khung + chữ khoá đè | vật/cảnh cụ thể, người dùng, thao tác | `s.photo_bg("assets_web/v_x.mp4")` + `s.keyword` |
   | Cảnh hoạt hình đúng lời | bản đồ, công nghệ, gõ lệnh, thiết bị, quy trình | `s.mg("mapdraw"\|"tech"\|"prompt"\|"devices"\|"pipeline")` (mục 2b) |
   | Chữ động toàn khung (kinetic) | câu khẳng định, lợi ích | `s.mg("kinetic", lines=[…])` hoặc `s.title(..., size="xl", hl=...)` |
   | Số khổng lồ | con số, thời gian, giá | `s.stat` / `s.mg("money" \| "chart")` |

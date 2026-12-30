@@ -232,7 +232,7 @@ def validate(pdir: Path) -> list[tuple[str, str]]:
                            for o in tl.objs.values() if o["type"] in ("image", "video") and o.get("_scene") == sc["id"] and "assets_web/" in str(o.get("src", ""))]
                           + [{"file": Path(f).name, "label": "", "real": True} for o in tl.objs.values()           # m_portrait: chân dung thật
                              if o["type"] == "hf" and o.get("_scene") == sc["id"] for f in o.get("_photos") or [] if "assets_web" in str(f)],
-                "text": " · ".join(str(o.get("text", "")) for o in tl.objs.values() if o["type"] == "text" and o.get("_scene") == sc["id"]
+                "text": " · ".join(str(o.get("text", "")) for o in tl.objs.values() if o["type"] in ("text", "cum") and o.get("_scene") == sc["id"]
                                  and o.get("role") != "caption")}       # phụ đề = lời nói (đã kiểm qua mốc từ), không phải chữ trên hình
                for sc in tl.scenes]
         out += E.check(pdir, ws, scs, lambda im: im["real"])
@@ -257,7 +257,7 @@ def validate(pdir: Path) -> list[tuple[str, str]]:
             out.append(("error", f"{o['id']}: parent {o['parent']} không có"))
         if o["type"] == "video" and not Path(tl.path(o["src"])).is_file():
             out.append(("error", f"{o['id']}: không có clip {o['src']}"))
-        if o["type"] not in ("text", "rect", "circle", "image", "video", "icon", "line", "list", "counter", "progress", "bars", "quote", "map", "region", "geo", "geoline", "routelabel", "callout", "figure", "pulse", "flow", "stack", "halo", "hf", "basemap"):
+        if o["type"] not in ("text", "cum", "rect", "circle", "image", "video", "icon", "line", "list", "counter", "progress", "bars", "quote", "map", "region", "geo", "geoline", "routelabel", "callout", "figure", "pulse", "flow", "stack", "halo", "hf", "basemap"):
             out.append(("error", f"{o['id']}: loại {o['type']} chưa hỗ trợ"))
         if o["type"] == "hf":                     # lớp HyperFrames (công cụ dựng chung) — spec hợp lệ + công cụ sẵn sàng
             from ..capabilities import status
@@ -276,11 +276,16 @@ def safe_area(tl: R.Timeline) -> list[str]:
     warns = []
     Rr = R.Renderer(tl)
     for oid, o in tl.objs.items():
-        if o["type"] not in ("text", "counter"):
+        if o["type"] not in ("text", "counter", "cum"):
             continue
         v0, v1 = o["_vis"]
         t = min((v0 + v1) / 2, tl.duration - 0.01)
         p = Rr.world(oid, t)
+        if o["type"] == "cum":                       # đo bằng chính hàm vẽ
+            x0, y0, x1, y1 = Rr.hop_cum(p)
+            if x0 < tl.safe[0] - 2 or x1 > tl.safe[2] + 2 or y0 < tl.safe[1] - 2 or y1 > tl.safe[3] + 2:
+                warns.append(f"{oid} “{str(p.get('main') or p.get('dich'))[:24]}” @ {t:.1f}s ra ngoài vùng an toàn ({int(x0)},{int(y0)})–({int(x1)},{int(y1)})")
+            continue
         cam = R.camera_at(tl, t)
         sx, sy = (p.get("x", tl.W / 2), p.get("y", tl.H / 2)) if p.get("space") == "screen" else R.world_to_screen(tl, cam, p.get("x", tl.W / 2), p.get("y", tl.H / 2))
         sc = p["scale"] * (1 if (p.get("space") == "screen" or p.get("fixed")) else cam[2])
@@ -334,6 +339,16 @@ def _soat(pdir: Path, deep: bool = True, progress=print) -> list[tuple[str, str]
         return issues
     if deep and not err(issues):
         issues += R.check_hf(tl, lambda m: _tien_do(pdir, f"Đang soát cảnh hoạt hình {m.split()[-1]}"))
+        from .. import soat_khoi as SK                   # khối đè / dính nhau (đo mọi lớp HyperFrames trong một trình duyệt)
+        if not SK.du_an_cu(pdir):
+            ds = []
+            for oid, o in tl.objs.items():
+                if o["type"] == "hf":
+                    sp = R.hf_spec(tl, o)
+                    s0 = float(o["_vis"][0])                  # lớp này là thứ DUY NHẤT trên hình lúc đầu cảnh → 0,7 giây đầu không được trống
+                    mot = not any(q is not o and q.get("role") not in ("caption", "source") and q["_vis"][0] <= s0 + SK.DAU < q["_vis"][1] for q in tl.objs.values())
+                    ds.append((f"cảnh hoạt hình {oid}", sp, SK.moc(float(sp["duration"]), dau=mot)))
+            issues += SK.kiem(ds, tl.base / "soat_khoi_tam")
     return issues
 
 
@@ -592,7 +607,7 @@ def revise(pdir, spec):
             if op["op"] == "text_scale":
                 evs = {e["object_id"]: e for e in sc.get("events", []) if e["action"] == "reveal"}
                 for o in sc.get("objects", []):
-                    if o["type"] in ("text", "counter", "list", "quote"):
+                    if o["type"] in ("text", "counter", "cum", "list", "quote"):
                         ts = evs[o["id"]]["start_s"] if o["id"] in evs else sc["start_s"]
                         te = sc["end_s"]
                         if ts < t1 and te > t0:

@@ -350,12 +350,24 @@ class _B:
         if L.get("css"):
             self.css.append(L["css"])
         self.anim(dict(L, enter=L.get("enter") or {"type": "none", "dur": 0}), sel, S, E)
+        if L.get("id") != "mg" and not re.match(r"bk\d", str(L.get("id") or "")) and "background-clip" in str(L.get("html", "")) + str(L.get("css") or ""):
+            self.js.append(f'(function(sel){{{NOI_DAU}}})("{sel}");')      # lớp Claude tự viết thẳng (mẫu của app đã chừa sẵn; custom tự gọi)
         if L.get("js"):
             self.js.append(f'(function(sel,S,D){{{L["js"]}}})("{sel}",{S:.3f},{E - S:.3f});')
 
 
 _TO_CHU = re.compile(r"(\{[^{}]*?background-clip: ?text[^{}]*?)\}|(style=\"[^\"]*?background-clip: ?text[^\"]*?)\"", re.S)
 _CHUA = "padding-top:.36em;margin-top:-.36em;padding-bottom:.32em;margin-bottom:-.32em"
+
+
+# cảnh Claude tự viết: chữ tô chuyển sắc (background-clip:text) chỉ hiện trong hộp của nó. Hộp nào còn thấp (đã tự đặt padding / margin / line-height nên
+# compose.chua_dau không đụng) → nới lên / xuống cho đủ chỗ dấu ngã, hỏi, nặng, bù bằng lề âm và đo lại để chữ không xê dịch.
+NOI_DAU = ("document.querySelectorAll(sel+' *').forEach(e=>{const c=getComputedStyle(e);if((c.webkitBackgroundClip||c.backgroundClip)!='text'||!e.textContent.trim())return;"
+           "const N=x=>parseFloat(x)||0;let f=N(c.fontSize),l=N(c.lineHeight);e.querySelectorAll('*').forEach(x=>{const s=getComputedStyle(x),g=N(s.fontSize);if(g>f&&x.textContent.trim()){f=g;l=N(s.lineHeight)}});"
+           "l=l||f*1.2;const pt=N(c.paddingTop),pb=N(c.paddingBottom),h=(l-f)/2,a=Math.max(0,.4*f-pt-h),b=Math.max(0,.34*f-pb-h);if(a+b<1)return;"
+           "const R=()=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect().top},y=R(),H0=e.offsetHeight,mt=N(c.marginTop),mb=N(c.marginBottom),k=c.display=='inline';"
+           "e.style.paddingTop=pt+a+'px';e.style.paddingBottom=pb+b+'px';if(k)return;e.style.marginTop=mt-a+'px';e.style.marginBottom=mb-b+'px';"
+           "if(e.offsetHeight<H0+a+b-1)e.style.height=H0+a+b+'px';const d=R()-y;if(Math.abs(d)>.5)e.style.marginTop=mt-a-d+'px'});")
 
 
 def chua_dau(doc: str) -> str:

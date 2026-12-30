@@ -1,9 +1,10 @@
 import { useThree } from "@react-three/fiber";
 import { ThreeCanvas } from "@remotion/three";
 import React, { useEffect, useMemo, useState } from "react";
-import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
+import { getInputProps, cancelRender, continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
-import { applyCam, CamState, H, W } from "./geo";
+import { applyCam, CamState } from "./geo";
+import { CH, CW, rongMay } from "./khung";
 
 export type Plate = { file: string; x0: number; y0: number; x1: number; y1: number; layer: string };
 const ORDER: Record<string, number> = { base: -1, wide: 0, city: 0.5, mid: 1, near: 1.5, lot: 2, fine: 3 };
@@ -33,10 +34,12 @@ const featherMask = (() => {
 })();
 
 /** tải mọi tấm ảnh vệ tinh trước khi dựng khung */
+const SOAT = !!(getInputProps() as { soat?: boolean }).soat;      // đang đo khối (render.py --soat): không cần nền bản đồ, bỏ qua cho nhanh
 export const usePlateTextures = (plates: Plate[]) => {
   const [tex, setTex] = useState<THREE.Texture[] | null>(null);
   const [handle] = useState(() => delayRender("Tải ảnh vệ tinh"));
   useEffect(() => {
+    if (SOAT) { setTex([]); continueRender(handle); return; }
     const loader = new THREE.TextureLoader();
     Promise.all(plates.map((p) => loader.loadAsync(staticFile(p.file)).catch(() => { throw new Error(`Thiếu ảnh vệ tinh public/${p.file} — tải bằng tools/plate.py (xem SKILL.md §4)`); }))).then((ts) => {
       ts.forEach((t) => {
@@ -56,10 +59,11 @@ export const usePlateTextures = (plates: Plate[]) => {
 const CamSync: React.FC<{ s: CamState }> = ({ s }) => {
   const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera;
   applyCam(camera, s);
+  rongMay(camera);
   return null;
 };
 
-export const MapStage: React.FC<{ cam: CamState; plates: Plate[]; textures: THREE.Texture[]; tint: string }> = ({ cam, plates, textures, tint }) => {
+const MapStage3: React.FC<{ cam: CamState; plates: Plate[]; textures: THREE.Texture[]; tint: string }> = ({ cam, plates, textures, tint }) => {
   const meshes = useMemo(
     () =>
       plates.map((p, i) => ({
@@ -74,7 +78,7 @@ export const MapStage: React.FC<{ cam: CamState; plates: Plate[]; textures: THRE
     [plates],
   );
   return (
-    <ThreeCanvas width={W} height={H} style={{ position: "absolute", inset: 0 }} gl={{ antialias: true, alpha: true }} camera={{ fov: 30 }}>
+    <ThreeCanvas width={CW} height={CH} style={{ position: "absolute", inset: 0 }} gl={{ antialias: true, alpha: true }} camera={{ fov: 30 }}>
       <CamSync s={cam} />
       {meshes.map(({ p, i, w, h, cx, cy, feather }) => (
         <mesh key={p.file} position={[cx, 0, -cy]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={ORDER[p.layer]}>
@@ -88,7 +92,7 @@ export const MapStage: React.FC<{ cam: CamState; plates: Plate[]; textures: THRE
 
 /** lớp vật thể 3D (toà nhà…) vẽ TRÊN lớp hiệu ứng mặt đất, cùng camera với bản đồ */
 export const ObjectStage: React.FC<{ cam: CamState; children?: React.ReactNode }> = ({ cam, children }) => (
-  <ThreeCanvas width={W} height={H} style={{ position: "absolute", inset: 0 }} gl={{ antialias: true, alpha: true }} camera={{ fov: 30 }}>
+  <ThreeCanvas width={CW} height={CH} style={{ position: "absolute", inset: 0 }} gl={{ antialias: true, alpha: true }} camera={{ fov: 30 }}>
     <CamSync s={cam} />
     <ambientLight intensity={0.75} />
     <hemisphereLight args={["#cfe3ff", "#2b3140", 0.7]} />
@@ -96,3 +100,5 @@ export const ObjectStage: React.FC<{ cam: CamState; children?: React.ReactNode }
     {children}
   </ThreeCanvas>
 );
+
+export const MapStage: typeof MapStage3 = (p) => (SOAT ? null : <MapStage3 {...p} />);

@@ -63,6 +63,7 @@ def vung(shape: str, corner: str | None, ngang: bool) -> tuple[float, float, flo
         x0, x1 = 1920 - x1, 1920 - x0
     return x0, y0, x1, y1
 _FACE: dict = {}
+_DUONG: dict = {}          # (start, end) của ô → vị trí mặt từng frame
 _BG: dict = {}
 EASE_F = 10
 
@@ -141,9 +142,35 @@ def _round_mask(w: int, h: int, r: int) -> np.ndarray:
     return cv2.GaussianBlur(m, (0, 0), 1.0)
 
 
+def _duong_mat(fr: list, fps: float, ti_le: float):
+    """[cx, cy, bề rộng vùng lấy] cho TỪNG frame của một ô: mỗi cảnh quay (chỗ cắt trong clip) canh riêng theo mặt; trong một cảnh thì đứng yên,
+    chỉ khi người đi lại xa mới trôi êm theo mặt. Trước đây lấy một vị trí chung cho cả ô → cảnh sau bị cắt mất mặt. None: không có mặt nào."""
+    ok = [i for i, x in enumerate(fr) if x.get("mat")]
+    if len(ok) < 3:
+        return None
+    v = np.array([[m[0] + m[2] / 2, m[1] + m[3] / 2, m[3]] for m in (fr[i]["mat"] for i in ok)], float)
+    p = np.pad(v, ((2, 2), (0, 0)), mode="edge")
+    v = np.stack([np.median(p[i:i + 5], axis=0) for i in range(len(v))])                     # bỏ khung nhận mặt sai lẻ tẻ
+    cat = [0] + [i for i in range(1, len(v)) if max(abs(v[i, 0] - v[i - 1, 0]), abs(v[i, 1] - v[i - 1, 1])) > .035 * max(1, ok[i] - ok[i - 1]) ** .5
+                 or max(v[i, 2], v[i - 1, 2]) > 1.25 * min(v[i, 2], v[i - 1, 2])] + [len(v)]
+    out = np.zeros((len(fr), 3), np.float32)
+    for n, (a, b) in enumerate(zip(cat, cat[1:])):
+        t0, t1 = (0 if n == 0 else ok[a]), (len(fr) if n == len(cat) - 2 else ok[b])
+        q, h = v[a:b], float(np.median(v[a:b, 2]))
+        g = np.median(q, axis=0)
+        x, y = np.full(t1 - t0, g[0]), np.full(t1 - t0, g[1])
+        if max(np.ptp(np.percentile(q[:, 0], (3, 97))) * ti_le, np.ptp(np.percentile(q[:, 1], (3, 97)))) > .8 * h:      # đi lại xa hơn gần một khuôn mặt → theo mặt
+            s = max(3, int(.35 * fps))
+            k = np.exp(-.5 * (np.arange(-3 * s, 3 * s + 1) / s) ** 2); k /= k.sum()
+            t = np.arange(t0, t1)
+            x, y = (np.convolve(np.pad(np.interp(t, np.array(ok[a:b]), q[:, j]), 3 * s, mode="edge"), k, "valid") for j in (0, 1))
+        out[t0:t1, 0], out[t0:t1, 1], out[t0:t1, 2] = x, y + .18 * h, min(.95, h * 2.6 / ti_le)
+    return out
+
+
 def set_anchors(plan, anchors_tl):
     """mặt người nói trong từng khung pip (tự canh ô vuông / tròn quanh mặt khi plan không ghi src)."""
-    _FACE.clear()
+    _FACE.clear(); _DUONG.clear()
     for L in getattr(plan, "layouts", None) or []:
         if L.get("kind") != "pip" or L.get("src"):
             continue
@@ -156,6 +183,9 @@ def set_anchors(plan, anchors_tl):
             if L.get("tu_dong") and L.get("shape") == "rong" and plan.height > plan.width and fh * plan.height * 2.0 > plan.width * 0.6:
                 L["shape"] = "giua"                                  # mặt to trong khung: ô ngang sẽ cắt mất tóc / cằm → ô vuông (cùng vùng đồ hoạ)
             _FACE[(a, b)] = [cx, fb - fh * 0.42, min(0.95, fh * 2.6 * plan.height / max(1, plan.width))]
+            d = _duong_mat(anchors_tl[a:b], plan.fps, plan.width / max(1, plan.height)) if L.get("can") or L.get("kk") else None    # chỉ dự án mới; dự án cũ giữ cách cắt đã chốt
+            if d is not None:
+                _DUONG[(a, b)] = d
 
 
 def _grain(H: int, W: int, f: int) -> np.ndarray:
@@ -285,7 +315,7 @@ def noi_dau(shape: str, dau, W: int, H: int):
     return ((x - tx) / s, (y - ty) / s, bw / s, bh / s), (x, y, bw, bh), (dinh, g - nua, g + nua, y)
 
 
-def _o_dich(L, W: int, H: int):
+def _o_dich(L, W: int, H: int, f: int | None = None):
     """→ (vùng nguồn quanh mặt, ô đích, bo góc) của một ô người nói, px."""
     ngang = W > H
     sx = min(W, H) / 1080
@@ -303,7 +333,10 @@ def _o_dich(L, W: int, H: int):
         a, b = KK.CO[kc] if shape not in ("ngang_duoi", "doc") else (1.0, 1.0)
         x, y, bw0, bh0 = x + bw0 * (1 - a) / 2, y + bh0 * (1 - b) / 2, bw0 * a, bh0 * b
         rad = 2 * sx if kv in ("vuong", "ngoac") else 96 * sx if kv == "bo_to" else rad
-    cx, cy, cs = L.get("src") or _FACE.get((int(L["start"]), int(L["end"]))) or [0.5, 0.3, 0.62]
+    kh = (int(L["start"]), int(L["end"]))
+    cx, cy, cs = L.get("src") or _FACE.get(kh) or [0.5, 0.3, 0.62]
+    if f is not None and not L.get("src") and kh in _DUONG:
+        cx, cy, cs = (float(q) for q in _DUONG[kh][min(max(f - kh[0], 0), len(_DUONG[kh]) - 1)])
     asp = bh0 / bw0                                                 # cao / rộng của ô đích
     cw = cs * W * (1.55 if shape in ("landscape", "rong", "ngang_duoi") else 1.18 if shape in ("giua", "square") else 1.0)   # ngang: lấy rộng hơn (thấy cả không gian quanh người)
     if ngang:
@@ -319,11 +352,11 @@ def _pip(L, k: float, f: int, base: np.ndarray, alpha: np.ndarray, truoc=None):
     """truoc: ô liền trước (sát nhau) → trượt từ ô đó sang ô này trong TRUOT frame đầu."""
     H, W = base.shape[:2]
     ngang, sx = W > H, min(W, H) / 1080
-    c1, d1, rad = _o_dich(L, W, H)
+    c1, d1, rad = _o_dich(L, W, H, f)
     m = 1.0
     if truoc is not None:
         m = _truot(L, f)
-        c9, d9, r9 = _o_dich(truoc, W, H)
+        c9, d9, r9 = _o_dich(truoc, W, H, f)
         c1, d1, rad = c9 + (c1 - c9) * m, d9 + (d1 - d9) * m, r9 + (rad - r9) * m
         c1[3] = c1[2] * d1[3] / d1[2]                                # giữ đúng tỉ lệ hình suốt lúc trượt
         c1[1] = min(max(float(c1[1]), 0.0), H - float(c1[3]))

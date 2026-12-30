@@ -91,7 +91,7 @@ def timeline_anchors(plan: Plan, anchors_src: list[dict]) -> list[dict]:
         if anchors_src[min(i, len(anchors_src) - 1)].get("obj"):     # vùng vật đang cầm (callouts.attach_objects)
             a = {**a, "obj": anchors_src[min(i, len(anchors_src) - 1)]["obj"]}
         if anchors_src[min(i, len(anchors_src) - 1)].get("face"):      # khung có mặt người nói thật (không phải nội suy qua b-roll)
-            a = {**a, "has_face": True}
+            a = {**a, "has_face": True, "mat": anchors_src[min(i, len(anchors_src) - 1)]["face"]}
         out.append(a)
     return out
 

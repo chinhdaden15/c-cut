@@ -130,11 +130,18 @@ def check(edit: dict, pdir) -> list[tuple[str, str]]:
         else:
             out.append(("warn", "HyperFrames chưa sẵn sàng — nhãn/spotlight/bảng dùng bộ vẽ hiện có của Review"))
         return out
+    ds = []
     for fmt in edit.get("formats", ["9x16", "16x9"]):
-        for sp, it in specs(edit, pdir, fmt):
+        for i, (sp, it) in enumerate(specs(edit, pdir, fmt)):
             s = S.normalize(sp)
-            for lv, m in S.validate(s):
+            loi = S.validate(s)
+            for lv, m in loi:
                 out.append((lv, f"[{fmt}] HyperFrames {it['seg']} ({it['role']}): {m}"))
+            if not any(lv == "error" for lv, _ in loi):
+                ds.append((f"[{fmt}] {it['seg']} lớp {i + 1} ({it['role']})", sp, float(sp["duration"])))
+    from .. import soat_khoi as SK                     # khối đè / dính nhau trong từng lớp
+    if ds and not SK.du_an_cu(pdir):
+        out += SK.kiem([(t, sp, SK.moc(D)) for t, sp, D in ds], Path(pdir) / "review" / "soat_khoi_tam")
     return out
 
 

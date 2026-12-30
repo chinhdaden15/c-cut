@@ -6,7 +6,8 @@ const HAVE = new Set(getStaticFiles().map((f) => f.name));
 import D from "./pr2.json";
 import TT from "./pr2_t.json";
 import { CamKey, H, Pt, W, camAt, makeProjector, measure, pathOf, subPath } from "./kit/geo";
-import { MapStage, Plate, usePlateTextures } from "./kit/MapStage";
+import { Plate, usePlateTextures } from "./kit/MapStage";
+import { NenVeTinh } from "./kit/nen";
 import { MapLabel } from "./kit/callout";
 import { CanhMG, NenMap } from "./kit/chuyen";
 import { GlassPops, PinPhoto } from "./kit/popup";
@@ -393,9 +394,7 @@ export const PrMap: React.FC = () => {
       {/* lớp bản đồ + tiêu đề + thẻ: lùi dần vào trong khi cảnh MG lên (không loé, không cắt thẳng) */}
       <NenMap t={t} mg={Object.values(SEG) as [number, number][]}>
       <AbsoluteFill>
-        {textures ? <AbsoluteFill style={{ filter: `saturate(${0.85 - 0.4 * mapFx}) brightness(${1.02 - 0.16 * mapFx}) contrast(${1.08 + 0.04 * mapFx})` }}><MapStage cam={cam} plates={plates} textures={textures} tint="#c6cdd9" /></AbsoluteFill> : null}
-        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(4,7,18,0.92) 0%, rgba(4,7,18,0.35) 24%, rgba(4,7,18,0) 36%, rgba(4,7,18,0) 62%, rgba(4,7,18,0.85) 100%)" }} />
-        <AbsoluteFill style={{ background: "radial-gradient(ellipse 80% 60% at 50% 48%, rgba(0,0,0,0) 45%, rgba(2,4,12,0.6) 100%)" }} />
+        <NenVeTinh cam={cam} plates={plates} textures={textures} mo={mapFx} />
         <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
           <defs>
             <filter id="b8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" /></filter>

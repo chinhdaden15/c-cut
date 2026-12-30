@@ -315,7 +315,7 @@ def _two_tier(g: TextGroup) -> TextGroup:
     cx_b = b.dx + _align_offset(g, wb)                     # tâm sprite chữ chính (so với neo nhóm)
     top_b = b.dy - hb / 2 + yb0
     mid_b = cx_b - wb / 2 + (xb0 + xb1) / 2
-    lead = lead.model_copy(update=dict(dy=top_b - b.size * 0.13 - (yl1 - hl / 2),
+    lead = lead.model_copy(update=dict(dy=top_b - lead.size * 0.24 - (yl1 - hl / 2),
                                        dx=mid_b - (xl0 + xl1) / 2 + wl / 2 - _align_offset(g, wl)))
     return g.model_copy(update=dict(spans=[lead, b]))
 

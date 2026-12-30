@@ -156,7 +156,11 @@ def check(tl) -> list[tuple[str, str]]:
     pills = sum(1 for o in kws if (o.get("kstyle") or "pill") == "pill")
     if pills > PILL_MAX:
         out.append(("error", f"viên chữ vàng (pill) {pills} lần — tối đa {PILL_MAX}; để kit tự đổi kiểu chữ nhấn"))
-    kinds = [o.get("kind") for o in objs if o["type"] == "hf" and o.get("kind") not in (None, "baked")]
+    kinds = [o.get("kind") for o in objs if o["type"] == "hf" and o.get("kind") not in (None, "baked") and not o.get("_chi_chu")]
+    for o in objs:
+        if o.get("_chi_chu"):
+            out.append(("error", f"{o.get('_scene')}: cảnh s.mg(\"custom\") chỉ có chữ — chữ rời, thưa và khác kiểu cả phim. Đổi sang s.mg(\"m_words\") (cụm chữ theo lời), "
+                                 "s.mg(\"m_title\") hoặc s.mg(\"m_number\"); custom chỉ dành cho cảnh có HÌNH vẽ / vật ẩn dụ"))
     if tl.duration > 40:
         fresh = sum(1 for k in kinds if k in FRESH)
         if fresh < 3:
@@ -164,9 +168,11 @@ def check(tl) -> list[tuple[str, str]]:
                                  "ý tưởng riêng của kịch bản, không ráp toàn mẫu có sẵn"))
     base = getattr(tl, "base", None)
     if base is not None and kinds:
-        mine = set(k for k in kinds if k not in FRESH)
+        from .. import kho_kieu as KK
+        bo = FRESH | ({"m_words", "m_title", "m_number"} if KK.du_an_moi(base) else set())      # cảnh chữ của video mới: kiểu dáng đã đổi theo kho, dùng lại không phải lặp mẫu
+        mine = set(k for k in kinds if k not in bo)
         for h in recent(base, 3):
-            th = set(k for k in h.get("kinds", []) if k not in FRESH)
+            th = set(k for k in h.get("kinds", []) if k not in bo)
             if len(mine) >= 3 and th and len(mine & th) / len(mine) >= 0.75:
                 out.append(("error", f"bộ mẫu MG ({', '.join(sorted(mine))}) trùng ≥ 75% với một video gần đây ({', '.join(sorted(mine & th))}) — "
                                      "đổi xương sống hình: mẫu khác, cảnh custom theo motif riêng"))

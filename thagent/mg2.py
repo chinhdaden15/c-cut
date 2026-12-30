@@ -354,7 +354,7 @@ if(q('.ic'))tl.from(q('.ic'),{scale:0,rotation:20,duration:.5,ease:'back.out(2)'
 
 
 def _t_iconrow(sc, V, tone, face=None):
-    ics = (sc.get("icons") or [])[:5]
+    ics = (sc.get("icons") or [x.get("icon") if isinstance(x, dict) else x for x in sc.get("items") or []])[:5]
     n = len(ics)
     W = 1080 if V else 1920
     cxs = [W / 2 + (i - (n - 1) / 2) * (210 if V else 200) for i in range(n)]
@@ -422,7 +422,7 @@ def _t_checklist(sc, V, tone):
     tk = icon_uri("3d:tick")
     rows = "".join(f"""<div class="r r{i}" style="display:flex;align-items:center;gap:{_px(26)};margin:{_px(30)} 0">
 <div style="position:relative;flex:none;width:{_px(84)};height:{_px(84)};border-radius:{_px(22)};border:3px solid rgba(255,255,255,.35)">
-<img class="tk tk{i}" src="{tk}" style="position:absolute;width:150%;left:-20%;top:-35%"></div>
+<img class="tk tk{i}" src="{tk}" style="position:absolute;width:112%;left:-4%;top:-14%"></div>
 <div style="font-weight:800;font-size:{_px(fit(t if isinstance(t, str) else t.get('text'), 52, 26 if V else 30))}">{E(t if isinstance(t, str) else t.get('text'))}</div></div>""" for i, t in enumerate(items))
     html = f"""<div class=card style="left:calc(50% - {w/2}px*var(--s));top:calc(50% - {h/2}px*var(--s));width:{_px(w)};height:{_px(h)};padding:{_px(50)} {_px(60)};box-sizing:border-box">
 <div class="t1 {tone}" style="font-size:{_px(fit(sc.get('title'), 78, 18 if V else 22))};margin-bottom:{_px(10)}">{E(sc.get('title', ''))}</div>{rows}</div>"""
@@ -435,6 +435,9 @@ def _t_checklist(sc, V, tone):
 def _chua_dau(x: str) -> str:
     from .hyper.compose import chua_dau
     return chua_dau(x)
+
+
+from .hyper.compose import NOI_DAU  # noqa: E402 — nới hộp chữ cho cảnh Claude tự viết
 
 
 def _t_custom(sc, V, tone):
@@ -611,7 +614,7 @@ def _layer(sc: dict, W: int, H: int, D: float, face=None, fps: float = 30) -> di
             + (f'<div class=bg style="{bgcss}"></div>' if bgcss else "")
             + ('<div class=grain></div><div class=vig></div>' if bgcss and bg != "cream" else "")
             + f'<div class=content style="position:absolute;inset:0">{html}</div></div>')
-    pre = "const q=s=>document.querySelector(sel+' '+s);"
+    pre = "const q=s=>document.querySelector(sel+' '+s);" + (NOI_DAU if sc["kind"] == "custom" else "")
     if sc.get("box"):                    # căn + co cả cụm nội dung vào vùng (Voice to Motion: vùng minh hoạ của khung, không có người)
         bx0, by0, bx1, by1 = [float(v) for v in sc["box"]]
         if sc.get("_canh"):              # Talking Head, cạnh ô người nói: đo ĐÚNG phần nhìn thấy (khối trải hết bề ngang / quầng sáng không tính) rồi phóng cho đầy vùng

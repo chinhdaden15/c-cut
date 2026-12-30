@@ -4,6 +4,7 @@
   m3d.py kiem video.json                soát lỗi (ĐẠT mới được chụp / dựng)
   m3d.py xem video.json xem.jpg [--giay 1,5.5]   chụp ảnh tĩnh ghép một tờ → MỞ RA XEM
   m3d.py chot video.json [--giong voice.wav]     TRONG APP: soát + chép vào src/video3d.json + tiếng hiệu ứng trộn giọng → <pdir>/voice_sfx.wav + ghi lịch sử
+  m3d.py chot video.json --clip         đoạn 3D ngắn chèn vào Talking Head (không giọng, không tiếng riêng)
   m3d.py dung video.json ra.mp4 [--giong giong.wav]   NGOÀI APP: dựng cả video (trong app thì app tự xuất)"""
 import sys, subprocess, pathlib, os, json, math, shutil, tempfile
 T=pathlib.Path(__file__).resolve().parent; L={'chon':'chon_kieu.py','kiem':'kiem_3d.py','xem':'xem_3d.py','dung':'dung_3d.py','tieng':'am_3d.py'}
@@ -32,10 +33,12 @@ if c=='du_lieu':
 
 if c=='chot':          # trong app: chuẩn bị đủ để app tự xuất composition Khu3D
     import argparse
-    a=argparse.ArgumentParser(); a.add_argument('cmd'); a.add_argument('video'); a.add_argument('--giong'); a=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('cmd'); a.add_argument('video'); a.add_argument('--giong'); a.add_argument('--clip',action='store_true'); a=a.parse_args()
     pdir=root.parent; vp=pathlib.Path(a.video).resolve(); g=pathlib.Path(a.giong).resolve() if a.giong else pdir/'voice.wav'
     if run(T/'kiem_3d.py',vp): sys.exit('sửa hết LỖI rồi chạy lại')
     v=json.load(open(vp,encoding='utf-8'))
+    if a.clip:             # đoạn 3D chèn vào Talking Head: không giọng, không tiếng riêng (tiếng do video chủ lo)
+        shutil.copy2(vp,root/'src/video3d.json'); print('xong: src/video3d.json. Dựng clip: .venv/bin/python -m thagent.motion_maps clip3d',pdir,pdir/'assets_web/khu3d.mp4'); sys.exit()
     if g.exists():
         import soundfile as sf
         dg=sf.info(str(g)).duration

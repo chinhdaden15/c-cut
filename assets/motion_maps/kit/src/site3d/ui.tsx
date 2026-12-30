@@ -1,5 +1,5 @@
 import React from "react";
-import { BACK, fitDisplay, FONT, gradText, INOUT, leadText, neo, OUT, prog, SAFE, textW } from "../lib";
+import { BACK, fitDisplay, FONT, gradText, HO, INOUT, leadText, neo, OUT, prog, SAFE, satDuoi, textW } from "../lib";
 import { P2 } from "./engine";
 
 export type Theme3 = { main: string; hi: string; box: [string, string]; grad: string };
@@ -32,14 +32,17 @@ export const PinCard: React.FC<{ pj: PJ; at: [number, number, number]; t: number
 /** Tiêu đề: chữ dẫn hai bên trượt vào, chữ chính hiện từng chữ cái có vệt sáng chạy, chữ nghiêng đè mép dưới */
 export const Headline: React.FC<{ t: number; a: number; b: number; left?: string; right?: string; main: string; accent?: string; sub?: string; g: string; y?: number; max?: number }> = ({ t, a, b, left, right, main, accent, sub, g, y = 226, max = 168 }) => {
   if (t < a || t > b) return null; const o = prog(t, b - 0.35, 0.35, INOUT); const W = SAFE.r - SAFE.l; const fs = fitDisplay(main, W - 10, max); const ch = [...main]; const kl = prog(t, a, 0.6); const sweep = prog(t, a + 0.75, 1.1, INOUT);
+  const dan = [left, right].filter(Boolean).join("  "), M = { text: main, size: fs, phong: "chinh" as const }, A = { text: accent || "", size: 62, phong: "dan" as const };
+  const s1 = dan ? satDuoi([{ text: dan, size: 50, phong: "dan" }], 62, [M], fs * 1.42, 50 * HO) : 0, s2 = accent ? satDuoi([M], fs * 1.42, [A], 76, 62 * HO) : 0;
+  const s3 = sub ? satDuoi([accent ? A : M], accent ? 76 : fs * 1.42, [{ text: sub, size: 32, phong: "than", dam: 700 }], 44, 32 * HO * 1.4) : 0;
   return <div style={{ position: "absolute", left: SAFE.l, width: W, top: y, textAlign: "center", opacity: 1 - o, transform: `translateY(${-30 * o}px)` }}>
     {(left || right) && <div style={{ display: "flex", justifyContent: "center", gap: 22, height: 62, ...leadText, fontSize: 50, lineHeight: "62px" }}><span style={{ opacity: kl, transform: `translateX(${(1 - kl) * -70}px)`, whiteSpace: "nowrap" }}>{left}</span>{right && <span style={{ opacity: kl, transform: `translateX(${(1 - kl) * 70}px)`, whiteSpace: "nowrap" }}>{right}</span>}</div>}
-    <div style={{ position: "relative", height: fs * 1.42, whiteSpace: "nowrap" }}>
+    <div style={{ position: "relative", height: fs * 1.42, marginTop: s1, whiteSpace: "nowrap" }}>
       {ch.map((c, i) => { const k = prog(t, a + 0.15 + i * 0.028, 0.55); return <span key={i} style={{ ...gradText(g), display: "inline-block", whiteSpace: "pre", fontSize: fs, lineHeight: 1.42, transform: `translateY(${(1 - k) * 60}px)`, opacity: k }}>{c}</span>; })}
       <div style={{ position: "absolute", inset: 0, ...gradText(g), fontSize: fs, lineHeight: 1.42, letterSpacing: "0.012em", filter: "none", backgroundImage: `linear-gradient(105deg, transparent ${sweep * 130 - 30}%, rgba(255,255,255,.95) ${sweep * 130 - 18}%, transparent ${sweep * 130 - 6}%)`, opacity: sweep > 0 && sweep < 1 ? 0.9 : 0 }}>{main}</div>
     </div>
-    {accent && <div style={{ ...leadText, fontSize: 62, lineHeight: "76px", marginTop: /[ẠẶẬẸỆỊỌỘỢỤỰỴ]/i.test(main) ? 2 : -34, color: "#fff", opacity: prog(t, a + 0.55, 0.5), transform: `translateX(${(1 - prog(t, a + 0.55, 0.7)) * 50}px)`, textShadow: "0 3px 10px rgba(0,0,0,.9), 0 0 26px rgba(0,0,0,.6)" }}>{accent}</div>}
-    {sub && <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 32, lineHeight: "44px", color: "#fff", opacity: prog(t, a + 0.8, 0.5), textShadow: "0 2px 10px rgba(0,0,0,.9)" }}>{sub}</div>}
+    {accent && <div style={{ ...leadText, fontSize: 62, lineHeight: "76px", marginTop: s2, color: "#fff", opacity: prog(t, a + 0.55, 0.5), transform: `translateX(${(1 - prog(t, a + 0.55, 0.7)) * 50}px)`, textShadow: "0 3px 10px rgba(0,0,0,.9), 0 0 26px rgba(0,0,0,.6)" }}>{accent}</div>}
+    {sub && <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 32, lineHeight: "44px", marginTop: s3, color: "#fff", opacity: prog(t, a + 0.8, 0.5), textShadow: "0 2px 10px rgba(0,0,0,.9)" }}>{sub}</div>}
   </div>;
 };
 

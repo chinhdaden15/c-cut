@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/fonts";
 import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import { Easing, interpolate, staticFile } from "remotion";
+import mauJ from "./mau.json";
 
 export const FPS = 30;
 export const FONT = "Be Vietnam Pro";
@@ -26,6 +27,10 @@ export const GRADS: Record<string, [string, string]> = {          // [gradient, 
   blue: ["linear-gradient(180deg, #F4F7FF 6%, #B3CBFF 38%, #5B8CFF 72%, #2A5CF0 100%)", "rgba(91,140,255,0.55)"],
   green: ["linear-gradient(180deg, #f0fdf4 6%, #a7f3c0 38%, #4ade80 72%, #16a34a 100%)", "rgba(74,222,128,0.5)"],
 };
+/** màu chữ tiêu đề của video này do app ghi (src/mau.json, từ bộ kiểu của dự án): "gold" mặc định đổi theo màu đó; "vang" luôn là vàng */
+export const MAU_VIDEO = mauJ as { acc?: string; grad?: string; glow?: string; cu?: boolean; ghim?: Record<string, number> };
+GRADS.vang = GRADS.gold;
+if (MAU_VIDEO.grad) GRADS.gold = [MAU_VIDEO.grad, MAU_VIDEO.glow ?? "rgba(255,179,0,0.55)"];
 /** style chữ chính: Anton IN HOA, gradient dọc, glow cùng tông + bóng tối để nổi trên bản đồ */
 export const gradText = (g = "gold"): React.CSSProperties => {
   const [bg, gl] = GRADS[g] ?? GRADS.gold;
@@ -38,6 +43,45 @@ export const fitDisplay = (text: string, width: number, max: number) => {
   const w = measureText({ text: text.toUpperCase(), fontFamily: DISPLAY, fontSize: max, fontWeight: "400", letterSpacing: "0.012em" }).width;
   return w <= width ? max : Math.floor((max * width) / w);
 };
+
+/** ===== khoảng cách chữ đo theo MỰC thật (cùng luật mọi skill): dòng nhỏ đứng sát chữ chính thành một cụm, dấu không đè nhau ===== */
+type Phong = "chinh" | "dan" | "than";                                // Anton IN HOA | Playfair nghiêng | Be Vietnam
+export type Manh = { text: string; size: number; phong: Phong; dam?: number; gian?: number; x?: number };
+const PH: Record<Phong, (m: Manh) => string> = {
+  chinh: (m) => `400 ${m.size}px ${DISPLAY}`, dan: (m) => `italic ${m.dam ?? 500} ${m.size}px "${SERIF}"`, than: (m) => `${m.dam ?? 800} ${m.size}px "${FONT}"`,
+};
+const Q = 0.5;                                                        // đo ở nửa cỡ cho nhanh
+let bang: CanvasRenderingContext2D | null = null;
+const nho = new Map<string, { w: number; tren: number[]; duoi: number[] }>();
+const but = (m: Manh, q = 1) => {
+  bang = bang ?? document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  bang.font = PH[m.phong]({ ...m, size: m.size * q });
+  (bang as unknown as { letterSpacing: string }).letterSpacing = `${(m.gian ?? (m.phong === "chinh" ? 0.012 : 0)) * m.size * q}px`;
+  return bang;
+};
+/** đường viền mực trên / dưới của một hàng chữ theo từng cột, gốc = chân chữ, dương = xuống */
+const vien = (hang: Manh[]) => {
+  const key = JSON.stringify(hang); const co = nho.get(key); if (co) return co;
+  const ms = hang.map((m) => ({ ...m, text: m.phong === "chinh" ? m.text.toUpperCase() : m.text }));
+  const S = Math.max(...ms.map((m) => m.size)) * Q, le = Math.ceil(S);
+  const w = Math.max(...ms.map((m) => (m.x ?? 0) * Q + but(m, Q).measureText(m.text).width)), W = Math.ceil(w) + 2 * le, H = Math.ceil(S * 3), ch = Math.ceil(S * 2);
+  const c = but(ms[0], Q); c.canvas.width = W; c.canvas.height = H;
+  ms.forEach((m) => { const d = but(m, Q); d.fillStyle = "#fff"; d.textBaseline = "alphabetic"; d.fillText(m.text, le + (m.x ?? 0) * Q, ch); });
+  const px = c.getImageData(0, 0, W, H).data, tren = new Array(W).fill(Infinity), duoi = new Array(W).fill(-Infinity);
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (px[(y * W + x) * 4 + 3] > 110) { tren[x] = Math.min(tren[x], (y - ch) / Q); duoi[x] = Math.max(duoi[x], (y + 1 - ch) / Q); }
+  const r = { w: W, tren, duoi }; nho.set(key, r); return r;
+};
+/** chân chữ nằm cách mép trên hộp dòng cao lh px bao nhiêu */
+const chan = (m: Manh, lh: number) => { const k = but(m).measureText("H"); return (lh - k.fontBoundingBoxAscent - k.fontBoundingBoxDescent) / 2 + k.fontBoundingBoxAscent; };
+/** marginTop của hàng dưới để mực hai hàng cách nhau đúng ho px. lhTren / lhDuoi: chiều cao hộp dòng (px) */
+export const satDuoi = (tren: Manh[], lhTren: number, duoi: Manh[], lhDuoi: number, ho: number, canh: "giua" | "trai" = "giua") => {
+  const a = vien(tren), b = vien(duoi), dx = canh === "giua" ? Math.round((a.w - b.w) / 2) : Math.round((Math.max(...tren.map((m) => m.size)) - Math.max(...duoi.map((m) => m.size))) * Q);
+  const noi = Math.max(3, Math.round(Math.max(...tren.map((m) => m.size)) * 0.04 * Q)); let c = -Infinity;
+  for (let x = 0; x < b.w; x++) if (b.tren[x] < Infinity) for (let d = -noi; d <= noi; d++) { const v = a.duoi[x + dx + d]; if (v > -Infinity) c = Math.max(c, v - b.tren[x]); }
+  if (c === -Infinity) c = Math.max(...a.duoi) - Math.min(...b.tren);     // hai hàng không cột nào trùng nhau
+  return Math.round(c + ho - (lhTren - chan(tren.reduce((p, m) => (m.size > p.size ? m : p)), lhTren)) - chan(duoi[0], lhDuoi));
+};
+export const HO = 0.24;                                               // khoảng hở = 0,24 cỡ chữ của dòng nhỏ
 
 export const OUT = Easing.bezier(0.16, 1, 0.3, 1);
 export const INOUT = Easing.bezier(0.87, 0, 0.13, 1);

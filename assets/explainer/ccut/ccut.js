@@ -19,6 +19,7 @@ const FACES = [
   ["Baloo 2", "Baloo2-ExtraBold.ttf", {weight: "800"}],
 ];
 
+let SAT = true;
 /** Gọi TRƯỚC st.start(): nạp font + ccut.json. Trả {dur, words, sentences}. */
 export async function ccutSetup() {
   await Promise.all(FACES.map(async ([fam, file, d]) => {
@@ -27,6 +28,7 @@ export async function ccutSetup() {
   }));
   let data = {dur: 0, words: [], sentences: []};
   try { data = await (await fetch("./ccut.json", {cache: "no-store"})).json(); } catch (e) { console.warn("thiếu ccut.json"); }
+  SAT = data.chu === 2;                                    // cảnh làm bằng bản app cũ giữ cách xếp cũ
   return data;
 }
 
@@ -43,7 +45,7 @@ function register(st, text, lx0, ly0, lx1, ly1, alpha, role) {
 
 /** chữ gradient dọc + glow (bộ chữ chung C-Cut). colors = [trên, dưới]; trả bề rộng đã vẽ */
 export function gradText(st, text, x, y, {size = 120, colors = ["#FFFFFF", "#FFE9B0"], glow = "rgba(255,190,80,.55)", align = "center",
-  font = FONT.title, weight = 400, alpha = 1, maxWidth = null, stroke = "rgba(20,14,10,.55)", role = "title"} = {}) {
+  font = FONT.title, weight = 400, alpha = 1, maxWidth = null, stroke = "rgba(20,14,10,.55)", role = "title", muc = null} = {}) {
   const c = st.ctx; c.save(); c.globalAlpha *= alpha;
   c.font = `${weight} ${size}px ${font}`;
   let w = c.measureText(text).width;
@@ -56,8 +58,25 @@ export function gradText(st, text, x, y, {size = 120, colors = ["#FFFFFF", "#FFE
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = Math.max(2, size * .05); c.strokeText(text, x, y); }
   c.fillStyle = g; c.fillText(text, x, y);
   const x0 = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
-  register(st, text, x0, top, x0 + w, y + size * .12, c.globalAlpha, role);
+  register(st, text, x0, muc ? y + muc[0] : top, x0 + w, muc ? y + muc[1] : y + size * .12, c.globalAlpha, role);
   c.restore(); return {w, size};
+}
+
+/** chân chữ → chân chữ để MỰC hai dòng cách nhau đúng ho px (đo theo từng cột nên dấu không đè nhau, dòng nhỏ vẫn sát) — cùng luật mọi skill */
+const _nho = new Map(); let _bang = null;
+function vien(text, font, S) {
+  const key = font + "|" + text; if (_nho.has(key)) return _nho.get(key);
+  _bang = _bang || document.createElement("canvas").getContext("2d", {willReadFrequently: true});
+  const c = _bang; c.font = font; const w = Math.ceil(c.measureText(text).width), le = Math.ceil(S), W = w + 2 * le, H = Math.ceil(S * 3), ch = Math.ceil(S * 2);
+  c.canvas.width = W; c.canvas.height = H; c.font = font; c.fillStyle = "#fff"; c.fillText(text, le, ch);
+  const px = c.getImageData(0, 0, W, H).data, tren = new Array(W).fill(Infinity), duoi = new Array(W).fill(-Infinity);
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (px[(y * W + x) * 4 + 3] > 110) { tren[x] = Math.min(tren[x], y - ch); duoi[x] = Math.max(duoi[x], y + 1 - ch); }
+  const r = {w, W, le, tren, duoi}; _nho.set(key, r); return r;
+}
+function cachChan(a, b, ho, align) {
+  const dx = align === "center" ? (a.W - b.W) / 2 : align === "right" ? (a.le + a.w) - (b.le + b.w) : a.le - b.le; let c = -Infinity;
+  for (let x = 0; x < b.W; x++) if (b.tren[x] < Infinity) for (let d = -4; d <= 4; d++) { const v = a.duoi[Math.round(x + dx) + d]; if (v > -Infinity) c = Math.max(c, v - b.tren[x]); }
+  return (c === -Infinity ? Math.max(...a.duoi) - Math.min(...b.tren) : c) + ho;
 }
 
 /** Tiêu đề: chữ dẫn Playfair nghiêng ĐỨNG SÁT ngay trên chữ chính Anton IN HOA gradient + glow (không gạch chân).
@@ -72,12 +91,21 @@ export function drawHeadline(st, t, {main, kicker = "", x = st.W / 2, y = st.H *
   if (w1 > maxW * 1.04 && words.length > 1) { let best = 1, bd = 1e9;           // vừa một dòng (co ≤ 4%) thì giữ một dòng
     for (let i = 1; i < words.length; i++) { const d = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length); if (d < bd) { bd = d; best = i; } }
     lines.push(words.slice(0, best).join(" "), words.slice(best).join(" ")); } else lines.push(words.join(" "));
-  const c = st.ctx; c.save(); c.translate(x, y); c.scale(.6 + .4 * k, .6 + .4 * k); c.translate(-x, -y);
+  const c = st.ctx; c.save();
+  if (SAT) c.translate(0, (1 - (1 - (1 - u) ** 3)) * S * .3);      // vào bằng trượt lên + hiện dần, chữ không phóng to thu nhỏ
+  else { c.translate(x, y); c.scale(.6 + .4 * k, .6 + .4 * k); c.translate(-x, -y); }
+  const ks = S * .36, F = `400 ${S}px ${FONT.title}`;
+  const co = lines.map((ln) => { c.save(); c.font = F; const w = c.measureText(ln).width; c.restore(); return w > maxW ? S * maxW / w : S; });    // cỡ thật của từng dòng (dòng quá rộng tự co)
+  const V = SAT ? lines.map((ln, i) => vien(ln, `400 ${co[i]}px ${FONT.title}`, co[i])) : [];
+  const cach = SAT && lines[1] ? cachChan(V[0], V[1], S * .12, align) : S * 1.02;
+  const KV = SAT && kicker ? vien(kicker, `italic 600 ${ks}px ${FONT.kicker}`, ks) : null;
+  const len = KV ? cachChan(KV, V[0], ks * .24 + S * .025, align) : S * 1.13;
   const a = Math.min(u * 1.6, 1) * out;
-  if (kicker) { const ks = S * .36; c.save(); c.globalAlpha *= a; c.font = `italic 600 ${ks}px ${FONT.kicker}`; c.textAlign = align; c.fillStyle = kickerColor;
-    c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 10; c.fillText(kicker, x, y - S * 1.13);   // chừa chỗ cho dấu tiếng Việt trên chữ IN HOA (Ễ, Ấ…)
-    const w = c.measureText(kicker).width, kx = align === "center" ? x - w / 2 : x; register(st, kicker, kx, y - S * 1.13 - ks * .85, kx + w, y - S * 1.13 + ks * .2, c.globalAlpha, "kicker"); c.restore(); }
-  lines.forEach((ln, i) => gradText(st, ln, x, y + i * S * 1.02, {size: S, colors, glow, align, alpha: a, maxWidth: maxW}));
+  if (kicker) { c.save(); c.globalAlpha *= a; c.font = `italic 600 ${ks}px ${FONT.kicker}`; c.textAlign = align; c.fillStyle = kickerColor;
+    c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 10; if (SAT) { c.lineJoin = "round"; c.strokeStyle = "rgba(20,14,10,.6)"; c.lineWidth = Math.max(2, ks * .07); c.strokeText(kicker, x, y - len); }     // viền tối: nổi cả trên nền sáng
+    c.fillText(kicker, x, y - len);   // chừa chỗ cho dấu tiếng Việt trên chữ IN HOA (Ễ, Ấ…)
+    const w = c.measureText(kicker).width, kx = align === "center" ? x - w / 2 : x; register(st, kicker, kx, y - len - ks * .85, kx + w, y - len + (KV ? Math.max(...KV.duoi) : ks * .2), c.globalAlpha, "kicker"); c.restore(); }
+  lines.forEach((ln, i) => gradText(st, ln, x, y + i * cach, {size: S, colors, glow, align, alpha: a, maxWidth: maxW, /* đã đo theo từng cột: dòng nhỏ lọt giữa hai dấu mũ không phải là chồng nhau */ muc: SAT ? [Math.max(Math.min(...V[i].tren), i ? Math.max(...V[0].duoi) - cach + 1 : KV ? Math.max(...KV.duoi) - len + 1 : -1e9), Math.max(...V[i].duoi)] : null}));
   c.restore();
 }
 
@@ -93,7 +121,7 @@ export function chunkWords(words, n = 3) {
 export function drawSub(st, t, words, {y = null, size = null, hot = [], colors = ["#FFFFFF", "#FFF1D0"], hotColors = ["#FFE36E", "#FF9A3D"]} = {}) {
   const ch = (drawSub._c && drawSub._w === words) ? drawSub._c : (drawSub._w = words, drawSub._c = chunkWords(words));
   const a = ch.find((q) => t >= q.start && t < q.end); if (!a) return;
-  const u = clamp((t - a.start) / .14, 0, 1), k = .82 + .18 * easeOutBack(u), txt = a.text.replace(/[.,!?;:…]+$/, "").toUpperCase();
+  const u = clamp((t - a.start) / .14, 0, 1), k = SAT ? 1 : .82 + .18 * easeOutBack(u), txt = a.text.replace(/[.,!?;:…]+$/, "").toUpperCase();
   const isHot = hot.some((h) => txt.includes(String(h).toUpperCase())) || /\d/.test(txt);
   const Y = y ?? (st.isPortrait ? st.H * .70 : st.H * .86), S = size || (st.isPortrait ? 86 : 72);
   const c = st.ctx; c.save(); c.translate(st.W / 2, Y); c.scale(k, k); c.translate(-st.W / 2, -Y);
