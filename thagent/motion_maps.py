@@ -282,7 +282,7 @@ def _kit_clip(pdir, toan_khung=False) -> tuple[Path, Path, dict | None]:
     if not kit_src.is_dir():
         kit_src = ROOT / "tools" / "motion_maps" / "kit" / "src"
     # phần dùng chung của kit (MapClip, Khu3D, lib, kit/, site3d/) luôn lấy bản mới nhất; DuAn.tsx + dữ liệu của dự án giữ nguyên
-    for f in ("MapClip.tsx", "Khu3D.tsx", "lib.tsx"):
+    for f in ("MapClip.tsx", "Khu3D.tsx", "lib.tsx", "index.ts"):                 # index.ts: chờ phông xong mới nạp khuôn
         shutil.copy2(kit_src / f, rmap / "src" / f)
     for f in ("kit", "site3d"):
         shutil.copytree(kit_src / f, rmap / "src" / f, dirs_exist_ok=True)

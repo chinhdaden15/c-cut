@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import shutil
 import signal
@@ -65,6 +66,7 @@ class Job:
         self.state_path = self.dir / "state.json"
         self.log_path = self.dir / "render.log"
         self.proc: subprocess.Popen | None = None
+        self._da_dung = False                                  # đã ra lệnh dừng (huỷ / quá giờ)
 
     # ---------- trạng thái ----------
     def state(self) -> dict:
@@ -188,6 +190,7 @@ class Job:
             args[2:2] = ["--workers", str(int(s["output"]["workers"]))]
         n_frames = int(round(float(s["duration"]) * float(s["fps"])))
         t0 = time.time()
+        self._da_dung = False
         with open(self.log_path, "a", encoding="utf-8") as log:
             log.write(f"\n=== render {time.ctime()} ===\n{' '.join(args)}\n")
             self.proc = subprocess.Popen(args, cwd=proj, env=runtime.env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -197,7 +200,7 @@ class Job:
             killer = threading.Timer(tmo, self._kill)
             killer.start()
             try:
-                for line in self.proc.stdout:
+                for line in self._dong():
                     log.write(line)
                     pct = None
                     if line.startswith("@hf-progress"):          # dòng tiến độ máy đọc của HyperFrames
@@ -211,7 +214,10 @@ class Job:
                         progress(f"hyperframes frame {int(pct * n_frames / 100)}/{n_frames}")
                     if self.cancelled():
                         self._kill()
-                rc = self.proc.wait()
+                try:
+                    rc = self.proc.wait(timeout=15 if self._da_dung else None)
+                except subprocess.TimeoutExpired:              # tiến trình không chịu thoát dù đã buộc dừng: bỏ đó, không treo app
+                    rc = -9
             finally:
                 killer.cancel()
         if self.cancelled():
@@ -225,7 +231,36 @@ class Job:
             shutil.rmtree(out) if out.is_dir() else out.unlink()
         tmp.rename(out)
 
+    def _dong(self):
+        """từng dòng máy dựng in ra. Đọc ở luồng riêng: đã huỷ / quá giờ mà ống còn bị giữ (tiến trình con kẹt) thì thôi chờ sau 15 giây."""
+        q: queue.Queue = queue.Queue()
+
+        def doc(ong=self.proc.stdout):
+            try:
+                for x in ong:
+                    q.put(x)
+            except Exception:
+                pass
+            q.put(None)
+        threading.Thread(target=doc, daemon=True).start()
+        han = None
+        while True:
+            try:
+                x = q.get(timeout=.5)
+            except queue.Empty:
+                if self._da_dung or self.cancelled():
+                    if han is None:
+                        self._kill()
+                    han = han or time.time() + 15
+                    if time.time() > han:
+                        return
+                continue
+            if x is None:
+                return
+            yield x
+
     def _kill(self):
+        self._da_dung = True
         if self.proc and self.proc.poll() is None:
             _kill_tree(self.proc.pid)
 
@@ -252,18 +287,46 @@ def run(spec: dict, workdir: Path, base: Path | None = None, **kw) -> dict:
     return Job(spec, workdir, base).run(**kw)
 
 
-def _kill_tree(pid: int):
-    """dừng cả cây tiến trình (node + các Chrome render). Windows: taskkill /T; mac/Linux: nhóm tiến trình."""
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=30)
-        else:
-            os.killpg(pid, signal.SIGTERM)
-    except Exception:
+def _kill_tree(pid: int, cho: float = 5.0):
+    """dừng cả cây tiến trình (node + các Chrome render). Windows: taskkill /T /F; mac/Linux: xin dừng cả cây, sau `cho` giây còn sót thì buộc dừng
+    (node kẹt không nghe lệnh xin dừng → trước đây app đợi mãi)."""
+    if os.name == "nt":
         try:
-            os.kill(pid, signal.SIGTERM)
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=30)
         except Exception:
             pass
+        return
+    import psutil
+    try:
+        goc = psutil.Process(pid)
+        cay = [goc, *goc.children(recursive=True)]             # lấy danh sách TRƯỚC khi dừng: cha chết rồi thì không lần ra con nữa
+    except psutil.Error:
+        return
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            if os.getpgid(pid) == pid:                         # chỉ dừng cả nhóm khi đúng là nhóm riêng của lần dựng này
+                os.killpg(pid, sig)
+        except OSError:
+            pass
+        for p in cay:
+            try:
+                p.send_signal(sig)
+            except psutil.Error:
+                pass
+        het = time.time() + cho
+        while time.time() < het:
+            cay = [p for p in cay if _con_song(p)]
+            if not cay:
+                return
+            time.sleep(.1)
+
+
+def _con_song(p) -> bool:
+    import psutil
+    try:
+        return p.is_running() and p.status() != psutil.STATUS_ZOMBIE
+    except psutil.Error:
+        return False
 
 
 def cancel(job_dir: Path) -> bool:

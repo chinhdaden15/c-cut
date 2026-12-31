@@ -1,24 +1,17 @@
-import { loadFont } from "@remotion/fonts";
 import { measureText } from "@remotion/layout-utils";
 import React from "react";
-import { Easing, interpolate, staticFile } from "remotion";
+import { Easing, interpolate } from "remotion";
 import mauJ from "./mau.json";
+import { DISPLAY, FONT, SERIF } from "./kit/phong";
 
 export const FPS = 30;
-export const FONT = "Be Vietnam Pro";
+export { DISPLAY, FONT, SERIF };
 /** vùng an toàn chung TikTok + Facebook/Instagram Reels (khung 1080×1920): né thanh trên, cột nút phải, chú thích + nút dưới */
 export const SAFE = { l: 60, r: 960, t: 210, b: 1480 };
 export const f = (s: number) => Math.round(s * FPS);
 
-loadFont({ family: FONT, url: staticFile("fonts/BeVietnamPro-Medium.ttf"), weight: "500" });
-loadFont({ family: FONT, url: staticFile("fonts/BeVietnamPro-Bold.ttf"), weight: "700" });
-loadFont({ family: FONT, url: staticFile("fonts/BeVietnamPro-ExtraBold.ttf"), weight: "800" });
 
 /** BỘ CHỮ TIÊU ĐỀ chung mọi skill: chữ chính ANTON in hoa gradient dọc + glow mềm cùng tông, chữ dẫn PLAYFAIR nghiêng — không vạch ngắn */
-export const DISPLAY = "Anton";
-export const SERIF = "Playfair Display";
-loadFont({ family: DISPLAY, url: staticFile("fonts/Anton-Regular.ttf"), weight: "400" });
-loadFont({ family: SERIF, url: staticFile("fonts/PlayfairDisplay-Italic-VF.ttf"), weight: "400 900", style: "italic" });
 export const GRADS: Record<string, [string, string]> = {          // [gradient, màu glow]
   gold: ["linear-gradient(180deg, #fffbe6 6%, #ffe066 38%, #ffb300 72%, #ff7a00 100%)", "rgba(255,179,0,0.55)"],
   red: ["linear-gradient(180deg, #fff1f2 6%, #ff8fa3 38%, #ff3b5c 72%, #e0003c 100%)", "rgba(255,59,92,0.55)"],

@@ -16,6 +16,7 @@ jobs:
           - {runner: macos-15-intel, arch: intel, ff: amd64}
           - {runner: macos-15, arch: arm64, ff: arm64}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 200          # có bước treo thì báo hỏng sớm, không giữ máy 6 tiếng
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -76,6 +77,7 @@ jobs:
         with: {name: "C-Cut-mac-${{ matrix.arch }}", path: "dist/C-Cut-mac-*.dmg"}
   windows:
     runs-on: windows-latest
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

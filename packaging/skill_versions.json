@@ -4,8 +4,8 @@
   "version": "1.0.4"
  },
  "motion-maps": {
-  "fp": "4916f7a48ec04b4c",
-  "version": "1.0.7"
+  "fp": "07aefb8c32dd0442",
+  "version": "1.0.9"
  },
  "review-editor": {
   "fp": "1a49b34db3bb71f5",
@@ -16,11 +16,11 @@
   "version": "1.7.10"
  },
  "text-to-video": {
-  "fp": "6db783120ec63c7f",
-  "version": "1.1.9"
+  "fp": "f6af1556298c0018",
+  "version": "1.1.10"
  },
  "voice-to-motion": {
-  "fp": "0555f8f4cc74367c",
-  "version": "1.9.9"
+  "fp": "225140a473678cbc",
+  "version": "1.9.10"
  }
 }

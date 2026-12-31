@@ -74,14 +74,15 @@ def ranges_of(spec: str, total: int) -> list[list[int]]:
     return merged
 
 
-def same_picture(a: Path, b: Path) -> bool:
+def khac_anh(a: Path, b: Path) -> float:
+    """tỷ lệ điểm ảnh khác rõ giữa hai khung (0..1)"""
     from PIL import Image, ImageChops
     with Image.open(a) as x, Image.open(b) as y:
         if x.size != y.size:
-            return False
+            return 1.0
         r, g, bl = ImageChops.difference(x.convert("RGB"), y.convert("RGB")).split()
         h = ImageChops.lighter(ImageChops.lighter(r, g), bl).histogram()
-    return sum(h[33:]) <= sum(h) * 0.001                  # quá 0,1% điểm ảnh khác rõ → khung đã đổi
+    return sum(h[33:]) / sum(h)
 
 
 def partial(kit: Path, comp: str, seq: Path, spec: str, gl: str | None) -> bool:
@@ -115,8 +116,8 @@ def partial(kit: Path, comp: str, seq: Path, spec: str, gl: str | None) -> bool:
             return False
         probes = [(int(f.stem), f) for f in (tmp / "soat").glob("*.jpg")]
         for i, f in probes:
-            if not any(a <= i <= b for a, b in rs) and not same_picture(f, old[i]):
-                print(f"Khung {i} ({i / FPS:.1f}s) nằm ngoài đoạn khai sửa mà đã đổi → dựng lại cả video", flush=True)
+            if not any(a <= i <= b for a, b in rs) and (k := khac_anh(f, old[i])) > 0.001:        # quá 0,1% điểm ảnh khác rõ → khung đã đổi
+                print(f"Khung {i} ({i / FPS:.1f}s) nằm ngoài đoạn khai sửa mà đã đổi ({k:.2%} điểm ảnh) → dựng lại cả video", flush=True)
                 return False
         new = {i: tmp / "sua" / f"{i}.jpg" for a, b in rs for i in range(a, b + 1)}
         if not probes or not all(f.exists() for f in new.values()):

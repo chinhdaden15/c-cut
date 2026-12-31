@@ -1486,6 +1486,51 @@ def _hyper():
     return f"render 2s ok, cache ok, huỷ ok, timeout ok ({st['probe']['pix_fmt']})"
 
 
+@case("hyper", "máy dựng kẹt, không chịu dừng: quá giờ / huỷ thì app buộc dừng cả cây tiến trình, không treo")
+def _hyper_ket():
+    # 31/12: máy Mac chip M trên GitHub đứng gần 6 tiếng vì app chỉ xin dừng rồi đợi mãi
+    import threading
+    import psutil
+    from thagent.hyper import runtime as RT
+    from thagent.hyper.job import HyperError, Job, cancel
+    d = WORK / "hyper_ket"; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
+    ket = ("import signal,subprocess,sys,time,os\n"
+           "if os.name!='nt': signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+           "if 'con' not in sys.argv: subprocess.Popen([sys.executable, __file__, 'con'], **({} if os.name=='nt' else {'start_new_session': True}))\n"
+           "open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pid_%d' % os.getpid()), 'w').close()\n"
+           "print('dang ve', flush=True)\ntime.sleep(600)\n")
+    (d / "ket.py").write_text(ket, encoding="utf-8")
+    goc, RT.cli_cmd = RT.cli_cmd, lambda: [sys.executable, str(d / "ket.py")]
+    try:
+        for kieu in ("quá giờ", "huỷ"):
+            for f in d.glob("pid_*"): f.unlink()
+            j = Job({"job_id": f"ket-{len(kieu)}", "width": 320, "height": 320, "fps": 30, "duration": 1, "output": {"path": str(d / "ra.mov"), "format": "mov"}, "layers": []}, d / "jobs")
+            j.dir.mkdir(parents=True, exist_ok=True)
+            j._save(status="running")
+
+            def dung():
+                for _ in range(300):
+                    time.sleep(.2)
+                    if len(list(d.glob("pid_*"))) == 2:
+                        cancel(j.dir); return
+            if kieu == "huỷ":
+                threading.Thread(target=dung, daemon=True).start()
+            t0 = time.time()
+            try:
+                j._render(d, d / "ra.mov", 20 if kieu == "quá giờ" else 300, lambda m: None)
+                raise AssertionError("máy dựng kẹt mà vẫn báo xong")
+            except HyperError as e:
+                assert ("thời gian" if kieu == "quá giờ" else "huỷ") in str(e), e
+            assert time.time() - t0 < 75, f"{kieu}: đợi quá lâu ({time.time() - t0:.0f} giây)"
+            pids = [int(f.name[4:]) for f in d.glob("pid_*")]
+            assert len(pids) == 2, f"bài thử chưa dựng đủ hai tiến trình: {pids}"
+            time.sleep(.5)
+            con = [p for p in pids if psutil.pid_exists(p) and psutil.Process(p).status() != psutil.STATUS_ZOMBIE]
+            assert not con, f"{kieu}: còn tiến trình sót lại {con}"
+    finally:
+        RT.cli_cmd = goc
+
+
 @case("hyper", "lệnh CLI: validate, render, status, render-dir")
 def _hyper_cli():
     if not hyper_ready():
@@ -1987,6 +2032,23 @@ def _maps():
     logs: list[str] = []
     out = M.render(pdir, "SelfTest", "voice.wav", log=lambda m: logs.append(str(m)), fix=[[1.0, 1.5]])
     assert any("Chỉ dựng lại" in x for x in logs), f"không dựng lại được từng đoạn (đã dựng cả video): {logs}"
+    # phông tới chậm thì hình vẫn phải y hệt (31/12: máy chậm đo chữ trước khi phông tới, thẻ chỗ rộng chỗ hẹp)
+    from PIL import ImageChops
+    ph, anh = kit / "src" / "kit" / "phong.ts", []
+    nguon = ph.read_text(encoding="utf-8")
+    a_ = 'import { loadFont } from "@remotion/fonts";'
+    assert a_ in nguon and "export const PHONG" in nguon, "khuôn không còn chờ phông trước khi dựng"
+    try:
+        for cham in (False, True):
+            if cham:
+                ph.write_text(nguon.replace(a_, 'import { loadFont as tai } from "@remotion/fonts";').replace("export const PHONG", "const loadFont: typeof tai = async (o) => { await new Promise((r) => setTimeout(r, 3000)); await tai(o); };\nexport const PHONG"), encoding="utf-8")
+            f = pdir / f"phong_{cham}.jpg"
+            py(sc / "render.py", kit, "SelfTest", "--still", 60, f)
+            anh.append(Image.open(f).convert("RGB"))
+    finally:
+        ph.write_text(nguon, encoding="utf-8")
+    h = ImageChops.difference(*anh).convert("L").histogram()
+    assert sum(h[33:]) <= sum(h) * .0005, f"phông tới chậm làm đổi hình: {sum(h[33:]) / sum(h):.2%} điểm ảnh"
     q = expect_video(out, 1080, 1920, 3.0, tol=0.15)
     return f"base_maps {len(st['base_maps'])}/{st['base_maps_total']} · độ sáng ảnh tĩnh {lum} · video {q['dur']:.2f}s"
 
